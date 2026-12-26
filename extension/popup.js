@@ -11,12 +11,104 @@ const pFill = document.getElementById("p-fill");
 const pSpeed = document.getElementById("p-speed");
 const pEta = document.getElementById("p-eta");
 
+const pCmpBox = document.getElementById("p-cmp-box");
+const pCmpEnabled = document.getElementById("p-cmp-enabled");
+const pCmpOpts = document.getElementById("p-cmp-opts");
+const pCmpPreset = document.getElementById("p-cmp-preset");
+const pCmpMbWrap = document.getElementById("p-cmp-mb-wrap");
+const pCmpMb = document.getElementById("p-cmp-mb");
+
 let pollTimer = null;
+let reconnectTimer = null;
+let isOnline = false;
 
 function setMsg(text, kind = "") {
   msgEl.className = "msg " + kind;
   msgEl.textContent = text;
 }
+
+function parsePct(val) {
+  const n = parseFloat(String(val ?? 0).replace(",", ".").replace("%", ""));
+  if (!Number.isFinite(n)) return 0;
+  return Math.max(0, Math.min(100, n));
+}
+
+function isValidHttpUrl(raw) {
+  try {
+    const u = new URL(raw);
+    return u.protocol === "http:" || u.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
+function clampTargetMb(val) {
+  const n = Math.round(Number(val));
+  if (!Number.isFinite(n) || n < 2) return 50;
+  return Math.min(10240, n);
+}
+
+let popupCmp = { enabled: false, preset: "crf28", target_mb: 50 };
+
+function normalizePopupCmp(raw) {
+  const src = raw && typeof raw === "object" ? raw : {};
+  const allowed = new Set(["crf23", "crf28", "crf32", "target_mb"]);
+  return {
+    enabled: Boolean(src.enabled),
+    preset: allowed.has(src.preset) ? src.preset : "crf28",
+    target_mb: clampTargetMb(src.target_mb),
+  };
+}
+
+function syncCmpUI() {
+  const isVideo = formatSel.value === "video";
+  pCmpBox.style.display = isVideo ? "flex" : "none";
+  pCmpEnabled.checked = popupCmp.enabled;
+  pCmpPreset.value = popupCmp.preset;
+  if (document.activeElement !== pCmpMb) {
+    pCmpMb.value = String(popupCmp.target_mb);
+  }
+  pCmpOpts.style.display = isVideo && popupCmp.enabled ? "flex" : "none";
+  pCmpMbWrap.style.display = isVideo && popupCmp.enabled && popupCmp.preset === "target_mb" ? "flex" : "none";
+}
+
+function savePopupCmp() {
+  chrome.storage.local.set({ bdv_popup_cmp: popupCmp });
+}
+
+chrome.storage.local.get(["bdv_popup_cmp"], (r) => {
+  if (chrome.runtime.lastError) return;
+  popupCmp = normalizePopupCmp(r?.bdv_popup_cmp);
+  syncCmpUI();
+});
+
+pCmpEnabled.addEventListener("change", () => {
+  popupCmp.enabled = pCmpEnabled.checked;
+  syncCmpUI();
+  savePopupCmp();
+});
+
+pCmpPreset.addEventListener("change", () => {
+  popupCmp.preset = pCmpPreset.value;
+  syncCmpUI();
+  savePopupCmp();
+});
+
+pCmpMb.addEventListener("input", () => {
+  const v = Math.round(Number(pCmpMb.value));
+  if (Number.isFinite(v) && v >= 2) {
+    popupCmp.target_mb = Math.min(10240, v);
+    savePopupCmp();
+  }
+});
+
+function normalizePopupMbInput() {
+  popupCmp.target_mb = clampTargetMb(pCmpMb.value);
+  pCmpMb.value = String(popupCmp.target_mb);
+  savePopupCmp();
+}
+pCmpMb.addEventListener("change", normalizePopupMbInput);
+pCmpMb.addEventListener("blur", normalizePopupMbInput);
 
 function fillQualityOptions() {
   if (formatSel.value === "audio") {
@@ -37,37 +129,76 @@ function fillQualityOptions() {
       '<option value="720">720p</option>' +
       '<option value="480">480p</option>';
   }
+  syncCmpUI();
 }
 
 formatSel.addEventListener("change", fillQualityOptions);
 
 chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+  if (chrome.runtime.lastError) return;
   const u = tabs?.[0]?.url || "";
-  if (u.startsWith("http")) urlInput.value = u;
+  if (isValidHttpUrl(u)) urlInput.value = u;
 });
+
+function getStatusSnapshot() {
+  return new Promise((resolve) => {
+    chrome.runtime.sendMessage({ type: "STATUS" }, (res) => {
+      if (chrome.runtime.lastError || !res?.online || !res.data) {
+        resolve(null);
+        return;
+      }
+      resolve({
+        last_ok: Boolean(res.data.last_ok),
+        last_msg: res.data.last_msg || "",
+        last_error: res.data.last_error || "",
+        job_id: res.data.job_id ?? null,
+      });
+    });
+  });
+}
+
+function stopReconnectLoop() {
+  clearInterval(reconnectTimer);
+  reconnectTimer = null;
+}
+
+function startReconnectLoop() {
+  if (reconnectTimer) return;
+  reconnectTimer = setInterval(checkConn, 3000);
+}
 
 function checkConn() {
   chrome.runtime.sendMessage({ type: "PING" }, (res) => {
-    if (res?.online) {
+    if (!chrome.runtime.lastError && res?.online) {
+      const wasOffline = !isOnline;
+      isOnline = true;
+      stopReconnectLoop();
       connPill.className = "pill on";
       connPill.textContent = `Bağlı v${res.data?.version || ""}`.trim();
       dlBtn.disabled = false;
+      if (wasOffline && msgEl.textContent === "Şipşak masaüstü uygulaması kapalı.") {
+        setMsg("");
+      }
       pollStatusOnce();
     } else {
+      isOnline = false;
       connPill.className = "pill off";
       connPill.textContent = "Kapalı";
+      dlBtn.disabled = true;
       setMsg("Şipşak masaüstü uygulaması kapalı.", "err");
+      startReconnectLoop();
     }
   });
 }
 
 function renderStatus(s) {
   if (!s) return;
-  if (s.active || s.percent > 0) {
+  const pct = parsePct(s.percent);
+  if (s.active || pct > 0) {
     progEl.style.display = "block";
     pStage.textContent = s.stage || "İşleniyor...";
-    pPct.textContent = `${Number(s.percent || 0).toFixed(0)}%`;
-    pFill.style.width = `${Math.max(0, Math.min(100, Number(s.percent || 0)))}%`;
+    pPct.textContent = `${pct.toFixed(0)}%`;
+    pFill.style.width = `${pct}%`;
     pSpeed.textContent = `Hız: ${s.speed || "-"}`;
     pEta.textContent = `Kalan: ${s.eta || "-"}`;
   }
@@ -75,62 +206,119 @@ function renderStatus(s) {
 
 function pollStatusOnce() {
   chrome.runtime.sendMessage({ type: "STATUS" }, (res) => {
-    if (res?.online && res.data?.active) {
+    if (!chrome.runtime.lastError && res?.online && res.data?.active) {
       renderStatus(res.data);
-      pollStatus();
+      pollStatus(null, true);
     }
   });
 }
 
-function pollStatus() {
+function pollStatus(baseline = null, initiallyActive = false) {
   clearInterval(pollTimer);
+  let sawActive = Boolean(initiallyActive);
+  let ticks = 0;
+  let offlineHits = 0;
+
   pollTimer = setInterval(() => {
+    ticks += 1;
+    if (ticks > 3600) {
+      clearInterval(pollTimer);
+      setMsg("Takip süresi doldu. Masaüstü uygulamasından kontrol et.", "err");
+      return;
+    }
     chrome.runtime.sendMessage({ type: "STATUS" }, (res) => {
-      if (!res?.online || !res.data) return;
+      if (chrome.runtime.lastError || !res?.online || !res.data) {
+        offlineHits += 1;
+        if (offlineHits >= 5) {
+          clearInterval(pollTimer);
+          isOnline = false;
+          connPill.className = "pill off";
+          connPill.textContent = "Kapalı";
+          dlBtn.disabled = true;
+          setMsg("Uygulama bağlantısı kesildi.", "err");
+          startReconnectLoop();
+        }
+        return;
+      }
+      offlineHits = 0;
       const s = res.data;
-      renderStatus(s);
-      if (!s.active && s.last_ok) {
+      if (s.active) {
+        sawActive = true;
+        renderStatus(s);
+        return;
+      }
+
+      const jobChanged = baseline && s.job_id != null && s.job_id !== baseline.job_id;
+      const msgChanged = baseline && Boolean(s.last_msg) && s.last_msg !== baseline.last_msg;
+      const errChanged = baseline && Boolean(s.last_error) && s.last_error !== baseline.last_error;
+      const okFlipped = baseline && Boolean(s.last_ok) && !baseline.last_ok;
+      const errFlipped = baseline && Boolean(s.last_error) && !baseline.last_error;
+      const hasNewOutcome = sawActive || jobChanged || msgChanged || errChanged || okFlipped || errFlipped || (!baseline && ticks >= 12);
+
+      if (hasNewOutcome && s.last_ok) {
+        renderStatus({ ...s, percent: 100 });
         clearInterval(pollTimer);
         setMsg(s.last_msg || "İndirme tamamlandı!", "ok");
-      } else if (!s.active && s.last_error) {
+      } else if (hasNewOutcome && s.last_error) {
         clearInterval(pollTimer);
         setMsg(s.last_error, "err");
+      } else if (!sawActive && ticks >= 20) {
+        clearInterval(pollTimer);
+        setMsg("İstek kuyruğa alınmış olabilir. Masaüstü uygulamasını kontrol et.");
       }
     });
   }, 600);
 }
 
-dlBtn.addEventListener("click", () => {
+dlBtn.addEventListener("click", async () => {
   const url = urlInput.value.trim();
-  if (!url) {
-    setMsg("Lütfen bir video linki gir.", "err");
+  if (!url || !isValidHttpUrl(url)) {
+    setMsg("Lütfen geçerli bir http/https video linki gir.", "err");
     return;
   }
+  if (!isOnline) {
+    setMsg("Şipşak masaüstü uygulaması kapalı.", "err");
+    checkConn();
+    return;
+  }
+
+  const isVideo = formatSel.value === "video";
   const isAudio = formatSel.value === "audio";
+  if (isVideo) normalizePopupMbInput();
+
   dlBtn.disabled = true;
   setMsg("Gönderiliyor...");
-  chrome.runtime.sendMessage(
-    {
-      type: "DOWNLOAD",
-      payload: {
-        url,
-        format: formatSel.value,
-        quality: isAudio ? "best" : qualitySel.value,
-        fps: "best",
-        bitrate: isAudio ? qualitySel.value : "320K",
-        source: "popup",
-      },
-    },
-    (res) => {
-      dlBtn.disabled = false;
-      if (res?.ok) {
-        setMsg("İndirme başlatıldı!", "ok");
-        pollStatus();
-      } else {
-        setMsg(res?.error || "İndirme başlatılamadı.", "err");
-      }
+
+  const baseline = await getStatusSnapshot();
+  const payload = {
+    url,
+    format: formatSel.value,
+    quality: isAudio ? "best" : qualitySel.value,
+    fps: "best",
+    bitrate: isAudio ? qualitySel.value : "320K",
+    compress_enabled: isVideo && popupCmp.enabled,
+    compress_preset: isVideo ? popupCmp.preset : "crf28",
+    compress_target_mb: isVideo ? popupCmp.target_mb : 50,
+    source: "popup",
+  };
+
+  chrome.runtime.sendMessage({ type: "DOWNLOAD", payload }, (res) => {
+    dlBtn.disabled = !isOnline;
+    if (chrome.runtime.lastError) {
+      setMsg("Eklenti yanıt vermedi. Sayfayı veya eklentiyi yenile.", "err");
+      return;
     }
-  );
+    if (res?.ok) {
+      setMsg(payload.compress_enabled ? "İndirme + sıkıştırma başlatıldı!" : "İndirme başlatıldı!", "ok");
+      pollStatus(baseline, false);
+    } else if (res?.timeout) {
+      setMsg(res.error || "İstek zaman aşımına uğradı; durum kontrol ediliyor...");
+      pollStatus(baseline, false);
+    } else {
+      if (res?.offline) checkConn();
+      setMsg(res?.error || "İndirme başlatılamadı.", "err");
+    }
+  });
 });
 
 checkConn();
@@ -181,15 +369,9 @@ function saveBtnCfg() {
 }
 
 chrome.storage.local.get(["bdv_btn_cfg"], (r) => {
+  if (chrome.runtime.lastError) return;
   btnCfg = normalizeBtnCfg(r?.bdv_btn_cfg);
   syncBtnCfgUI();
-});
-
-chrome.storage.onChanged.addListener((changes, area) => {
-  if (area === "local" && changes.bdv_btn_cfg) {
-    btnCfg = normalizeBtnCfg(changes.bdv_btn_cfg.newValue);
-    syncBtnCfgUI();
-  }
 });
 
 bEnabled.addEventListener("change", () => {
@@ -242,8 +424,25 @@ function saveCfg() {
 }
 
 chrome.storage.local.get(["bdv_ui_cfg"], (r) => {
+  if (chrome.runtime.lastError) return;
   if (r?.bdv_ui_cfg) uiCfg = { ...uiCfg, ...r.bdv_ui_cfg };
   syncCfgInputs();
+});
+
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area !== "local") return;
+  if (changes.bdv_btn_cfg) {
+    btnCfg = normalizeBtnCfg(changes.bdv_btn_cfg.newValue);
+    syncBtnCfgUI();
+  }
+  if (changes.bdv_ui_cfg?.newValue) {
+    uiCfg = { ...uiCfg, ...changes.bdv_ui_cfg.newValue };
+    syncCfgInputs();
+  }
+  if (changes.bdv_popup_cmp) {
+    popupCmp = normalizePopupCmp(changes.bdv_popup_cmp.newValue);
+    syncCmpUI();
+  }
 });
 
 cBlur.addEventListener("input", () => {

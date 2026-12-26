@@ -7,7 +7,7 @@
   --bdv-fill: rgba(255, 255, 255, 0.28);
   --bdv-accent: #f1f1f1;
   --bdv-blur: 10px;
-  --bdv-opacity: 0.90;
+  --bdv-opacity: 0.86;
 
   position: relative;
   display: inline-flex;
@@ -27,6 +27,16 @@
   --bdv-track: rgba(0, 0, 0, 0.10);
   --bdv-fill: rgba(0, 0, 0, 0.16);
   --bdv-accent: #0f0f0f;
+}
+
+.bdv-wrap:not(.bdv-ig-icon):not(.bdv-yt-short):not(.bdv-overlay) {
+  opacity: var(--bdv-opacity, 0.86);
+  transition: opacity 0.16s ease;
+}
+.bdv-wrap:not(.bdv-ig-icon):not(.bdv-yt-short):not(.bdv-overlay):hover,
+.bdv-wrap:not(.bdv-ig-icon):not(.bdv-yt-short):not(.bdv-overlay).bdv-active,
+.bdv-wrap.bdv-slide-open {
+  opacity: 1;
 }
 
 .bdv-wrap.bdv-site-youtube {
@@ -681,6 +691,16 @@
   opacity: 1;
   transition-delay: 0s;
 }
+.bdv-slide-chip.has-cmp::after {
+  content: "";
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #4ade80;
+  margin-left: 5px;
+  flex-shrink: 0;
+}
+
 .bdv-slide-chip:active,
 .bdv-wrap.bdv-sliding-enabled.bdv-slide-open .bdv-slide-chip:active {
   transform: scale(0.95);
@@ -808,9 +828,10 @@
 .bdv-wrap.bdv-mini-icon .bdv-lbl { display: none !important; }
 .bdv-wrap.bdv-mini-icon .bdv-btn svg { width: 14px !important; height: 14px !important; }
 .bdv-wrap.bdv-mini-icon .bdv-btn.bdv-working {
-  min-width: 118px !important;
+  min-width: 132px !important;
+  max-width: 240px !important;
   width: auto !important;
-  padding: 0 10px !important;
+  padding: 0 12px !important;
 }
 .bdv-wrap.bdv-mini-icon .bdv-btn.bdv-working .bdv-lbl { display: inline !important; }
 
@@ -937,8 +958,8 @@
   border-radius: 7px;
   color: #a1a1aa;
   background: transparent;
-  opacity: 0;
-  pointer-events: none;
+  opacity: 0.55;
+  pointer-events: auto;
   transition: opacity 0.12s ease, background 0.12s ease, color 0.12s ease;
 }
 .bdv-menu-row:hover button.bdv-cmp-trigger,

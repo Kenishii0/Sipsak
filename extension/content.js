@@ -114,7 +114,8 @@
         chrome.runtime.sendMessage({ type: "QUALITIES", url: key }, (res) => {
           qualityPending.delete(key);
           if (chrome.runtime.lastError || !res?.ok || !res.data) {
-            const fail = { status: "err", qualities: null, hasAudio: true, ts: Date.now() - 570000 };
+            const offset = res?.timeout ? 590000 : 570000;
+            const fail = { status: "err", qualities: null, hasAudio: true, ts: Date.now() - offset };
             qualityCache.set(key, fail);
             resolve(fail);
             return;
@@ -145,7 +146,7 @@
   }
 
   function syncAppButtonStyle() {
-    if (document.visibilityState !== "visible") return;
+    if (window !== window.top || document.visibilityState !== "visible") return;
     try {
       chrome.runtime.sendMessage({ type: "SETTINGS" }, (res) => {
         if (chrome.runtime.lastError || !res?.online || !res.data) return;
@@ -212,7 +213,60 @@
   const MIN_GIF_H = 100;
 
   let activePresetId = "mp4_1080";
-  let uiCfg = { blur: 10, opacity: 90, bg: "", fg: "auto" };
+  let uiCfg = { blur: 10, opacity: 86, bg: "", fg: "auto" };
+
+  function parsePct(val) {
+    const n = parseFloat(String(val ?? 0).replace(",", ".").replace("%", ""));
+    if (!Number.isFinite(n)) return 0;
+    return Math.max(0, Math.min(100, n));
+  }
+
+  function getStatusStage(rawStage) {
+    const s = String(rawStage || "").toLocaleLowerCase("tr-TR");
+    if (s.includes("sıkıştır") || s.includes("geçiş") || s.includes("kodlan") || s.includes("encode")) return "Sıkıştırılıyor";
+    if (s.includes("birleştir") || s.includes("merge")) return "Birleştiriliyor";
+    if (s.includes("gif")) return "GIF yapılıyor";
+    if (s.includes("dönüştür") || s.includes("mp3")) return "MP3 yapılıyor";
+    return "İndiriliyor";
+  }
+
+  function getStatusSnapshot() {
+    return new Promise((resolve) => {
+      try {
+        chrome.runtime.sendMessage({ type: "STATUS" }, (res) => {
+          if (chrome.runtime.lastError || !res?.online || !res.data) {
+            resolve(null);
+            return;
+          }
+          resolve({
+            last_ok: Boolean(res.data.last_ok),
+            last_msg: res.data.last_msg || "",
+            last_error: res.data.last_error || "",
+            job_id: res.data.job_id ?? null,
+          });
+        });
+      } catch {
+        resolve(null);
+      }
+    });
+  }
+
+  function normalizeYouTubeUrl(raw) {
+    if (!raw || !/^https?:\/\//i.test(raw)) return raw || "";
+    try {
+      const u = new URL(raw);
+      if (!/(^|\.)youtube\.com$/i.test(u.hostname)) return raw;
+      if (u.pathname.startsWith("/watch") && u.searchParams.has("v")) {
+        return `${u.origin}/watch?v=${encodeURIComponent(u.searchParams.get("v"))}`;
+      }
+      if (u.pathname.startsWith("/shorts/")) {
+        return `${u.origin}${u.pathname}`;
+      }
+      return u.toString();
+    } catch {
+      return raw;
+    }
+  }
   let btnCfg = normalizeBtnCfg(null);
   let btnCfgLoaded = false;
   let sitePositions = {};
@@ -323,7 +377,7 @@
   function applyCustomStyle(wrap) {
     if (wrap.classList.contains("bdv-ig-icon") || wrap.classList.contains("bdv-yt-short")) return;
     wrap.style.setProperty("--bdv-blur", `${Number(uiCfg.blur ?? 10)}px`);
-    wrap.style.setProperty("--bdv-opacity", String(Math.max(0.35, Math.min(1, Number(uiCfg.opacity ?? 90) / 100))));
+    wrap.style.setProperty("--bdv-opacity", String(Math.max(0.35, Math.min(1, Number(uiCfg.opacity ?? 86) / 100))));
     if (uiCfg.bg) {
       wrap.style.setProperty("--bdv-bg", uiCfg.bg);
       wrap.style.setProperty("--bdv-bg-hover", uiCfg.bg);
@@ -392,7 +446,7 @@
       applyButtonStyleToAll();
       syncAppButtonStyle();
     });
-    setInterval(syncAppButtonStyle, 2500);
+    if (window === window.top) setInterval(syncAppButtonStyle, 2500);
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "visible") syncAppButtonStyle();
     });
@@ -625,6 +679,7 @@
       if (area === "local" && changes.bdv_cmp_cfg) {
         const nv = changes.bdv_cmp_cfg.newValue;
         cmpCfg = (nv && typeof nv === "object") ? nv : {};
+        applyButtonStyleToAll();
       }
     });
   } catch {}
@@ -807,6 +862,7 @@
         mbInput.min = "2";
         mbInput.max = "10240";
         mbInput.step = "1";
+        mbInput.inputMode = "numeric";
         const mbUnit = document.createElement("span");
         mbUnit.textContent = "MB";
         mbWrap.appendChild(mbLbl);
@@ -846,9 +902,17 @@
           cmpBtn.addEventListener(ev, stopBubble);
         });
 
+        const normalizeMbInput = () => {
+          const v = Math.round(Number(mbInput.value));
+          const st = setPresetCmp(p.id, { target_mb: (Number.isFinite(v) && v >= 2) ? Math.min(10240, v) : getPresetCmp(p.id).target_mb });
+          mbInput.value = String(st.target_mb);
+          syncUi();
+        };
+
         item.addEventListener("click", (e) => {
           e.preventDefault();
           e.stopPropagation();
+          normalizeMbInput();
           triggerDownload(p);
         });
 
@@ -884,18 +948,13 @@
           }
         });
 
-        const normalizeMbInput = () => {
-          const v = Math.round(Number(mbInput.value));
-          const st = setPresetCmp(p.id, { target_mb: (Number.isFinite(v) && v >= 2) ? Math.min(10240, v) : getPresetCmp(p.id).target_mb });
-          mbInput.value = String(st.target_mb);
-          syncUi();
-        };
         mbInput.addEventListener("change", normalizeMbInput);
         mbInput.addEventListener("blur", normalizeMbInput);
 
         dlBtn.addEventListener("click", (e) => {
           e.preventDefault();
           e.stopPropagation();
+          normalizeMbInput();
           triggerDownload(p);
         });
 
@@ -1140,7 +1199,12 @@
       if (!slideInner) return;
       const items = computeVisibleShortcuts(qualEntry);
       const isOpen = wrap.classList.contains("bdv-slide-open");
-      const sig = items.map((i) => i.key).join(",");
+      const sig = items
+        .map((i) => {
+          const cmp = i.kind === "video" || i.kind === "best" ? getPresetCmp(i.presetId) : null;
+          return `${i.key}:${cmp?.enabled ? formatCmpBadge(cmp) : ""}`;
+        })
+        .join(",");
       if (sig === lastChipSig && slideChips.length === items.length) {
         setChipTabStops(isOpen);
         return;
@@ -1154,8 +1218,16 @@
         chip.type = "button";
         chip.className = "bdv-slide-chip";
         chip.textContent = item.short;
-        chip.title = item.title;
-        chip.setAttribute("aria-label", item.title);
+        const chipCmp = item.kind === "video" || item.kind === "best" ? getPresetCmp(item.presetId) : null;
+        if (chipCmp?.enabled) {
+          const badgeTxt = formatCmpBadge(chipCmp);
+          chip.classList.add("has-cmp");
+          chip.title = `${item.title} • Sıkıştır: ${badgeTxt}`;
+          chip.setAttribute("aria-label", chip.title);
+        } else {
+          chip.title = item.title;
+          chip.setAttribute("aria-label", item.title);
+        }
         chip.tabIndex = isOpen ? 0 : -1;
         ["pointerdown", "mousedown", "pointerup", "mouseup"].forEach((ev) => {
           chip.addEventListener(ev, (e) => { if (!dragMode) stopBubble(e); });
@@ -1335,41 +1407,57 @@
       resetTimer = setTimeout(resetBtn, ok ? 3200 : 4000);
     }
 
-    function startPolling() {
+    function startPolling(baseline = null) {
       clearInterval(pollTimer);
-      let ticks = 0, offlineHits = 0;
+      let ticks = 0, offlineHits = 0, sawActive = false;
       pollTimer = setInterval(() => {
+        if (!wrap.isConnected) {
+          clearInterval(pollTimer);
+          return;
+        }
         ticks += 1;
-        if (ticks > 360) { resetBtn(); return; }
+        if (ticks > 3600) { resetBtn(); return; }
         chrome.runtime.sendMessage({ type: "STATUS" }, (res) => {
           if (chrome.runtime.lastError || !res?.online || !res.data) {
             offlineHits += 1;
-            if (offlineHits >= 4) resetBtn();
+            if (offlineHits >= 5) resetBtn();
             return;
           }
           offlineHits = 0;
           const s = res.data;
           if (s.active) {
-            const pct = Number(s.percent || 0);
-            const stage = s.stage?.toLowerCase().includes("sıkıştır") ? "Sıkıştırılıyor" : s.stage?.includes("birleştir") ? "Birleştiriliyor" : s.stage?.includes("GIF") ? "GIF yapılıyor" : s.stage?.includes("dönüştür") ? "MP3 yapılıyor" : "İndiriliyor";
-            setWorking(stage, pct);
-          } else if (s.last_ok) {
+            sawActive = true;
+            setWorking(getStatusStage(s.stage), parsePct(s.percent));
+            return;
+          }
+          const jobChanged = baseline && s.job_id != null && s.job_id !== baseline.job_id;
+          const msgChanged = baseline && Boolean(s.last_msg) && s.last_msg !== baseline.last_msg;
+          const errChanged = baseline && Boolean(s.last_error) && s.last_error !== baseline.last_error;
+          const okFlipped = baseline && Boolean(s.last_ok) && !baseline.last_ok;
+          const errFlipped = baseline && Boolean(s.last_error) && !baseline.last_error;
+          const isNewOutcome = sawActive || jobChanged || msgChanged || errChanged || okFlipped || errFlipped || (!baseline && ticks >= 12);
+
+          if (isNewOutcome && s.last_ok) {
             const doneText = activeFormat === "audio" ? "✓ Ses İndi" : activeFormat === "gif" ? "✓ GIF İndi" : "✓ Video İndi";
             setFinished(true, doneText);
             showToast(s.last_msg || "İndirme tamamlandı!", "ok");
-          } else if (s.last_error) {
+          } else if (isNewOutcome && s.last_error) {
             setFinished(false, "Hata");
             showToast(s.last_error, "err", 5000);
+          } else if (!sawActive && ticks >= 20) {
+            resetBtn();
+            showToast("İstek kuyruğa alınmış olabilir. Şipşak'tan kontrol et.");
           }
         });
       }, 600);
     }
 
-    function startDownload(targetUrl, preset) {
+    async function startDownload(targetUrl, preset) {
       clearTimeout(resetTimer); busy = true;
       activeFormat = preset.format === "audio" ? "audio" : preset.format === "gif" ? "gif" : "video";
       const cmp = activeFormat === "video" ? getPresetCmp(preset.id) : { enabled: false, preset: "crf28", target_mb: 50 };
-      setWorking(cmp.enabled ? "Sıkıştırılıyor" : "Başlatılıyor", 2);
+      setWorking("Başlatılıyor", 2);
+      const baseline = await getStatusSnapshot();
       const payload = {
         url: targetUrl,
         format: activeFormat,
@@ -1391,7 +1479,11 @@
         }
         if (res?.ok) {
           setWorking("İndiriliyor", 5);
-          startPolling();
+          startPolling(baseline);
+        } else if (res?.timeout) {
+          setWorking("Kontrol", 5);
+          showToast(res.error || "İstek gecikti, durum kontrol ediliyor...", "info", 4200);
+          startPolling(baseline);
         } else {
           console.warn("[BDV] İndirme reddedildi:", res);
           setFinished(false, res?.offline ? "Kapalı" : "Hata");
@@ -1512,14 +1604,14 @@
     for (const c of candidates) {
       if (!c || c.startsWith("blob:") || c.startsWith("data:")) continue;
       if (isAudioOnlySrc(c)) continue;
-      if (/^https?:\/\//i.test(c) && /\.(mp4|webm|m3u8|mov|gif)(\?|$)/i.test(c)) return c;
+      if (/^https?:\/\//i.test(c) && /\.(mp4|webm|m3u8|mov|gif)(\?|#|$)/i.test(c)) return c;
     }
     return null;
   }
 
   function resolveRule34Url(media) {
     const origLink = Array.from(document.querySelectorAll("a")).find(
-      (a) => /^\s*original\s+image\s*$/i.test(a.textContent || "") && /^https?:\/\//i.test(a.href || "")
+      (a) => /^\s*original\s+(image|file|video)\s*$/i.test(a.textContent || "") && /^https?:\/\//i.test(a.href || "")
     );
     if (origLink?.href) return origLink.href;
     return directMediaSrc(media) || location.href;
@@ -1528,11 +1620,19 @@
   function resolveVideoUrl(video, extraCard = null) {
     const host = location.hostname;
     if (host.includes("youtube.com")) {
-      if (location.pathname.startsWith("/shorts/") || location.pathname.startsWith("/watch")) return location.href.split("?")[0] + (location.pathname.startsWith("/watch") ? location.search : "");
+      if (location.pathname.startsWith("/shorts/") || location.pathname.startsWith("/watch")) {
+        return normalizeYouTubeUrl(location.href);
+      }
       const card = video.closest("ytd-rich-item-renderer, ytd-video-renderer, ytd-compact-video-renderer");
-      return card?.querySelector('a#thumbnail[href*="/watch"], a[href*="/shorts/"]')?.href || location.href;
+      const href = card?.querySelector('a#thumbnail[href*="/watch"], a[href*="/shorts/"]')?.href || location.href;
+      return normalizeYouTubeUrl(href);
     }
     if (host.includes("x.com") || host.includes("twitter.com")) {
+      const quoteBox = video.closest('[data-testid="quoteTweet"]');
+      if (quoteBox) {
+        const qLink = quoteBox.querySelector('a[href*="/status/"]');
+        if (qLink?.href) return cleanXStatusUrl(qLink.href);
+      }
       const article = video.closest('article[data-testid="tweet"]');
       if (article) {
         const timeLinks = Array.from(article.querySelectorAll("a time"))
@@ -1550,7 +1650,7 @@
     if (host.includes("reddit.com")) {
       const post = video.closest?.("shreddit-post");
       const pl = post?.getAttribute("permalink");
-      return pl ? `https://www.reddit.com${pl}` : directMediaSrc(video) || location.href;
+      return pl ? new URL(pl, "https://www.reddit.com").toString() : directMediaSrc(video) || location.href;
     }
     if (host.includes("instagram.com")) {
       const locShort = extractIgShortcodeUrl(location.href);
@@ -1601,7 +1701,7 @@
       if (primary.parentElement !== bar) bar.appendChild(primary);
       return;
     }
-    bar.appendChild(createButton(() => location.href, { ytMain: true }));
+    bar.appendChild(createButton(() => normalizeYouTubeUrl(location.href), { ytMain: true }));
   }
 
   function getShortsActionContainer(reel) {
@@ -1944,6 +2044,11 @@
       }
 
       const getTweetUrl = () => {
+        const quoteBox = media.closest('[data-testid="quoteTweet"]');
+        if (quoteBox) {
+          const qLink = quoteBox.querySelector('a[href*="/status/"]');
+          if (qLink?.href) return cleanXStatusUrl(qLink.href);
+        }
         const timeLinks = Array.from(container.querySelectorAll("a time"))
           .map((t) => t.closest("a"))
           .filter((a) => a && a.href && !a.closest('[data-testid="quoteTweet"]'));
@@ -2068,7 +2173,7 @@
       if (!hasMedia) return;
 
       const permalink = post.getAttribute("permalink");
-      const getPostUrl = () => (permalink ? `https://www.reddit.com${permalink}` : location.href);
+      const getPostUrl = () => (permalink ? new URL(permalink, "https://www.reddit.com").toString() : location.href);
       const isGif = postType === "gif" || /\.gif(\?|$)/i.test(contentHref);
 
       const shareEl = findRedditShareInPost(post);
@@ -2107,7 +2212,7 @@
         if (!list) return;
         const permalink = thing.getAttribute("data-permalink");
         const li = document.createElement("li");
-        li.appendChild(createButton(() => (permalink ? `https://www.reddit.com${permalink}` : dataUrl), { compact: true }));
+        li.appendChild(createButton(() => (permalink ? new URL(permalink, "https://www.reddit.com").toString() : dataUrl), { compact: true }));
         list.appendChild(li);
         injectedAny = true;
       });
@@ -2214,7 +2319,7 @@
       if (!trimmed || /^blob:/i.test(trimmed) || /^data:/i.test(trimmed)) continue;
       try {
         const abs = new URL(trimmed, location.href).href;
-        if (/^https?:\/\//i.test(abs)) return abs;
+        if (/^https?:\/\//i.test(abs) && !isAudioOnlySrc(abs)) return abs;
       } catch {}
     }
     const fallback = (typeof resolveVideoUrl === "function") ? resolveVideoUrl(video) : "";
@@ -2419,28 +2524,45 @@
       resetTimer = setTimeout(resetBtn, ok ? 3200 : 4000);
     }
 
-    function startPolling() {
+    function startPolling(baseline = null) {
       clearInterval(pollTimer);
-      let ticks = 0, offlineHits = 0;
+      let ticks = 0, offlineHits = 0, sawActive = false;
       pollTimer = setInterval(() => {
+        if (!wrap.isConnected) {
+          clearInterval(pollTimer);
+          return;
+        }
         ticks += 1;
-        if (ticks > 360) { resetBtn(); return; }
+        if (ticks > 3600) { resetBtn(); return; }
         chrome.runtime.sendMessage({ type: "STATUS" }, (res) => {
           if (chrome.runtime.lastError || !res?.online || !res.data) {
             offlineHits += 1;
-            if (offlineHits >= 4) resetBtn();
+            if (offlineHits >= 5) resetBtn();
             return;
           }
           offlineHits = 0;
           const s = res.data;
           if (s.active) {
-            setWorking(Number(s.percent || 0));
-          } else if (s.last_ok) {
+            sawActive = true;
+            setWorking(parsePct(s.percent));
+            return;
+          }
+          const jobChanged = baseline && s.job_id != null && s.job_id !== baseline.job_id;
+          const msgChanged = baseline && Boolean(s.last_msg) && s.last_msg !== baseline.last_msg;
+          const errChanged = baseline && Boolean(s.last_error) && s.last_error !== baseline.last_error;
+          const okFlipped = baseline && Boolean(s.last_ok) && !baseline.last_ok;
+          const errFlipped = baseline && Boolean(s.last_error) && !baseline.last_error;
+          const isNewOutcome = sawActive || jobChanged || msgChanged || errChanged || okFlipped || errFlipped || (!baseline && ticks >= 12);
+
+          if (isNewOutcome && s.last_ok) {
             setFinished(true);
             showToast(s.last_msg || "Şarkı indirildi!", "ok");
-          } else if (s.last_error) {
+          } else if (isNewOutcome && s.last_error) {
             setFinished(false);
             showToast(s.last_error, "err", 5200);
+          } else if (!sawActive && ticks >= 20) {
+            resetBtn();
+            showToast("İstek kuyruğa alınmış olabilir. Şipşak'tan kontrol et.");
           }
         });
       }, 600);
@@ -2450,7 +2572,7 @@
       btn.addEventListener(ev, (e) => stopBubble(e));
     });
 
-    btn.addEventListener("click", (e) => {
+    btn.addEventListener("click", async (e) => {
       e.preventDefault();
       e.stopPropagation();
       if (busy) return;
@@ -2462,6 +2584,7 @@
       clearTimeout(resetTimer);
       busy = true;
       setWorking(4);
+      const baseline = await getStatusSnapshot();
       const payload = {
         url: meta.url || location.href,
         title: meta.title,
@@ -2484,7 +2607,11 @@
         if (res?.ok) {
           setWorking(8);
           showToast(`Başlatıldı: ${meta.artist ? `${meta.artist} - ` : ""}${meta.title}`, "ok");
-          startPolling();
+          startPolling(baseline);
+        } else if (res?.timeout) {
+          setWorking(8);
+          showToast(res.error || "İstek gecikti, durum kontrol ediliyor...", "info", 4200);
+          startPolling(baseline);
         } else {
           setFinished(false);
           showToast(
@@ -2723,7 +2850,7 @@
         } catch {}
       }
 
-      const sig = `${title.toLowerCase()}||${artist.toLowerCase()}`;
+      const sig = `${title.toLocaleLowerCase("tr-TR")}||${artist.toLocaleLowerCase("tr-TR")}`;
       if (seen.has(sig)) return;
       seen.add(sig);
 
@@ -2826,7 +2953,7 @@
           showToast("Şipşak uygulaması kapalı. Açıp tekrar dene.", "err", 5200);
           break;
         }
-        if (res?.ok) {
+        if (res?.ok || res?.timeout) {
           queued += 1;
         } else {
           failed += 1;
@@ -2972,6 +3099,9 @@
   }
 
   function scan() {
+    if (sharedMenu?.classList.contains("open") && menuAnchorWrap && !menuAnchorWrap.isConnected) {
+      closeMenu();
+    }
     if (!btnCfgLoaded) return;
     if (!isCurrentSiteAllowed()) {
       clearAllButtons();

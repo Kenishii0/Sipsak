@@ -41,14 +41,57 @@
   .pill.off { background: rgba(239, 68, 68, 0.12); color: #fca5a5; border-color: rgba(239, 68, 68, 0.28); }
 
   label.fld { display: block; font-size: 11px; color: #a1a1aa; margin-bottom: 5px; font-weight: 600; }
-  input[type="text"], select {
+  input[type="text"], input[type="number"], select {
     width: 100%; padding: 9px 11px; border-radius: 9px;
     border: 1px solid rgba(255, 255, 255, 0.11);
     background: #141416; color: #fafafa; font-size: 12px;
     margin-bottom: 10px; outline: none;
   }
-  input[type="text"]:focus, select:focus { border-color: rgba(255, 255, 255, 0.45); background: #18181b; }
+  input[type="text"]:focus, input[type="number"]:focus, select:focus {
+    border-color: rgba(255, 255, 255, 0.45); background: #18181b;
+  }
   .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+  .cmp-box {
+    margin-bottom: 10px;
+    padding: 7px 9px;
+    border-radius: 9px;
+    background: #141416;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+  .cmp-box .tg-row {
+    background: transparent;
+    border: none;
+    padding: 0;
+  }
+  .cmp-opts {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .cmp-opts select {
+    margin-bottom: 0;
+    padding: 6px 9px;
+    font-size: 11.5px;
+    background: #18181b;
+  }
+  .cmp-mb {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    color: #a1a1aa;
+  }
+  .cmp-mb input[type="number"] {
+    width: 78px;
+    margin-bottom: 0;
+    padding: 5px 8px;
+    font-size: 11.5px;
+    background: #18181b;
+  }
 
   .btn {
     width: 100%; padding: 10px; border-radius: 9px;
@@ -203,7 +246,27 @@
     </div>
   </div>
 
-  <button id="dl-btn" class="btn">Bilgisayara İndir</button>
+  <div id="p-cmp-box" class="cmp-box">
+    <label class="tg-row">
+      <span>Sıkıştır (H.264)</span>
+      <span class="sw"><input id="p-cmp-enabled" type="checkbox" /><span class="sw-track"></span></span>
+    </label>
+    <div id="p-cmp-opts" class="cmp-opts" style="display:none;">
+      <select id="p-cmp-preset">
+        <option value="crf23">Hafif (CRF 23)</option>
+        <option value="crf28" selected>Orta (CRF 28)</option>
+        <option value="crf32">Güçlü (CRF 32)</option>
+        <option value="target_mb">Hedef boyut (MB)</option>
+      </select>
+      <div id="p-cmp-mb-wrap" class="cmp-mb" style="display:none;">
+        <span>Hedef:</span>
+        <input id="p-cmp-mb" type="number" min="2" max="10240" step="1" value="50" inputmode="numeric" />
+        <span>MB</span>
+      </div>
+    </div>
+  </div>
+
+  <button id="dl-btn" class="btn" disabled>Bilgisayara İndir</button>
 
   <div id="prog" class="prog">
     <div class="prog-head">
