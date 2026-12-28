@@ -65,6 +65,29 @@ function syncThemeCfgStorage(raw) {
   return norm;
 }
 
+let _lastSyncedLang = "tr";
+function normalizeLang(raw) {
+  return String(raw || "").trim().toLowerCase() === "en" ? "en" : "tr";
+}
+function syncLangStorage(raw) {
+  if (raw == null || raw === "") return null;
+  const norm = normalizeLang(raw);
+  if (_lastSyncedLang === norm) return norm;
+  _lastSyncedLang = norm;
+  try {
+    chrome.storage.local.set({ bdv_lang: norm });
+  } catch {}
+  return norm;
+}
+function bgT(tr, en) {
+  return _lastSyncedLang === "en" ? en : tr;
+}
+try {
+  chrome.storage.local.get(["bdv_lang"], (r) => {
+    if (r?.bdv_lang === "en" || r?.bdv_lang === "tr") _lastSyncedLang = r.bdv_lang;
+  });
+} catch {}
+
 function isAbortErr(err) {
   return err?.name === "AbortError";
 }
@@ -86,9 +109,10 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
           const st = r.data.button_style === "sliding" ? "sliding" : "classic";
           syncButtonStyleStorage(st);
           const normTheme = syncThemeCfgStorage(r.data.theme_cfg);
-          const payload = normTheme
-            ? { ...r.data, button_style: st, theme_cfg: normTheme }
-            : { ...r.data, button_style: st };
+          const normLang = syncLangStorage(r.data.language);
+          const payload = { ...r.data, button_style: st };
+          if (normTheme) payload.theme_cfg = normTheme;
+          if (normLang) payload.language = normLang;
           sendResponse({ online: true, data: payload });
         } else {
           sendResponse({ online: false });
@@ -110,7 +134,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
       })
       .catch((err) => {
         if (isAbortErr(err)) {
-          sendResponse({ ok: false, timeout: true, error: "Kalite sorgusu zaman aşımına uğradı." });
+          sendResponse({ ok: false, timeout: true, error: bgT("Kalite sorgusu zaman a\u015f\u0131m\u0131na u\u011frad\u0131.", "Quality check timed out.") });
         } else {
           sendResponse({ ok: false, offline: true });
         }
@@ -130,6 +154,10 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
           if (normTheme) {
             data = { ...data, theme_cfg: normTheme };
           }
+          const normLang = syncLangStorage(data.language);
+          if (normLang) {
+            data = { ...data, language: normLang };
+          }
         }
         sendResponse({ online: r.ok, data });
       })
@@ -139,7 +167,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
 
   if (msg.type === "DOWNLOAD") {
     if (!msg.payload || typeof msg.payload !== "object") {
-      sendResponse({ ok: false, offline: false, error: "Geçersiz indirme isteği." });
+      sendResponse({ ok: false, offline: false, error: bgT("Ge\u00e7ersiz indirme iste\u011fi.", "Invalid download request.") });
       return false;
     }
     fetchJson(
@@ -168,13 +196,13 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
             ok: false,
             offline: false,
             timeout: true,
-            error: "stek zaman aşımına uğradı; indirme başlamış olabilir.",
+            error: bgT("\u0130stek zaman a\u015f\u0131m\u0131na u\u011frad\u0131; indirme ba\u015flam\u0131\u015f olabilir.", "Request timed out; the download may have started."),
           });
         } else {
           sendResponse({
             ok: false,
             offline: true,
-            error: "Şipşak masaüstü uygulaması kapalı.",
+            error: bgT("\u015eip\u015fak masa\u00fcst\u00fc uygulamas\u0131 kapal\u0131.", "\u015eip\u015fak desktop app is closed."),
           });
         }
       });

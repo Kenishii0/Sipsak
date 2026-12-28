@@ -19,7 +19,7 @@ use tauri::{AppHandle, Emitter, Manager, State, WindowEvent};
 
 
 const CREATE_NO_WINDOW: u32 = 0x08000000;
-const CURRENT_VERSION: &str = "1.12.46";
+const CURRENT_VERSION: &str = "1.12.47";
 const GITHUB_REPO: &str = "Kenishii0/Sipsak";
 const BRIDGE_ADDR: &str = "127.0.0.1:45820";
 const MAX_FINISHED_QUEUE_ITEMS: usize = 60;
@@ -4730,13 +4730,14 @@ fn start_local_bridge(
                 }
 
                 if method == "GET" && path == "/api/settings" {
-                    let (style_val, theme_val) = settings_c
+                    let (style_val, theme_val, lang_val) = settings_c
                         .lock()
-                        .map(|g| (normalize_button_style(&g.button_style), normalize_theme_cfg(g.theme_cfg.clone())))
-                        .unwrap_or_else(|_| (default_button_style(), ThemeCfg::default()));
+                        .map(|g| (normalize_button_style(&g.button_style), normalize_theme_cfg(g.theme_cfg.clone()), normalize_language(&g.language)))
+                        .unwrap_or_else(|_| (default_button_style(), ThemeCfg::default(), default_language()));
                     let body = serde_json::json!({
                         "button_style": style_val,
-                        "theme_cfg": theme_val
+                        "theme_cfg": theme_val,
+                        "language": lang_val
                     }).to_string();
                     write_http_response(&mut stream, "200 OK", "application/json", &body);
                     return;
@@ -4757,10 +4758,10 @@ fn start_local_bridge(
                 }
 
                 if method == "GET" && path == "/api/status" {
-                    let (style_val, theme_val) = settings_c
+                    let (style_val, theme_val, lang_val) = settings_c
                         .lock()
-                        .map(|g| (normalize_button_style(&g.button_style), normalize_theme_cfg(g.theme_cfg.clone())))
-                        .unwrap_or_else(|_| (default_button_style(), ThemeCfg::default()));
+                        .map(|g| (normalize_button_style(&g.button_style), normalize_theme_cfg(g.theme_cfg.clone()), normalize_language(&g.language)))
+                        .unwrap_or_else(|_| (default_button_style(), ThemeCfg::default(), default_language()));
                     let theme_json = serde_json::to_value(&theme_val).unwrap_or_else(|_| serde_json::json!({}));
                     let body = status_c
                         .lock()
@@ -4769,12 +4770,14 @@ fn start_local_bridge(
                             if let Some(obj) = val.as_object_mut() {
                                 obj.insert("button_style".to_string(), serde_json::Value::String(style_val.clone()));
                                 obj.insert("theme_cfg".to_string(), theme_json.clone());
+                                obj.insert("language".to_string(), serde_json::Value::String(lang_val.clone()));
                             }
                             val.to_string()
                         })
                         .unwrap_or_else(|_| serde_json::json!({
                             "button_style": style_val,
-                            "theme_cfg": theme_val
+                            "theme_cfg": theme_val,
+                            "language": lang_val
                         }).to_string());
                     write_http_response(&mut stream, "200 OK", "application/json", &body);
                     return;
@@ -6582,7 +6585,7 @@ fn apply_tray_language(app: &tauri::AppHandle, lang: &str) {
         let is_en = normalize_language(lang) == "en";
         let _ = items.show.set_text(if is_en { "Show" } else { "Göster" });
         let _ = items.hide.set_text(if is_en { "Hide to Tray" } else { "Tepsiye Gizle" });
-        let _ = items.downloads.set_text(if is_en { "Downloads Folder" } else { "ndirilenler Klasörü" });
+        let _ = items.downloads.set_text(if is_en { "Downloads Folder" } else { "İndirilenler Klasörü" });
         let _ = items.quit.set_text(if is_en { "Quit" } else { "Çıkış" });
     }
 }

@@ -84,9 +84,75 @@
   ];
 
   let buttonStyle = "classic";
+  let appLang = "tr";
   const qualityCache = new Map();
   const qualityPending = new Map();
   const slideRegistry = new Set();
+  const langRegistry = new Set();
+
+  function normalizeAppLang(raw) {
+    return String(raw || "").trim().toLowerCase() === "en" ? "en" : "tr";
+  }
+  function t(tr, en) {
+    return appLang === "en" ? en : tr;
+  }
+  function getPresetGroup(p) {
+    if (appLang !== "en") return p.group;
+    if (p.group === "Ses (MP3)") return "Audio (MP3)";
+    return p.group;
+  }
+  function getPresetLabel(p) {
+    if (appLang !== "en") return p.label;
+    if (p.id === "mp4_best" && p.label.includes("Video Olarak")) return "MP4 \u2022 As Video";
+    const map = {
+      mp4_1080: "MP4 \u2022 1080p (Recommended)",
+      mp4_best: "MP4 \u2022 Best (incl. 2K/4K)",
+      mp4_2160: "MP4 \u2022 4K (2160p)",
+      mp4_720: "MP4 \u2022 720p",
+      gif_best: "GIF \u2022 Original",
+      gif_480: "GIF \u2022 480p (Small)",
+      mp3_320: "MP3 \u2022 320 kbps",
+      mp3_192: "MP3 \u2022 192 kbps",
+    };
+    return map[p.id] || p.label;
+  }
+  function getShortcutShort(item) {
+    if (appLang === "en" && item.key === "best") return "Best";
+    return item.short;
+  }
+  function getShortcutTitle(item) {
+    if (appLang !== "en") return item.title;
+    const map = {
+      best: "Download best quality MP4",
+      "2160": "Download 4K (2160p) MP4",
+      "1080": "Download 1080p MP4",
+      "720": "Download 720p MP4",
+      mp3: "Download MP3 (320 kbps) audio",
+      gif: "Download as GIF",
+    };
+    return map[item.key] || item.title;
+  }
+  function getCmpLabel(opt) {
+    if (appLang !== "en") return opt.label;
+    const map = {
+      crf23: "Light (CRF 23)",
+      crf28: "Medium (CRF 28)",
+      crf32: "Strong (CRF 32)",
+      target_mb: "Target size (MB)",
+    };
+    return map[opt.value] || opt.label;
+  }
+  function applyLangToAll() {
+    if (sharedMenu?.classList.contains("open")) closeMenu();
+    for (const wrap of Array.from(langRegistry)) {
+      if (!wrap.isConnected) {
+        langRegistry.delete(wrap);
+        continue;
+      }
+      wrap._bdvRefreshLang?.();
+    }
+    applyButtonStyleToAll();
+  }
 
   function cleanQualityKey(rawUrl) {
     return String(rawUrl || "").trim().split("#")[0];
@@ -151,9 +217,14 @@
       chrome.runtime.sendMessage({ type: "SETTINGS" }, (res) => {
         if (chrome.runtime.lastError || !res?.online || !res.data) return;
         const next = res.data.button_style === "sliding" ? "sliding" : "classic";
+        const nextLang = res.data.language ? normalizeAppLang(res.data.language) : appLang;
         if (next !== buttonStyle) {
           buttonStyle = next;
           applyButtonStyleToAll();
+        }
+        if (nextLang !== appLang) {
+          appLang = nextLang;
+          applyLangToAll();
         }
       });
     } catch {}
@@ -223,11 +294,11 @@
 
   function getStatusStage(rawStage) {
     const s = String(rawStage || "").toLocaleLowerCase("tr-TR");
-    if (s.includes("sıkıştır") || s.includes("geçiş") || s.includes("kodlan") || s.includes("encode")) return "Sıkıştırılıyor";
-    if (s.includes("birleştir") || s.includes("merge")) return "Birleştiriliyor";
-    if (s.includes("gif")) return "GIF yapılıyor";
-    if (s.includes("dönüştür") || s.includes("mp3")) return "MP3 yapılıyor";
-    return "İndiriliyor";
+    if (s.includes("s\u0131k\u0131\u015ft\u0131r") || s.includes("ge\u00e7i\u015f") || s.includes("kodlan") || s.includes("encode") || s.includes("compress")) return t("S\u0131k\u0131\u015ft\u0131r\u0131l\u0131yor", "Compressing");
+    if (s.includes("birle\u015ftir") || s.includes("merge")) return t("Birle\u015ftiriliyor", "Merging");
+    if (s.includes("gif")) return t("GIF yap\u0131l\u0131yor", "Making GIF");
+    if (s.includes("d\u00f6n\u00fc\u015ft\u00fcr") || s.includes("mp3") || s.includes("convert")) return t("MP3 yap\u0131l\u0131yor", "Making MP3");
+    return t("\u0130ndiriliyor", "Downloading");
   }
 
   function getStatusSnapshot() {
@@ -434,11 +505,14 @@
   }
 
   try {
-    chrome.storage.local.get(["bdv_preset", "bdv_ui_cfg", "bdv_btn_cfg", "bdv_button_style"], (r) => {
+    chrome.storage.local.get(["bdv_preset", "bdv_ui_cfg", "bdv_btn_cfg", "bdv_button_style", "bdv_lang"], (r) => {
       if (r?.bdv_preset && PRESETS.some((p) => p.id === r.bdv_preset)) activePresetId = r.bdv_preset;
       if (r?.bdv_ui_cfg) { uiCfg = { ...uiCfg, ...r.bdv_ui_cfg }; refreshAllCustomStyles(); }
       if (r?.bdv_button_style === "sliding" || r?.bdv_button_style === "classic") {
         buttonStyle = r.bdv_button_style;
+      }
+      if (r?.bdv_lang === "en" || r?.bdv_lang === "tr") {
+        appLang = r.bdv_lang;
       }
       btnCfg = normalizeBtnCfg(r?.bdv_btn_cfg);
       btnCfgLoaded = true;
@@ -482,6 +556,13 @@
           buttonStyle = changes.bdv_button_style.newValue === "sliding" ? "sliding" : "classic";
           applyButtonStyleToAll();
         }
+        if (changes.bdv_lang) {
+          const nextLang = normalizeAppLang(changes.bdv_lang.newValue);
+          if (nextLang !== appLang) {
+            appLang = nextLang;
+            applyLangToAll();
+          }
+        }
         if (changes.bdv_btn_cfg) {
           btnCfg = normalizeBtnCfg(changes.bdv_btn_cfg.newValue);
           btnCfgLoaded = true;
@@ -507,7 +588,11 @@
       if (msg.type === "BDV_SET_DRAG_MODE") {
         dragMode = Boolean(msg.enabled);
         document.documentElement.classList.toggle("bdv-drag-mode", dragMode);
-        showToast(dragMode ? "Elle konumlandırma açık: İndir butonunu sürükleyip bırak." : "Elle konumlandırma kapatıldı.");
+        showToast(
+          dragMode
+            ? t("Elle konumland\u0131rma a\u00e7\u0131k: \u0130ndir butonunu s\u00fcr\u00fckleyip b\u0131rak.", "Manual positioning on: drag and drop the Download button.")
+            : t("Elle konumland\u0131rma kapat\u0131ld\u0131.", "Manual positioning turned off.")
+        );
         sendResponse({ ok: true });
         return true;
       }
@@ -737,7 +822,9 @@
     sharedMenu.innerHTML = "";
     const head = document.createElement("div");
     head.className = "bdv-menu-head";
-    head.innerHTML = isGif ? "<span>Şipşak</span><span>GIF Seç</span>" : "<span>Şipşak</span><span>Format Seç</span>";
+    head.innerHTML = isGif
+      ? `<span>\u015eip\u015fak</span><span>${t("GIF Se\u00e7", "Select GIF")}</span>`
+      : `<span>\u015eip\u015fak</span><span>${t("Format Se\u00e7", "Select Format")}</span>`;
     sharedMenu.appendChild(head);
 
     const positionMenu = () => {
@@ -761,7 +848,7 @@
       closeMenu();
       const targetUrl = getUrl();
       if (!targetUrl || !/^https?:\/\//i.test(targetUrl)) {
-        showToast("Medya linki bulunamadı.", "err");
+        showToast(t("Medya linki bulunamad\u0131.", "Media link not found."), "err");
         console.warn("[BDV] Geçersiz medya URL:", targetUrl);
         return;
       }
@@ -787,7 +874,7 @@
           sharedMenu.appendChild(sep);
         }
         const gLabel = document.createElement("div");
-        gLabel.textContent = p.group;
+        gLabel.textContent = getPresetGroup(p);
         gLabel.style.cssText = "font-size:10px;font-weight:700;opacity:0.65;padding:4px 10px 2px;letter-spacing:0.04em;text-transform:uppercase;pointer-events:none;user-select:none;";
         sharedMenu.appendChild(gLabel);
         lastGroup = p.group;
@@ -805,7 +892,7 @@
 
         const lbl = document.createElement("span");
         lbl.className = "bdv-menu-lbl";
-        lbl.textContent = p.label;
+        lbl.textContent = getPresetLabel(p);
 
         const badge = document.createElement("span");
         badge.className = "bdv-cmp-badge";
@@ -849,14 +936,14 @@
         CMP_OPTIONS.forEach((o) => {
           const opt = document.createElement("option");
           opt.value = o.value;
-          opt.textContent = o.label;
+          opt.textContent = getCmpLabel(o);
           sel.appendChild(opt);
         });
 
         const mbWrap = document.createElement("div");
         mbWrap.className = "bdv-cmp-mb";
         const mbLbl = document.createElement("span");
-        mbLbl.textContent = "Hedef:";
+        mbLbl.textContent = t("Hedef:", "Target:");
         const mbInput = document.createElement("input");
         mbInput.type = "number";
         mbInput.min = "2";
@@ -885,7 +972,9 @@
           row.classList.toggle("has-cmp", st.enabled);
           badge.textContent = formatCmpBadge(st);
           badge.style.display = st.enabled ? "inline-flex" : "none";
-          cmpBtn.title = st.enabled ? "Sıkıştırma açık — düzenlemek için tıkla" : "Sıkıştırma aç / kapat";
+          cmpBtn.title = st.enabled
+            ? t("S\u0131k\u0131\u015ft\u0131rma a\u00e7\u0131k \u2014 d\u00fczenlemek i\u00e7in t\u0131kla", "Compression on \u2014 click to edit")
+            : t("S\u0131k\u0131\u015ft\u0131rma a\u00e7 / kapat", "Toggle compression");
           cb.checked = st.enabled;
           sel.value = st.preset;
           if (document.activeElement !== mbInput) {
@@ -893,7 +982,9 @@
           }
           opts.style.display = st.enabled ? "flex" : "none";
           mbWrap.style.display = (st.enabled && st.preset === "target_mb") ? "flex" : "none";
-          dlBtn.textContent = st.enabled ? "Sıkıştırarak İndir" : "Orijinal İndir";
+          dlBtn.textContent = st.enabled
+            ? t("S\u0131k\u0131\u015ft\u0131rarak \u0130ndir", "Compress & Download")
+            : t("Orijinal \u0130ndir", "Download Original");
         };
         syncUi();
 
@@ -965,7 +1056,7 @@
       } else {
         const item = document.createElement("button");
         item.type = "button";
-        item.textContent = p.label;
+        item.textContent = getPresetLabel(p);
         if (p.id === activePresetId) item.classList.add("selected");
         ["pointerdown", "mousedown"].forEach((ev) => item.addEventListener(ev, stopBubble));
         item.addEventListener("click", (e) => {
@@ -1031,7 +1122,7 @@
         const topPct = Math.max(0, Math.min(95, (parseFloat(wrap.style.top || "0") / ar.height) * 100));
         customOffsets[key] = { leftPct, topPct };
         chrome.storage.sync.set({ bdv_custom_offsets: customOffsets });
-        showToast("Konum kaydedildi.", "ok", 2200);
+        showToast(t("Konum kaydedildi.", "Position saved."), "ok", 2200);
       }
     });
   }
@@ -1052,8 +1143,8 @@
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "bdv-btn";
-    btn.setAttribute("aria-label", isGif ? "GIF indir" : "İndir");
-    btn.title = isGif ? "Şipşak — GIF olarak indir" : "Şipşak — Format seçip indir";
+    btn.setAttribute("aria-label", isGif ? t("GIF indir", "Download GIF") : t("\u0130ndir", "Download"));
+    btn.title = isGif ? t("\u015eip\u015fak \u2014 GIF olarak indir", "\u015eip\u015fak \u2014 Download as GIF") : t("\u015eip\u015fak \u2014 Format se\u00e7ip indir", "\u015eip\u015fak \u2014 Choose format & download");
 
     const bar = document.createElement("span");
     bar.className = "bdv-bar";
@@ -1199,7 +1290,7 @@
       if (!slideInner) return;
       const items = computeVisibleShortcuts(qualEntry);
       const isOpen = wrap.classList.contains("bdv-slide-open");
-      const sig = items
+      const sig = `${appLang}|` + items
         .map((i) => {
           const cmp = i.kind === "video" || i.kind === "best" ? getPresetCmp(i.presetId) : null;
           return `${i.key}:${cmp?.enabled ? formatCmpBadge(cmp) : ""}`;
@@ -1217,16 +1308,17 @@
         const chip = document.createElement("button");
         chip.type = "button";
         chip.className = "bdv-slide-chip";
-        chip.textContent = item.short;
+        chip.textContent = getShortcutShort(item);
+        const chipTitle = getShortcutTitle(item);
         const chipCmp = item.kind === "video" || item.kind === "best" ? getPresetCmp(item.presetId) : null;
         if (chipCmp?.enabled) {
           const badgeTxt = formatCmpBadge(chipCmp);
           chip.classList.add("has-cmp");
-          chip.title = `${item.title} • Sıkıştır: ${badgeTxt}`;
+          chip.title = `${chipTitle} \u2022 ${t("S\u0131k\u0131\u015ft\u0131r", "Compress")}: ${badgeTxt}`;
           chip.setAttribute("aria-label", chip.title);
         } else {
-          chip.title = item.title;
-          chip.setAttribute("aria-label", item.title);
+          chip.title = chipTitle;
+          chip.setAttribute("aria-label", chipTitle);
         }
         chip.tabIndex = isOpen ? 0 : -1;
         ["pointerdown", "mousedown", "pointerup", "mouseup"].forEach((ev) => {
@@ -1240,7 +1332,7 @@
           if (!preset) return;
           const targetUrl = getUrl();
           if (!targetUrl || !/^https?:\/\//i.test(targetUrl)) {
-            showToast("Bu videonun linki bulunamadı.", "err");
+            showToast(t("Bu videonun linki bulunamad\u0131.", "Could not find this video\x27s link."), "err");
             return;
           }
           closeSlideTray(true);
@@ -1374,16 +1466,33 @@
       setTimeout(syncSlideStyle, 60);
     }
 
-    btn.addEventListener("mouseenter", () => { if (!busy && isGif && !iconOnly && !ytShort) lbl.textContent = "GIF İndir"; });
-    btn.addEventListener("mouseleave", () => { if (!busy && isGif && !iconOnly && !ytShort) lbl.textContent = "İndir"; });
+    function refreshLang() {
+      btn.setAttribute("aria-label", isGif ? t("GIF indir", "Download GIF") : t("\u0130ndir", "Download"));
+      btn.title = isGif ? t("\u015eip\u015fak \u2014 GIF olarak indir", "\u015eip\u015fak \u2014 Download as GIF") : t("\u015eip\u015fak \u2014 Format se\u00e7ip indir", "\u015eip\u015fak \u2014 Choose format & download");
+      if (slideTray) slideTray.setAttribute("aria-label", t("H\u0131zl\u0131 indirme se\u00e7enekleri", "Quick download options"));
+      if (!busy && !btn.classList.contains("bdv-ok") && !btn.classList.contains("bdv-err")) {
+        lbl.textContent = t("\u0130ndir", "Download");
+        if (shortCap) shortCap.textContent = t("\u0130ndir", "Download");
+      }
+      if (canEverSlide) {
+        lastChipSig = "";
+        renderSlideChips(qualityCache.get(cleanQualityKey(getUrl())) || null);
+      }
+    }
+    wrap._bdvRefreshLang = refreshLang;
+    langRegistry.add(wrap);
+    refreshLang();
+
+    btn.addEventListener("mouseenter", () => { if (!busy && isGif && !iconOnly && !ytShort) lbl.textContent = t("GIF \u0130ndir", "Download GIF"); });
+    btn.addEventListener("mouseleave", () => { if (!busy && isGif && !iconOnly && !ytShort) lbl.textContent = t("\u0130ndir", "Download"); });
 
     function resetBtn() {
       clearInterval(pollTimer); clearTimeout(resetTimer);
       busy = false;
       btn.classList.remove("bdv-working", "bdv-ok", "bdv-err");
       wrap.classList.remove("bdv-active");
-      bar.style.width = "0%"; lbl.textContent = "İndir"; pctEl.textContent = "0%";
-      if (shortCap) shortCap.textContent = "İndir";
+      bar.style.width = "0%"; lbl.textContent = t("\u0130ndir", "Download"); pctEl.textContent = "0%";
+      if (shortCap) shortCap.textContent = t("\u0130ndir", "Download");
       if (canEverSlide) syncSlideStyle();
     }
 
@@ -1394,7 +1503,13 @@
       wrap.classList.add("bdv-active");
       const safePct = Math.max(0, Math.min(100, Number(pct) || 0));
       bar.style.width = `${safePct}%`; lbl.textContent = text; pctEl.textContent = `${safePct.toFixed(0)}%`;
-      if (shortCap) shortCap.textContent = text === "Başlatılıyor" ? "Bekle" : text === "Birleştiriliyor" ? "Birleş." : text === "GIF yapılıyor" ? "GIF" : text === "MP3 yapılıyor" ? "MP3" : "İniyor";
+      if (shortCap) {
+        const isStart = text === "Ba\u015flat\u0131l\u0131yor" || text === "Starting";
+        const isMerge = text === "Birle\u015ftiriliyor" || text === "Merging";
+        const isGifSt = text === "GIF yap\u0131l\u0131yor" || text === "Making GIF";
+        const isMp3St = text === "MP3 yap\u0131l\u0131yor" || text === "Making MP3";
+        shortCap.textContent = isStart ? t("Bekle", "Wait") : isMerge ? t("Birle\u015f.", "Merge") : isGifSt ? "GIF" : isMp3St ? "MP3" : t("\u0130niyor", "DL...");
+      }
     }
 
     function setFinished(ok, text) {
@@ -1403,7 +1518,7 @@
       btn.classList.toggle("bdv-ok", ok); btn.classList.toggle("bdv-err", !ok);
       bar.style.width = ok ? "100%" : "0%";
       lbl.textContent = (iconOnly || ytShort) ? (ok ? "✓" : "!") : text;
-      if (shortCap) shortCap.textContent = ok ? "İndi" : "Hata";
+      if (shortCap) shortCap.textContent = ok ? t("\u0130ndi", "Done") : t("Hata", "Error");
       resetTimer = setTimeout(resetBtn, ok ? 3200 : 4000);
     }
 
@@ -1473,22 +1588,24 @@
       chrome.runtime.sendMessage({ type: "DOWNLOAD", payload }, (res) => {
         if (chrome.runtime.lastError) {
           console.warn("[BDV] runtime error:", chrome.runtime.lastError.message);
-          setFinished(false, "Yenile");
-          showToast("Eklentiyi chrome://extensions sayfasından yenile.", "err");
+          setFinished(false, t("Yenile", "Reload"));
+          showToast(t("Eklentiyi chrome://extensions sayfas\u0131ndan yenile.", "Reload the extension from chrome://extensions."), "err");
           return;
         }
         if (res?.ok) {
-          setWorking("İndiriliyor", 5);
+          setWorking(t("\u0130ndiriliyor", "Downloading"), 5);
           startPolling(baseline);
         } else if (res?.timeout) {
-          setWorking("Kontrol", 5);
-          showToast(res.error || "İstek gecikti, durum kontrol ediliyor...", "info", 4200);
+          setWorking(t("Kontrol", "Checking"), 5);
+          showToast(res.error || t("\u0130stek gecikti, durum kontrol ediliyor...", "Request delayed, checking status..."), "info", 4200);
           startPolling(baseline);
         } else {
-          console.warn("[BDV] İndirme reddedildi:", res);
-          setFinished(false, res?.offline ? "Kapalı" : "Hata");
+          console.warn("[BDV] Indirme reddedildi:", res);
+          setFinished(false, res?.offline ? t("Kapal\u0131", "Offline") : t("Hata", "Error"));
           showToast(
-            res?.offline ? "Şipşak uygulaması kapalı. Açıp tekrar dene." : res?.error || "İndirme başlatılamadı.",
+            res?.offline
+              ? t("\u015eip\u015fak uygulamas\u0131 kapal\u0131. A\u00e7\u0131p tekrar dene.", "\u015eip\u015fak app is closed. Open it and try again.")
+              : res?.error || t("\u0130ndirme ba\u015flat\u0131lamad\u0131.", "Could not start download."),
             "err",
             5200
           );
@@ -2475,8 +2592,8 @@
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "bdv-btn";
-    btn.setAttribute("aria-label", "Çalan şarkıyı en yüksek kalite indir");
-    btn.title = "Şipşak — Çalan şarkıyı en yüksek kalite indir (320 kbps MP3 + kapak)";
+    btn.setAttribute("aria-label", t("\u00c7alan \u015fark\u0131y\u0131 en y\u00fcksek kalite indir", "Download playing track in best quality"));
+    btn.title = t("\u015eip\u015fak \u2014 \u00c7alan \u015fark\u0131y\u0131 en y\u00fcksek kalite indir (320 kbps MP3 + kapak)", "\u015eip\u015fak \u2014 Download playing track in best quality (320 kbps MP3 + cover)");
 
     const bar = document.createElement("span");
     bar.className = "bdv-bar";
@@ -2493,6 +2610,17 @@
 
     let pollTimer = null, resetTimer = null, busy = false;
 
+    function refreshLang() {
+      btn.setAttribute("aria-label", t("\u00c7alan \u015fark\u0131y\u0131 en y\u00fcksek kalite indir", "Download playing track in best quality"));
+      btn.title = t("\u015eip\u015fak \u2014 \u00c7alan \u015fark\u0131y\u0131 en y\u00fcksek kalite indir (320 kbps MP3 + kapak)", "\u015eip\u015fak \u2014 Download playing track in best quality (320 kbps MP3 + cover)");
+      if (!busy && !btn.classList.contains("bdv-ok") && !btn.classList.contains("bdv-err")) {
+        lbl.textContent = t("\u0130ndir", "Download");
+      }
+    }
+    wrap._bdvRefreshLang = refreshLang;
+    langRegistry.add(wrap);
+    refreshLang();
+
     function resetBtn() {
       clearInterval(pollTimer);
       clearTimeout(resetTimer);
@@ -2500,7 +2628,7 @@
       btn.classList.remove("bdv-working", "bdv-ok", "bdv-err");
       wrap.classList.remove("bdv-active");
       bar.style.width = "0%";
-      lbl.textContent = "İndir";
+      lbl.textContent = t("\u0130ndir", "Download");
       pctEl.textContent = "0%";
     }
 
@@ -2556,13 +2684,16 @@
 
           if (isNewOutcome && s.last_ok) {
             setFinished(true);
-            showToast(s.last_msg || "Şarkı indirildi!", "ok");
+            const doneMsg = (!s.last_msg || (appLang === "en" && /tamamland|indirildi/i.test(s.last_msg)))
+              ? t("\u015eark\u0131 indirildi!", "Track downloaded!")
+              : s.last_msg;
+            showToast(doneMsg, "ok");
           } else if (isNewOutcome && s.last_error) {
             setFinished(false);
             showToast(s.last_error, "err", 5200);
           } else if (!sawActive && ticks >= 20) {
             resetBtn();
-            showToast("İstek kuyruğa alınmış olabilir. Şipşak'tan kontrol et.");
+            showToast(t("\u0130stek kuyru\u011fa al\u0131nm\u0131\u015f olabilir. \u015eip\u015fak\x27tan kontrol et.", "Request may be queued. Check \u015eip\u015fak."));
           }
         });
       }, 600);
@@ -2578,7 +2709,7 @@
       if (busy) return;
       const meta = getMeta();
       if (!meta || !meta.title) {
-        showToast("Şu an çalan şarkı bilgisi bulunamadı.", "err");
+        showToast(t("\u015eu an \u00e7alan \u015fark\u0131 bilgisi bulunamad\u0131.", "Could not find info for the currently playing track."), "err");
         return;
       }
       clearTimeout(resetTimer);
@@ -2601,21 +2732,23 @@
       chrome.runtime.sendMessage({ type: "DOWNLOAD", payload }, (res) => {
         if (chrome.runtime.lastError) {
           setFinished(false);
-          showToast("Eklentiyi chrome://extensions sayfasından yenile.", "err");
+          showToast(t("Eklentiyi chrome://extensions sayfas\u0131ndan yenile.", "Reload the extension from chrome://extensions."), "err");
           return;
         }
         if (res?.ok) {
           setWorking(8);
-          showToast(`Başlatıldı: ${meta.artist ? `${meta.artist} - ` : ""}${meta.title}`, "ok");
+          showToast(`${t("Ba\u015flat\u0131ld\u0131", "Started")}: ${meta.artist ? `${meta.artist} - ` : ""}${meta.title}`, "ok");
           startPolling(baseline);
         } else if (res?.timeout) {
           setWorking(8);
-          showToast(res.error || "İstek gecikti, durum kontrol ediliyor...", "info", 4200);
+          showToast(res.error || t("\u0130stek gecikti, durum kontrol ediliyor...", "Request delayed, checking status..."), "info", 4200);
           startPolling(baseline);
         } else {
           setFinished(false);
           showToast(
-            res?.offline ? "Şipşak uygulaması kapalı. Açıp tekrar dene." : res?.error || "İndirme başlatılamadı.",
+            res?.offline
+              ? t("\u015eip\u015fak uygulamas\u0131 kapal\u0131. A\u00e7\u0131p tekrar dene.", "\u015eip\u015fak app is closed. Open it and try again.")
+              : res?.error || t("\u0130ndirme ba\u015flat\u0131lamad\u0131.", "Could not start download."),
             "err",
             5200
           );
@@ -2777,7 +2910,7 @@
           resolve({ ok: false, runtimeErr: true });
           return;
         }
-        resolve(res || { ok: false, error: "Yanıt alınamadı." });
+        resolve(res || { ok: false, error: t("Yan\u0131t al\u0131namad\u0131.", "No response received.") });
       });
     });
   }
@@ -2870,8 +3003,8 @@
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "bdv-btn";
-    btn.setAttribute("aria-label", "Çalma listesini indir");
-    btn.title = "Şipşak — Çalma listesindeki tüm şarkıları indir (320 kbps MP3 + kapak)";
+    btn.setAttribute("aria-label", t("\u00c7alma listesini indir", "Download playlist"));
+    btn.title = t("\u015eip\u015fak \u2014 \u00c7alma listesindeki t\u00fcm \u015fark\u0131lar\u0131 indir (320 kbps MP3 + kapak)", "\u015eip\u015fak \u2014 Download all tracks in this playlist (320 kbps MP3 + cover)");
 
     const bar = document.createElement("span");
     bar.className = "bdv-bar";
@@ -2889,13 +3022,24 @@
     let busy = false;
     let resetTimer = null;
 
+    function refreshLang() {
+      btn.setAttribute("aria-label", t("\u00c7alma listesini indir", "Download playlist"));
+      btn.title = t("\u015eip\u015fak \u2014 \u00c7alma listesindeki t\u00fcm \u015fark\u0131lar\u0131 indir (320 kbps MP3 + kapak)", "\u015eip\u015fak \u2014 Download all tracks in this playlist (320 kbps MP3 + cover)");
+      if (!busy && !btn.classList.contains("bdv-ok") && !btn.classList.contains("bdv-err")) {
+        lbl.textContent = t("Liste", "List");
+      }
+    }
+    wrap._bdvRefreshLang = refreshLang;
+    langRegistry.add(wrap);
+    refreshLang();
+
     function resetBtn() {
       clearTimeout(resetTimer);
       busy = false;
       btn.classList.remove("bdv-working", "bdv-ok", "bdv-err");
       wrap.classList.remove("bdv-active");
       bar.style.width = "0%";
-      lbl.textContent = "Liste";
+      lbl.textContent = t("Liste", "List");
       pctEl.textContent = "0/0";
     }
 
@@ -2910,7 +3054,7 @@
 
       const { playlistName, tracks } = collectAppleMusicPlaylistTracks();
       if (tracks.length === 0) {
-        showToast("Çalma listesindeki şarkılar okunamadı. Sayfa yüklendikten sonra tekrar dene.", "err", 4800);
+        showToast(t("\u00c7alma listesindeki \u015fark\u0131lar okunamad\u0131. Sayfa y\u00fcklendikten sonra tekrar dene.", "Could not read playlist tracks. Try again after the page finishes loading."), "err", 4800);
         return;
       }
 
@@ -2921,36 +3065,36 @@
       wrap.classList.add("bdv-active");
       pctEl.textContent = `0/${tracks.length}`;
       bar.style.width = "4%";
-      showToast(`"${playlistName}" sıraya ekleniyor (${tracks.length} şarkı)...`, "ok");
+      showToast(t(`"${playlistName}" s\u0131raya ekleniyor (${tracks.length} \u015fark\u0131)...`, `Queuing "${playlistName}" (${tracks.length} tracks)...`), "ok");
 
       let queued = 0;
       let failed = 0;
       let stoppedOffline = false;
 
       for (let i = 0; i < tracks.length; i++) {
-        const t = tracks[i];
+        const trk = tracks[i];
         const res = await sendBdvDownload({
-          url: t.url,
-          title: t.title,
-          thumbnail: t.cover || "",
+          url: trk.url,
+          title: trk.title,
+          thumbnail: trk.cover || "",
           format: "audio",
           quality: "best",
           fps: "best",
           bitrate: "320K",
-          music_artist: t.artist || "",
-          music_album: t.album || playlistName,
-          music_duration: Math.max(0, Math.round(Number(t.duration || 0))),
+          music_artist: trk.artist || "",
+          music_album: trk.album || playlistName,
+          music_duration: Math.max(0, Math.round(Number(trk.duration || 0))),
           source: "apple_music_playlist",
         });
 
         if (res?.runtimeErr) {
           stoppedOffline = true;
-          showToast("Eklentiyi chrome://extensions sayfasından yenile.", "err", 5200);
+          showToast(t("Eklentiyi chrome://extensions sayfas\u0131ndan yenile.", "Reload the extension from chrome://extensions."), "err", 5200);
           break;
         }
         if (res?.offline) {
           stoppedOffline = true;
-          showToast("Şipşak uygulaması kapalı. Açıp tekrar dene.", "err", 5200);
+          showToast(t("\u015eip\u015fak uygulamas\u0131 kapal\u0131. A\u00e7\u0131p tekrar dene.", "\u015eip\u015fak app is closed. Open it and try again."), "err", 5200);
           break;
         }
         if (res?.ok || res?.timeout) {
@@ -2971,12 +3115,12 @@
       btn.classList.toggle("bdv-ok", ok);
       btn.classList.toggle("bdv-err", !ok);
       bar.style.width = ok ? "100%" : "0%";
-      lbl.textContent = ok ? "✓" : "!";
+      lbl.textContent = ok ? "\u2713" : "!";
 
       if (!stoppedOffline && queued > 0) {
         const msg = failed > 0
-          ? `${queued} şarkı sıraya eklendi (${failed} eklenemedi).`
-          : `${queued} şarkı sıraya eklendi! Şipşak'ta sırayla inecek.`;
+          ? t(`${queued} \u015fark\u0131 s\u0131raya eklendi (${failed} eklenemedi).`, `${queued} tracks queued (${failed} failed).`)
+          : t(`${queued} \u015fark\u0131 s\u0131raya eklendi! \u015eip\u015fak\x27ta s\u0131rayla inecek.`, `${queued} tracks queued! They will download in \u015eip\u015fak.`);
         showToast(msg, "ok", 5200);
       }
       resetTimer = setTimeout(resetBtn, 3600);

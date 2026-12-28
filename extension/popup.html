@@ -261,25 +261,25 @@
       <div class="logo"><img src="icon128.png" alt="Şipşak" /></div>
       <span class="title">Şipşak</span>
     </div>
-    <span id="conn-pill" class="pill">Kontrol...</span>
+    <span id="conn-pill" class="pill" data-i18n="conn_checking">Kontrol...</span>
   </div>
 
-  <label class="fld" for="url">Video / GIF Linki</label>
+  <label class="fld" for="url" data-i18n="url_label">Video / GIF Linki</label>
   <input id="url" type="text" placeholder="https://..." />
 
   <div class="row">
     <div>
-      <label class="fld" for="format">Format</label>
+      <label class="fld" for="format" data-i18n="format_label">Format</label>
       <select id="format">
         <option value="video" selected>Video (MP4)</option>
-        <option value="audio">Ses (MP3)</option>
+        <option value="audio" data-i18n="fmt_audio">Ses (MP3)</option>
         <option value="gif">GIF</option>
       </select>
     </div>
     <div>
-      <label class="fld" for="quality">Kalite / Bitrate</label>
+      <label class="fld" for="quality" data-i18n="quality_label">Kalite / Bitrate</label>
       <select id="quality">
-        <option value="best">En yi</option>
+        <option value="best">En İyi</option>
         <option value="2160">4K (2160p)</option>
         <option value="1080" selected>1080p (Önerilen)</option>
         <option value="720">720p</option>
@@ -308,11 +308,11 @@
     </div>
   </div>
 
-  <button id="dl-btn" class="btn" disabled>Bilgisayara ndir</button>
+  <button id="dl-btn" class="btn" disabled>Bilgisayara İndir</button>
 
   <div id="prog" class="prog">
     <div class="prog-head">
-      <span id="p-stage">ndiriliyor...</span>
+      <span id="p-stage">İndiriliyor...</span>
       <span id="p-pct">0%</span>
     </div>
     <div class="track"><div id="p-fill" class="fill"></div></div>
@@ -325,7 +325,7 @@
   <div id="msg" class="msg"></div>
 
   <details class="cfg">
-    <summary>ndirme Butonları</summary>
+    <summary>İndirme Butonları</summary>
     <div class="cfg-body">
       <label class="tg-row master">
         <span>Tüm indirme butonları</span>

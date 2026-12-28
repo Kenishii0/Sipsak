@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8" />
+<title>Şipşak</title>
+<link rel="stylesheet" href="./fonts/ibm-plex-sans.css" />
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #FFFFFF;
+    --toolbar: #EEF0F3;
+    --side: #F6F7F9;
+    --panel: #FFFFFF;
+    --surface-alt: #F7F8FA;
+    --input: #FFFFFF;
+    --border: #CFD4DA;
+    --border-subtle: #E3E7EB;
+    --active-nav: #E4E8ED;
+    --track: #E3E7EB;
+    --text: #1A1E24;
+    --muted: #5B6470;
+    --accent: #0F7B6C;
+    --accent-hover: #0C665A;
+    --accent-fg: #FFFFFF;
+    --accent-soft: rgba(15, 123, 108, 0.12);
+    --ok: #0F7B6C;
+    --err: #B91C1C;
+    --err-soft: rgba(185, 28, 28, 0.10);
+    --warn: #9A5B00;
+    --warn-soft: rgba(154, 91, 0, 0.12);
+    --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.25L6 7.75L9.5 4.25' fill='none' stroke='%235B6470' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    --radius: 3px;
+    --font: 'IBM Plex Sans', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: var(--font); }
+  body {
+    width: 340px;
+    background: var(--bg);
+    color: var(--text);
+    padding: 15px;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .head {
+    display: flex; align-items: center; justify-content: space-between;
+    padding-bottom: 11px; margin-bottom: 11px;
+    border-bottom: 1px solid var(--border-subtle);
+  }
+  .brand { display: flex; align-items: center; gap: 9px; }
+  .logo {
+    width: 28px; height: 28px; border-radius: 6px;
+    background: transparent;
+    display: flex; align-items: center; justify-content: center;
+    overflow: hidden;
+    flex-shrink: 0;
+  }
+  .logo img {
+    width: 100%; height: 100%;
+    object-fit: contain;
+    display: block;
+  }
+  .title { font-size: 14px; font-weight: 600; color: var(--text); letter-spacing: -0.01em; }
+
+  .pill {
+    font-size: 10.5px; font-weight: 600; padding: 3px 9px; border-radius: 999px;
+    background: var(--toolbar); color: var(--muted); border: 1px solid var(--border);
+  }
+  .pill.on { background: var(--accent-soft); color: var(--ok); border-color: var(--accent); }
+  .pill.on::before { content: "● "; color: var(--ok); font-size: 9px; }
+  .pill.off { background: var(--err-soft); color: var(--err); border-color: var(--err); }
+
+  label.fld { display: block; font-size: 11px; color: var(--muted); margin-bottom: 5px; font-weight: 600; }
+  input[type="text"], input[type="number"], select {
+    width: 100%; padding: 8px 10px; border-radius: var(--radius);
+    border: 1px solid var(--border);
+    background: var(--input); color: var(--text); font-size: 12px;
+    margin-bottom: 10px; outline: none;
+    transition: border-color 0.15s ease;
+  }
+  select {
+    appearance: none;
+    -webkit-appearance: none;
+    background-image: var(--select-chevron);
+    background-repeat: no-repeat;
+    background-position: right 9px center;
+    padding-right: 28px;
+    cursor: pointer;
+  }
+  input[type="text"]:focus, input[type="number"]:focus, select:focus {
+    border-color: var(--accent);
+  }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+  .cmp-box {
+    margin-bottom: 10px;
+    padding: 7px 9px;
+    border-radius: var(--radius);
+    background: var(--surface-alt);
+    border: 1px solid var(--border-subtle);
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+  .cmp-box .tg-row {
+    background: transparent;
+    border: none;
+    padding: 0;
+  }
+  .cmp-opts {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .cmp-opts select {
+    margin-bottom: 0;
+    padding: 6px 26px 6px 9px;
+    font-size: 11.5px;
+    background-color: var(--input);
+  }
+  .cmp-mb {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .cmp-mb input[type="number"] {
+    width: 78px;
+    margin-bottom: 0;
+    padding: 5px 8px;
+    font-size: 11.5px;
+    background: var(--input);
+  }
+
+  .btn {
+    width: 100%; padding: 9.5px; border-radius: var(--radius);
+    border: 1px solid var(--accent);
+    font-size: 12.5px; font-weight: 600;
+    background: var(--accent); color: var(--accent-fg);
+    cursor: pointer; margin-bottom: 6px;
+    transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+  }
+  .btn:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
+  .btn:active:not(:disabled) { transform: scale(0.985); }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+  .prog {
+    margin-top: 8px; background: var(--surface-alt);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius); padding: 9px 10px; display: none;
+  }
+  .prog-head { display: flex; justify-content: space-between; font-size: 11px; margin-bottom: 6px; color: var(--text); font-weight: 600; }
+  .track { width: 100%; height: 6px; border-radius: 999px; background: var(--track); overflow: hidden; }
+  .fill { height: 100%; width: 0%; background: var(--accent); border-radius: 999px; transition: width 0.22s ease; }
+  .prog-meta { display: flex; justify-content: space-between; font-size: 10.5px; color: var(--muted); margin-top: 6px; }
+
+  .msg { margin-top: 7px; font-size: 11.5px; color: var(--muted); line-height: 1.4; min-height: 14px; }
+  .msg.ok { color: var(--ok); }
+  .msg.err { color: var(--err); }
+
+  details.cfg {
+    margin-top: 10px;
+    border-top: 1px solid var(--border-subtle);
+    padding-top: 9px;
+  }
+  details.cfg summary {
+    cursor: pointer;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--text);
+    list-style: none;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    user-select: none;
+  }
+  details.cfg summary::-webkit-details-marker { display: none; }
+  details.cfg summary::after { content: "▾"; color: var(--muted); }
+  details.cfg[open] summary::after { content: "▴"; }
+  .cfg-body { margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }
+  .cfg-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 11px; color: var(--muted); }
+  .cfg-row input[type="range"] { flex: 1; accent-color: var(--accent); cursor: pointer; }
+  .cfg-row input[type="color"] { width: 34px; height: 22px; border: 1px solid var(--border); border-radius: var(--radius); background: transparent; cursor: pointer; padding: 0; }
+  .chips { display: flex; gap: 5px; align-items: center; }
+  .chip {
+    width: 18px; height: 18px; border-radius: 999px;
+    border: 1px solid var(--border); cursor: pointer; padding: 0;
+  }
+  .mini-btn {
+    padding: 5px 10px; font-size: 11px; font-weight: 600; border-radius: var(--radius);
+    background: var(--toolbar); border: 1px solid var(--border);
+    color: var(--text); cursor: pointer;
+    transition: background 0.15s ease;
+  }
+  .mini-btn:hover:not(:disabled) { background: var(--active-nav); }
+  .mini-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+  .tg-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px 8px;
+    border-radius: var(--radius);
+    background: var(--surface-alt);
+    border: 1px solid var(--border-subtle);
+    font-size: 11.5px;
+    color: var(--text);
+    cursor: pointer;
+    user-select: none;
+  }
+  .tg-row.master {
+    background: var(--toolbar);
+    border-color: var(--border);
+    font-weight: 600;
+  }
+  .tg-sub { display: flex; flex-direction: column; gap: 7px; transition: opacity 0.15s ease; }
+  .tg-sub.dim { opacity: 0.42; }
+  .tg-sep { height: 1px; background: var(--border-subtle); margin: 1px 0; }
+  .tg-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .tg-grid .tg-row { font-size: 11px; padding: 5px 7px; }
+  .sw {
+    position: relative;
+    width: 30px;
+    height: 17px;
+    flex-shrink: 0;
+  }
+  .sw input {
+    opacity: 0;
+    width: 0;
+    height: 0;
+    position: absolute;
+  }
+  .sw-track {
+    position: absolute;
+    inset: 0;
+    border-radius: 999px;
+    background: var(--border);
+    transition: background 0.15s ease;
+  }
+  .sw-track::after {
+    content: "";
+    position: absolute;
+    width: 13px;
+    height: 13px;
+    left: 2px;
+    top: 2px;
+    border-radius: 50%;
+    background: #FFFFFF;
+    transition: transform 0.15s ease;
+  }
+  .sw input:checked + .sw-track { background: var(--accent); }
+  .sw input:checked + .sw-track::after { transform: translateX(13px); }
+  .sw input:disabled + .sw-track { cursor: not-allowed; }
+</style>
+</head>
+<body>
+  <div class="head">
+    <div class="brand">
+      <div class="logo"><img src="icon128.png" alt="Şipşak" /></div>
+      <span class="title">Şipşak</span>
+    </div>
+    <span id="conn-pill" class="pill">Kontrol...</span>
+  </div>
+
+  <label class="fld" for="url">Video / GIF Linki</label>
+  <input id="url" type="text" placeholder="https://..." />
+
+  <div class="row">
+    <div>
+      <label class="fld" for="format">Format</label>
+      <select id="format">
+        <option value="video" selected>Video (MP4)</option>
+        <option value="audio">Ses (MP3)</option>
+        <option value="gif">GIF</option>
+      </select>
+    </div>
+    <div>
+      <label class="fld" for="quality">Kalite / Bitrate</label>
+      <select id="quality">
+        <option value="best">En İyi</option>
+        <option value="2160">4K (2160p)</option>
+        <option value="1080" selected>1080p (Önerilen)</option>
+        <option value="720">720p</option>
+        <option value="480">480p</option>
+      </select>
+    </div>
+  </div>
+
+  <div id="p-cmp-box" class="cmp-box">
+    <label class="tg-row">
+      <span>Sıkıştır (H.264)</span>
+      <span class="sw"><input id="p-cmp-enabled" type="checkbox" /><span class="sw-track"></span></span>
+    </label>
+    <div id="p-cmp-opts" class="cmp-opts" style="display:none;">
+      <select id="p-cmp-preset">
+        <option value="crf23">Hafif (CRF 23)</option>
+        <option value="crf28" selected>Orta (CRF 28)</option>
+        <option value="crf32">Güçlü (CRF 32)</option>
+        <option value="target_mb">Hedef boyut (MB)</option>
+      </select>
+      <div id="p-cmp-mb-wrap" class="cmp-mb" style="display:none;">
+        <span>Hedef:</span>
+        <input id="p-cmp-mb" type="number" min="2" max="10240" step="1" value="50" inputmode="numeric" />
+        <span>MB</span>
+      </div>
+    </div>
+  </div>
+
+  <button id="dl-btn" class="btn" disabled>Bilgisayara İndir</button>
+
+  <div id="prog" class="prog">
+    <div class="prog-head">
+      <span id="p-stage">İndiriliyor...</span>
+      <span id="p-pct">0%</span>
+    </div>
+    <div class="track"><div id="p-fill" class="fill"></div></div>
+    <div class="prog-meta">
+      <span id="p-speed">Hız: -</span>
+      <span id="p-eta">Kalan: -</span>
+    </div>
+  </div>
+
+  <div id="msg" class="msg"></div>
+
+  <details class="cfg">
+    <summary>İndirme Butonları</summary>
+    <div class="cfg-body">
+      <label class="tg-row master">
+        <span>Tüm indirme butonları</span>
+        <span class="sw"><input id="b-enabled" type="checkbox" checked /><span class="sw-track"></span></span>
+      </label>
+
+      <div id="b-sub-group" class="tg-sub">
+        <label class="tg-row">
+          <span>Diğer siteler (genel HTML5 video)</span>
+          <span class="sw"><input id="b-html5" type="checkbox" checked /><span class="sw-track"></span></span>
+        </label>
+
+        <div class="tg-sep"></div>
+
+        <div class="tg-grid">
+          <label class="tg-row">
+            <span>YouTube</span>
+            <span class="sw"><input id="b-site-youtube" type="checkbox" checked /><span class="sw-track"></span></span>
+          </label>
+          <label class="tg-row">
+            <span>Instagram</span>
+            <span class="sw"><input id="b-site-instagram" type="checkbox" checked /><span class="sw-track"></span></span>
+          </label>
+          <label class="tg-row">
+            <span>X (Twitter)</span>
+            <span class="sw"><input id="b-site-x" type="checkbox" checked /><span class="sw-track"></span></span>
+          </label>
+          <label class="tg-row">
+            <span>Reddit</span>
+            <span class="sw"><input id="b-site-reddit" type="checkbox" checked /><span class="sw-track"></span></span>
+          </label>
+          <label class="tg-row">
+            <span>TikTok</span>
+            <span class="sw"><input id="b-site-tiktok" type="checkbox" checked /><span class="sw-track"></span></span>
+          </label>
+          <label class="tg-row">
+            <span>Pornhub</span>
+            <span class="sw"><input id="b-site-pornhub" type="checkbox" checked /><span class="sw-track"></span></span>
+          </label>
+          <label class="tg-row">
+            <span>Rule34</span>
+            <span class="sw"><input id="b-site-rule34" type="checkbox" checked /><span class="sw-track"></span></span>
+          </label>
+          <label class="tg-row">
+            <span>Spotify</span>
+            <span class="sw"><input id="b-site-spotify" type="checkbox" checked /><span class="sw-track"></span></span>
+          </label>
+          <label class="tg-row">
+            <span>Apple Music</span>
+            <span class="sw"><input id="b-site-apple_music" type="checkbox" checked /><span class="sw-track"></span></span>
+          </label>
+        </div>
+
+        <div class="cfg-row" style="justify-content:flex-end;">
+          <button id="b-reset" type="button" class="mini-btn">Tümünü Aç</button>
+        </div>
+      </div>
+    </div>
+  </details>
+
+  <details class="cfg">
+    <summary>Görünüm &amp; Blur Ayarları</summary>
+    <div class="cfg-body">
+      <div class="cfg-row">
+        <span>Blur</span>
+        <input id="c-blur" type="range" min="0" max="20" value="10" />
+        <span id="c-blur-v" style="width:32px;text-align:right;">10px</span>
+      </div>
+      <div class="cfg-row">
+        <span>Opaklık</span>
+        <input id="c-op" type="range" min="40" max="100" value="86" />
+        <span id="c-op-v" style="width:32px;text-align:right;">86%</span>
+      </div>
+      <div class="cfg-row">
+        <span>Renk</span>
+        <div class="chips">
+          <button class="chip" data-bg="" title="Siteye Uyumlu" style="background:linear-gradient(135deg,#272727 50%,#e4e4e7 50%);"></button>
+          <button class="chip" data-bg="#09090b" title="Siyah" style="background:#09090b;"></button>
+          <button class="chip" data-bg="#ffffff" title="Beyaz" style="background:#ffffff;"></button>
+          <button class="chip" data-bg="#7c3aed" title="Mor" style="background:#7c3aed;"></button>
+          <button class="chip" data-bg="#ea580c" title="Turuncu" style="background:#ea580c;"></button>
+          <input id="c-bg" type="color" value="#272727" />
+        </div>
+      </div>
+      <div class="cfg-row">
+        <span>Yazı</span>
+        <select id="c-fg" style="width:auto;margin:0;padding:4px 26px 4px 8px;font-size:11px;">
+          <option value="auto">Otomatik</option>
+          <option value="white">Beyaz</option>
+          <option value="black">Siyah</option>
+        </select>
+        <button id="c-reset" type="button" class="mini-btn">Sıfırla</button>
+      </div>
+    </div>
+  </details>
+
+  <script src="popup.js"></script>
+</body>
+</html>
