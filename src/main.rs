@@ -19,7 +19,7 @@ use tauri::{AppHandle, Emitter, Manager, State, WindowEvent};
 
 
 const CREATE_NO_WINDOW: u32 = 0x08000000;
-const CURRENT_VERSION: &str = "1.12.44";
+const CURRENT_VERSION: &str = "1.12.45";
 const GITHUB_REPO: &str = "Kenishii0/Sipsak";
 const BRIDGE_ADDR: &str = "127.0.0.1:45820";
 const MAX_FINISHED_QUEUE_ITEMS: usize = 60;
@@ -6143,6 +6143,418 @@ fn browser_display_name(browser: &str) -> &'static str {
     }
 }
 
+#[derive(serde::Serialize, Clone)]
+struct MediaCodecItem {
+    id: String,
+    name: String,
+    installed: bool,
+    required: bool,
+    store_uri: String,
+    note: String,
+}
+
+#[derive(serde::Serialize, Clone)]
+struct MediaPlayerItem {
+    id: String,
+    name: String,
+    path: String,
+    is_default_mp4: bool,
+}
+
+#[derive(serde::Serialize, Clone)]
+struct MediaPlaybackReport {
+    codecs: Vec<MediaCodecItem>,
+    players: Vec<MediaPlayerItem>,
+    default_mp4_prog_id: String,
+    default_mp4_label: String,
+    vp9_installed: bool,
+    av1_installed: bool,
+    hevc_installed: bool,
+    web_media_installed: bool,
+    has_external_player: bool,
+    overall_status: String,
+    summary_title: String,
+    summary_detail: String,
+}
+
+fn media_prog_id_info(prog_id: &str) -> (&'static str, Option<&'static str>) {
+    let p = prog_id.trim().to_ascii_lowercase();
+    if p.is_empty() {
+        ("Ayarlı değil", None)
+    } else if p.contains("vlc") {
+        ("VLC Media Player", Some("vlc"))
+    } else if p.contains("mpv") {
+        ("mpv", Some("mpv"))
+    } else if p.contains("mpc-be") || p.contains("mpcbe") {
+        ("MPC-BE", Some("mpc_be"))
+    } else if p.contains("mplayerc") || p.contains("mpc-hc") || p.contains("mpchc") {
+        ("MPC-HC", Some("mpc_hc"))
+    } else if p.contains("potplayer") {
+        ("PotPlayer", Some("potplayer"))
+    } else if p.contains("kmplayer") {
+        ("KMPlayer", Some("kmplayer"))
+    } else if p.contains("zunevideo") || p.contains("mediaplayer") || p.contains("photos") {
+        ("Windows Medya Oynatıcı / Fotoğraflar", None)
+    } else if p.starts_with("appx") {
+        ("Windows Uygulaması (Fotoğraflar / Medya)", None)
+    } else {
+        ("Diğer oynatıcı", None)
+    }
+}
+
+fn find_exe_in_path(exe_names: &[&str]) -> Option<String> {
+    let path_var = std::env::var_os("PATH")?;
+    for dir in std::env::split_paths(&path_var) {
+        for exe in exe_names {
+            let cand = dir.join(exe);
+            if cand.is_file() {
+                return Some(cand.to_string_lossy().to_string());
+            }
+        }
+    }
+    None
+}
+
+fn detect_media_playback_support_sync() -> MediaPlaybackReport {
+    let mut pkgs: Vec<String> = Vec::new();
+    let mut default_mp4_prog_id = String::new();
+    let mut app_paths: std::collections::HashMap<String, String> = std::collections::HashMap::new();
+
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        let ps_script = r#"
+$pkgs = @(Get-AppxPackage -ErrorAction SilentlyContinue | Where-Object { $_.Name -match 'VP9Video|AV1Video|HEVCVideo|WebMediaExtensions|VideoLAN\.VLC' } | Select-Object -ExpandProperty Name)
+$prog = ''
+try { $prog = [string](Get-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.mp4\UserChoice' -Name ProgId -ErrorAction Stop).ProgId } catch {}
+$ap = @{}
+$names = @('vlc.exe','mpv.exe','mpvnet.exe','mpc-hc64.exe','mpc-hc.exe','mpc-be64.exe','mpc-be.exe','PotPlayerMini64.exe','PotPlayer64.exe','KMPlayer64.exe')
+$hives = @('HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\', 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\App Paths\', 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\')
+foreach ($n in $names) {
+  foreach ($h in $hives) {
+    try {
+      $v = (Get-ItemProperty -Path ($h + $n) -ErrorAction Stop).'(default)'
+      if ($v) {
+        $vc = ([string]$v).Trim().Trim('"')
+        if ($vc -and (Test-Path -LiteralPath $vc)) { $ap[$n] = $vc; break }
+      }
+    } catch {}
+  }
+}
+@{ pkgs = $pkgs; prog = $prog; apps = $ap } | ConvertTo-Json -Compress -Depth 3
+"#;
+        let mut cmd = std::process::Command::new("powershell");
+        cmd.args([
+            "-NoProfile",
+            "-NonInteractive",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-Command",
+            ps_script,
+        ])
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::null())
+        .creation_flags(0x08000000);
+
+        if let Ok(out) = cmd.output() {
+            let stdout = String::from_utf8_lossy(&out.stdout);
+            if let Some(json_line) = stdout.lines().rev().find(|l| l.trim_start().starts_with('{')) {
+                if let Ok(v) = serde_json::from_str::<serde_json::Value>(json_line.trim()) {
+                    if let Some(arr) = v.get("pkgs").and_then(|x| x.as_array()) {
+                        for item in arr {
+                            if let Some(s) = item.as_str() {
+                                pkgs.push(s.to_string());
+                            }
+                        }
+                    }
+                    if let Some(p) = v.get("prog").and_then(|x| x.as_str()) {
+                        default_mp4_prog_id = p.trim().to_string();
+                    }
+                    if let Some(obj) = v.get("apps").and_then(|x| x.as_object()) {
+                        for (k, val) in obj {
+                            if let Some(p) = val.as_str() {
+                                app_paths.insert(k.to_ascii_lowercase(), p.to_string());
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    let pkgs_low: Vec<String> = pkgs.iter().map(|s| s.to_ascii_lowercase()).collect();
+    let vp9_installed = pkgs_low.iter().any(|s| s.contains("vp9video"));
+    let av1_installed = pkgs_low.iter().any(|s| s.contains("av1video"));
+    let web_media_installed = pkgs_low.iter().any(|s| s.contains("webmediaextensions"));
+    let hevc_installed = pkgs_low.iter().any(|s| s.contains("hevcvideo"));
+    let store_vlc = pkgs_low.iter().any(|s| s.contains("videolan.vlc"));
+
+    let (default_mp4_label_static, default_player_id) = media_prog_id_info(&default_mp4_prog_id);
+    let pf = std::env::var("ProgramFiles").unwrap_or_else(|_| r"C:\Program Files".to_string());
+    let pf86 = std::env::var("ProgramFiles(x86)").unwrap_or_else(|_| r"C:\Program Files (x86)".to_string());
+    let local_app = std::env::var("LOCALAPPDATA").unwrap_or_default();
+    let user_prof = std::env::var("USERPROFILE").unwrap_or_default();
+    let prog_data = std::env::var("ProgramData").unwrap_or_else(|_| r"C:\ProgramData".to_string());
+
+    let find_player = |candidates: Vec<String>, exe_names: &[&str]| -> Option<String> {
+        for c in candidates {
+            if !c.is_empty() && std::path::Path::new(&c).is_file() {
+                return Some(c);
+            }
+        }
+        for exe in exe_names {
+            if let Some(p) = app_paths.get(&exe.to_ascii_lowercase()) {
+                if std::path::Path::new(p).is_file() {
+                    return Some(p.clone());
+                }
+            }
+        }
+        find_exe_in_path(exe_names)
+    };
+
+    let mut players: Vec<MediaPlayerItem> = Vec::new();
+    let push_if_found = |list: &mut Vec<MediaPlayerItem>, id: &str, name: &str, found: Option<String>| {
+        if let Some(path) = found {
+            list.push(MediaPlayerItem {
+                id: id.to_string(),
+                name: name.to_string(),
+                path,
+                is_default_mp4: default_player_id == Some(id),
+            });
+        }
+    };
+
+    let mut vlc_found = find_player(
+        vec![
+            format!(r"{}\VideoLAN\VLC\vlc.exe", pf),
+            format!(r"{}\VideoLAN\VLC\vlc.exe", pf86),
+            format!(r"{}\Programs\VideoLAN\VLC\vlc.exe", local_app),
+        ],
+        &["vlc.exe"],
+    );
+    if vlc_found.is_none() && store_vlc {
+        vlc_found = Some("Microsoft Store uygulaması".to_string());
+    }
+    push_if_found(&mut players, "vlc", "VLC Media Player", vlc_found);
+
+    push_if_found(
+        &mut players,
+        "mpv",
+        "mpv / mpv.net",
+        find_player(
+            vec![
+                format!(r"{}\mpv\mpv.exe", pf),
+                format!(r"{}\mpv.net\mpvnet.exe", pf),
+                format!(r"{}\mpv\mpv.exe", pf86),
+                format!(r"{}\Programs\mpv\mpv.exe", local_app),
+                format!(r"{}\Programs\mpv.net\mpvnet.exe", local_app),
+                format!(r"{}\Microsoft\WinGet\Links\mpv.exe", local_app),
+                format!(r"{}\scoop\shims\mpv.exe", user_prof),
+                format!(r"{}\scoop\apps\mpv\current\mpv.exe", user_prof),
+                format!(r"{}\chocolatey\bin\mpv.exe", prog_data),
+            ],
+            &["mpv.exe", "mpvnet.exe"],
+        ),
+    );
+
+    push_if_found(
+        &mut players,
+        "mpc_hc",
+        "MPC-HC",
+        find_player(
+            vec![
+                format!(r"{}\MPC-HC\mpc-hc64.exe", pf),
+                format!(r"{}\MPC-HC\mpc-hc.exe", pf86),
+                format!(r"{}\K-Lite Codec Pack\MPC-HC64\mpc-hc64.exe", pf86),
+                format!(r"{}\K-Lite Codec Pack\MPC-HC\mpc-hc.exe", pf86),
+                format!(r"{}\K-Lite Codec Pack\MPC-HC64\mpc-hc64.exe", pf),
+            ],
+            &["mpc-hc64.exe", "mpc-hc.exe"],
+        ),
+    );
+
+    push_if_found(
+        &mut players,
+        "mpc_be",
+        "MPC-BE",
+        find_player(
+            vec![
+                format!(r"{}\MPC-BE x64\mpc-be64.exe", pf),
+                format!(r"{}\MPC-BE\mpc-be64.exe", pf),
+                format!(r"{}\MPC-BE\mpc-be.exe", pf86),
+            ],
+            &["mpc-be64.exe", "mpc-be.exe"],
+        ),
+    );
+
+    push_if_found(
+        &mut players,
+        "potplayer",
+        "PotPlayer",
+        find_player(
+            vec![
+                format!(r"{}\DAUM\PotPlayer\PotPlayerMini64.exe", pf),
+                format!(r"{}\DAUM\PotPlayer\PotPlayer64.exe", pf),
+                format!(r"{}\DAUM\PotPlayer\PotPlayerMini.exe", pf86),
+            ],
+            &["PotPlayerMini64.exe", "PotPlayer64.exe", "PotPlayerMini.exe"],
+        ),
+    );
+
+    push_if_found(
+        &mut players,
+        "kmplayer",
+        "KMPlayer",
+        find_player(
+            vec![
+                format!(r"{}\KMPlayer 64X\KMPlayer64.exe", pf),
+                format!(r"{}\KMPlayer\KMPlayer.exe", pf),
+                format!(r"{}\The KMPlayer\KMPlayer.exe", pf86),
+            ],
+            &["KMPlayer64.exe", "KMPlayer.exe"],
+        ),
+    );
+
+    let codecs = vec![
+        MediaCodecItem {
+            id: "vp9".to_string(),
+            name: "VP9 Video Uzantıları".to_string(),
+            installed: vp9_installed,
+            required: true,
+            store_uri: "ms-windows-store://search/?query=VP9%20Video%20Extensions".to_string(),
+            note: "4K YouTube videolarını Windows Fotoğraflar'da açmak için temel paket.".to_string(),
+        },
+        MediaCodecItem {
+            id: "av1".to_string(),
+            name: "AV1 Video Uzantısı".to_string(),
+            installed: av1_installed,
+            required: true,
+            store_uri: "ms-windows-store://search/?query=AV1%20Video%20Extension".to_string(),
+            note: "Yeni 4K/8K YouTube videolarının siyah ekran vermemesi için.".to_string(),
+        },
+        MediaCodecItem {
+            id: "web_media".to_string(),
+            name: "Web Medyası Uzantıları".to_string(),
+            installed: web_media_installed,
+            required: false,
+            store_uri: "ms-windows-store://search/?query=Web%20Media%20Extensions".to_string(),
+            note: "OGG, Vorbis ve açık web formatları için ek destek.".to_string(),
+        },
+        MediaCodecItem {
+            id: "hevc".to_string(),
+            name: "HEVC (H.265) Uzantısı".to_string(),
+            installed: hevc_installed,
+            required: false,
+            store_uri: "ms-windows-store://search/?query=HEVC%20Video%20Extensions".to_string(),
+            note: "steğe bağlı; H.265 sıkıştırma çıktılarını Fotoğraflar'da açmak için.".to_string(),
+        },
+    ];
+
+    let has_external_player = !players.is_empty();
+    let (overall_status, summary_title, summary_detail) = if vp9_installed && av1_installed {
+        let extra = if let Some(pl) = players.first() {
+            format!(" Ayrıca {} da algılandı.", pl.name)
+        } else {
+            String::new()
+        };
+        (
+            "ready_codecs".to_string(),
+            "Sistemin hazır — sen tamamsın!".to_string(),
+            format!(
+                "VP9 ve AV1 uzantıları kurulu. 1080p ve 4K videolar Windows Fotoğraflar ve Medya Oynatıcı'da doğrudan açılır.{}",
+                extra
+            ),
+        )
+    } else if has_external_player {
+        let best = players
+            .iter()
+            .find(|p| p.is_default_mp4)
+            .unwrap_or(&players[0]);
+        let def_note = if best.is_default_mp4 {
+            format!("{} zaten varsayılan .mp4 oynatıcın.", best.name)
+        } else {
+            format!(
+                "Windows Fotoğraflar'da yalnızca ses gelirse videoyu {} ile açabilir veya varsayılan oynatıcı yapabilirsin.",
+                best.name
+            )
+        };
+        (
+            "ready_player".to_string(),
+            format!("{} algılandı — sen tamamsın!", best.name),
+            format!(
+                "Bazı Microsoft Store uzantıları eksik olsa da {} VP9/AV1/HEVC videoları doğrudan açar. {}",
+                best.name, def_note
+            ),
+        )
+    } else if vp9_installed {
+        (
+            "partial".to_string(),
+            "4K VP9 hazır, AV1 uzantısı eksik".to_string(),
+            "Çoğu YouTube 4K videosu açılır; bazı yeni AV1 videolarda yalnızca ses gelirse AV1 uzantısını veya VLC'yi kurabilirsin.".to_string(),
+        )
+    } else {
+        (
+            "missing".to_string(),
+            "Video kodeği veya harici oynatıcı bulunamadı".to_string(),
+            "LTSC veya sade Windows kurulumlarında 4K/En iyi YouTube videolarının yalnızca sesi çalabilir. Store'dan VP9/AV1 uzantılarını veya VLC oynatıcıyı kurman yeterli.".to_string(),
+        )
+    };
+
+    MediaPlaybackReport {
+        codecs,
+        players,
+        default_mp4_prog_id,
+        default_mp4_label: default_mp4_label_static.to_string(),
+        vp9_installed,
+        av1_installed,
+        hevc_installed,
+        web_media_installed,
+        has_external_player,
+        overall_status,
+        summary_title,
+        summary_detail,
+    }
+}
+
+#[tauri::command]
+async fn check_media_playback_support() -> Result<MediaPlaybackReport, String> {
+    tauri::async_runtime::spawn_blocking(detect_media_playback_support_sync)
+        .await
+        .map_err(|e| format!("Kodek kontrolü çalıştırılamadı: {}", e))
+}
+
+#[tauri::command]
+fn open_external_uri(uri: String) -> Result<(), String> {
+    let u = uri.trim();
+    let allowed = u.starts_with("ms-windows-store://")
+        || u.starts_with("ms-settings:")
+        || u.starts_with("https://")
+        || u.starts_with("http://");
+    if !allowed || u.len() > 512 || u.chars().any(|c| c.is_control()) {
+        return Err("Geçersiz bağlantı adresi.".to_string());
+    }
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        let mut cmd = std::process::Command::new("powershell");
+        cmd.env("SIPSAK_OPEN_URI", u)
+            .args([
+                "-NoProfile",
+                "-NonInteractive",
+                "-ExecutionPolicy",
+                "Bypass",
+                "-Command",
+                "Start-Process -FilePath $env:SIPSAK_OPEN_URI",
+            ])
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .creation_flags(0x08000000);
+        cmd.spawn()
+            .map_err(|e| format!("Bağlantı açılamadı: {}", e))?;
+    }
+    Ok(())
+}
+
 #[tauri::command]
 fn set_ext_setup_done(
     settings: State<'_, SharedAppSettings>,
@@ -7148,6 +7560,8 @@ fn main() {
             open_downloads,
             prepare_extension,
             set_ext_setup_done,
+            check_media_playback_support,
+            open_external_uri,
             set_button_style,
             set_theme_cfg,
             detect_installed_browsers,

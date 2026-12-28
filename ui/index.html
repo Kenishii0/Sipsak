@@ -960,7 +960,7 @@
         <p class="status" style="margin:0;"><b>Not:</b> Chrome ve Edge güvenlik kuralları gereği masaüstü uygulamalarının eklentiyi sessizce otomatik yüklemesine izin vermez. Butona basınca eklenti <b>İndirilenler\Sipsak-Eklenti</b> klasörüne kaydedilir, yolu panoya kopyalanır ve klasör açılır.</p>
         <p class="status" style="margin:0;">Ardından <b>chrome://extensions</b> (veya <b>edge://extensions</b>) → <b>Geliştirici Modu</b> → <b>Paketlenmemiş öğe yükle</b> ile o klasörü seç.</p>
         <div class="row">
-          <button type="button" class="btn btn-primary" onclick="openExtWizard(false)">Kurulum Rehberini Aç</button>
+          <button type="button" class="btn btn-primary" onclick="openExtWizard(false)">Kurulum Rehberini Aç (Eklenti &amp; Kodek)</button>
           <button type="button" class="extw-btn" onclick="setupExt()">Eklentiyi İndirilenler'e Kaydet ve Aç</button>
         </div>
         <div id="ext-status" class="status"></div>
@@ -1095,15 +1095,258 @@
   </main>
 </div>
 
+<style id="onb-wizard-style">
+  .extw-card { width: min(710px, 100%) !important; }
+  .onb-stepper {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    margin: 2px 0 12px;
+  }
+  .onb-st {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    border-radius: 10px;
+    border: 1px solid var(--border, rgba(128,128,128,0.28));
+    background: var(--bg, rgba(128,128,128,0.06));
+    color: var(--text, #111827);
+    cursor: pointer;
+    text-align: left;
+    font: inherit;
+    font-size: 12.5px;
+    font-weight: 600;
+    transition: border-color .15s, background .15s;
+  }
+  .onb-st:hover { border-color: var(--accent, #0F7B6C); }
+  .onb-st.is-active {
+    border-color: var(--accent, #0F7B6C);
+    background: rgba(15, 123, 108, 0.12);
+  }
+  .onb-st.is-done {
+    border-color: rgba(16, 185, 129, 0.65);
+    background: rgba(16, 185, 129, 0.10);
+  }
+  .onb-st.is-skip {
+    border-color: rgba(245, 158, 11, 0.55);
+  }
+  .onb-st-num {
+    flex: 0 0 22px;
+    height: 22px;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11.5px;
+    font-weight: 800;
+    border: 1px solid var(--border, rgba(128,128,128,0.35));
+    background: var(--panel, #fff);
+  }
+  .onb-st.is-active .onb-st-num {
+    background: var(--accent, #0F7B6C);
+    border-color: var(--accent, #0F7B6C);
+    color: #fff;
+  }
+  .onb-st.is-done .onb-st-num {
+    background: #10b981;
+    border-color: #10b981;
+    color: #fff;
+  }
+  .onb-st-meta { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; }
+  .onb-st-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .onb-st-badge {
+    font-size: 10.5px;
+    font-weight: 700;
+    opacity: 0.78;
+    margin-top: 2px;
+  }
+  .onb-st.is-done .onb-st-badge { color: #059669; opacity: 1; }
+  .onb-st.is-skip .onb-st-badge { color: #b45309; opacity: 1; }
+  .onb-banner {
+    display: none;
+    margin-bottom: 10px;
+    padding: 8px 12px;
+    border-radius: 9px;
+    font-size: 12.5px;
+    font-weight: 600;
+    background: rgba(16, 185, 129, 0.14);
+    border: 1px solid rgba(16, 185, 129, 0.45);
+    color: var(--text, #111827);
+  }
+  .onb-banner.show { display: block; }
+  .onb-pane { display: none; }
+  .onb-pane.onb-active { display: block; }
+  .onb-hero {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    padding: 13px 14px;
+    border-radius: 12px;
+    border: 1px solid var(--border, rgba(128,128,128,0.28));
+    background: var(--bg, rgba(128,128,128,0.06));
+    margin-bottom: 12px;
+  }
+  .onb-hero.ok { border-color: rgba(16, 185, 129, 0.55); background: rgba(16, 185, 129, 0.10); }
+  .onb-hero.warn { border-color: rgba(245, 158, 11, 0.55); background: rgba(245, 158, 11, 0.10); }
+  .onb-hero.err { border-color: rgba(239, 68, 68, 0.45); background: rgba(239, 68, 68, 0.08); }
+  .onb-hero-ic {
+    flex: 0 0 32px;
+    height: 32px;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 900;
+    font-size: 16px;
+    color: #fff;
+    background: var(--accent, #0F7B6C);
+  }
+  .onb-hero.ok .onb-hero-ic { background: #10b981; }
+  .onb-hero.warn .onb-hero-ic { background: #f59e0b; }
+  .onb-hero.err .onb-hero-ic { background: #ef4444; }
+  .onb-hero-t { font-size: 14px; font-weight: 800; margin-bottom: 3px; }
+  .onb-hero-d { font-size: 12.5px; line-height: 1.42; opacity: 0.88; }
+  .onb-sec-lbl {
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    opacity: 0.72;
+    margin: 10px 0 6px;
+  }
+  .onb-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  @media (max-width: 600px) {
+    .onb-grid, .onb-stepper { grid-template-columns: 1fr; }
+  }
+  .onb-item {
+    border: 1px solid var(--border, rgba(128,128,128,0.28));
+    border-radius: 10px;
+    padding: 9px 11px;
+    background: var(--panel, #fff);
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .onb-item-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+  .onb-item-name { font-size: 12.5px; font-weight: 700; }
+  .onb-pill {
+    font-size: 10.5px;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+  .onb-pill.ok { background: rgba(16, 185, 129, 0.16); color: #059669; }
+  .onb-pill.miss { background: rgba(239, 68, 68, 0.14); color: #dc2626; }
+  .onb-pill.opt { background: rgba(128, 128, 128, 0.16); color: var(--text, #374151); opacity: 0.8; }
+  .onb-pill.warn { background: rgba(245, 158, 11, 0.16); color: #b45309; }
+  .onb-item-note { font-size: 11.5px; opacity: 0.78; line-height: 1.35; }
+  .onb-mini-btn {
+    align-self: flex-start;
+    margin-top: 2px;
+    padding: 4px 8px;
+    font-size: 11.5px;
+    font-weight: 600;
+    border-radius: 7px;
+    border: 1px solid var(--border, rgba(128,128,128,0.35));
+    background: var(--bg, rgba(128,128,128,0.06));
+    color: var(--text, #111827);
+    cursor: pointer;
+  }
+  .onb-mini-btn:hover { border-color: var(--accent, #0F7B6C); color: var(--accent, #0F7B6C); }
+  .onb-player-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 11px;
+    border-radius: 9px;
+    border: 1px solid var(--border, rgba(128,128,128,0.28));
+    background: var(--panel, #fff);
+    font-size: 12.5px;
+    margin-bottom: 6px;
+  }
+  .onb-player-path { font-size: 11px; opacity: 0.68; word-break: break-all; }
+  .onb-actions { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 8px; align-items: center; }
+  .onb-done-box {
+    text-align: center;
+    padding: 16px 12px 10px;
+  }
+  .onb-done-ic {
+    width: 54px;
+    height: 54px;
+    margin: 0 auto 10px;
+    border-radius: 999px;
+    background: rgba(16, 185, 129, 0.16);
+    border: 2px solid #10b981;
+    color: #10b981;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 28px;
+    font-weight: 900;
+  }
+  .onb-done-title { font-size: 19px; font-weight: 800; margin-bottom: 5px; }
+  .onb-done-sub { font-size: 13px; opacity: 0.84; max-width: 520px; margin: 0 auto 14px; line-height: 1.45; }
+  .onb-sum-list { display: flex; flex-direction: column; gap: 8px; text-align: left; max-width: 520px; margin: 0 auto 12px; }
+  .onb-sum-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    border: 1px solid var(--border, rgba(128,128,128,0.28));
+    background: var(--bg, rgba(128,128,128,0.06));
+    font-size: 13px;
+  }
+  .onb-sum-row button { font-size: 11.5px; }
+  .onb-foot-group { display: none; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+  .onb-foot-group.onb-active { display: flex; }
+  .onb-check-wrap.onb-hide { visibility: hidden; pointer-events: none; }
+</style>
 <div id="extw-backdrop" class="extw-backdrop" role="dialog" aria-modal="true" aria-labelledby="extw-title">
   <div class="extw-card">
     <div class="extw-head">
       <div>
-        <div id="extw-title" class="extw-title">Şipşak Tarayıcı Eklentisi Kurulumu</div>
-        <div class="extw-sub">Videoların üzerinde tek tıkla indirme ve sıkıştırma butonu için 3 kısa adımda eklentiyi tarayıcına ekle.</div>
+        <div id="extw-title" class="extw-title">Şipşak Başlangıç Kurulumu</div>
+        <div id="extw-sub" class="extw-sub">Aşama 1/3: Tarayıcı eklentisini kur, ardından video kodek ve oynatıcılarını kontrol edip tamamlayalım.</div>
       </div>
       <button type="button" class="extw-close" aria-label="Kapat" onclick="extwFinish(false)">×</button>
     </div>
+
+    <div id="onb-stepper" class="onb-stepper" role="tablist" aria-label="Kurulum aşamaları">
+      <button type="button" class="onb-st is-active" id="onb-st-ext" onclick="onbGoStage('ext')">
+        <span class="onb-st-num" id="onb-st-num-ext">1</span>
+        <span class="onb-st-meta">
+          <span class="onb-st-title">Tarayıcı Eklentisi</span>
+          <span class="onb-st-badge" id="onb-st-badge-ext">Devam ediyor</span>
+        </span>
+      </button>
+      <button type="button" class="onb-st" id="onb-st-codec" onclick="onbGoStage('codec')">
+        <span class="onb-st-num" id="onb-st-num-codec">2</span>
+        <span class="onb-st-meta">
+          <span class="onb-st-title">Kodek &amp; Oynatıcı</span>
+          <span class="onb-st-badge" id="onb-st-badge-codec">Sırada</span>
+        </span>
+      </button>
+      <button type="button" class="onb-st" id="onb-st-done" onclick="onbGoStage('done')">
+        <span class="onb-st-num" id="onb-st-num-done">3</span>
+        <span class="onb-st-meta">
+          <span class="onb-st-title">Hazırsın</span>
+          <span class="onb-st-badge" id="onb-st-badge-done">Son adım</span>
+        </span>
+      </button>
+    </div>
+
+    <div id="onb-banner" class="onb-banner"></div>
+
+    <div id="onb-pane-ext" class="onb-pane onb-active">
 
     <div>
       <div class="extw-section-lbl">1. Tarayıcını Seç (Yeşil nokta: kurulu)</div>
@@ -1150,18 +1393,297 @@
       </div>
     </div>
 
+    </div>
+
+    <div id="onb-pane-codec" class="onb-pane">
+      <div id="onb-codec-body">
+        <div class="onb-hero">
+          <div class="onb-hero-ic">…</div>
+          <div>
+            <div class="onb-hero-t">Video kodekleri ve oynatıcılar taranıyor...</div>
+            <div class="onb-hero-d">VP9, AV1, Web Media, HEVC uzantıları ile VLC/mpv/MPC-HC gibi oynatıcılar kontrol ediliyor.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="onb-pane-done" class="onb-pane">
+      <div id="onb-done-body"></div>
+    </div>
+
     <div class="extw-foot">
-      <label class="extw-check">
+      <label class="extw-check onb-check-wrap" id="onb-check-wrap">
         <input type="checkbox" id="extw-dont-show" />
         <span>Bir daha otomatik gösterme</span>
       </label>
       <div class="extw-foot-btns">
-        <button type="button" class="extw-btn" onclick="extwFinish(false)">Şimdi Değil</button>
-        <button type="button" class="extw-btn extw-btn-ok" onclick="extwFinish(true)">Kurulumu Tamamladım</button>
+        <div id="onb-foot-ext" class="onb-foot-group onb-active">
+          <button type="button" class="extw-btn" onclick="extwFinish(false)">Şimdi Değil</button>
+          <button type="button" class="extw-btn" onclick="onbCompleteExt(false)">Atla →</button>
+          <button type="button" class="extw-btn extw-btn-ok" onclick="onbCompleteExt(true)">Eklentiyi Kurdum — Bitti →</button>
+        </div>
+        <div id="onb-foot-codec" class="onb-foot-group">
+          <button type="button" class="extw-btn" onclick="onbGoStage('ext')">← Geri</button>
+          <button type="button" class="extw-btn" onclick="onbRunCodecCheck()">Tekrar Kontrol Et</button>
+          <button type="button" class="extw-btn extw-btn-primary" id="onb-codec-next-btn" onclick="onbCompleteCodec()">Devam Et →</button>
+        </div>
+        <div id="onb-foot-done" class="onb-foot-group">
+          <button type="button" class="extw-btn" onclick="onbGoStage('codec')">← Geri</button>
+          <button type="button" class="extw-btn extw-btn-ok" onclick="extwFinish(true)">Başla</button>
+        </div>
       </div>
     </div>
   </div>
 </div>
+<script id="onb-wizard-script">
+const onbState = {
+  stage: 'ext',
+  extStatus: 'pending',
+  codecStatus: 'pending',
+  codecReport: null,
+  codecLoading: false,
+  bannerTimer: null
+};
+
+function onbEsc(s) {
+  return String(s == null ? '' : s)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function onbInvoke(cmd, args) {
+  if (typeof callTauri === 'function') return callTauri(cmd, args);
+  const fn = (window.__TAURI__ && window.__TAURI__.core && window.__TAURI__.core.invoke)
+    || (window.__TAURI__ && window.__TAURI__.invoke);
+  if (!fn) return Promise.reject(new Error('Tauri invoke API erişilemiyor.'));
+  return fn(cmd, args || {});
+}
+
+function onbShowBanner(text) {
+  const el = document.getElementById('onb-banner');
+  if (!el) return;
+  if (onbState.bannerTimer) clearTimeout(onbState.bannerTimer);
+  el.textContent = text;
+  el.classList.add('show');
+  onbState.bannerTimer = setTimeout(() => el.classList.remove('show'), 3600);
+}
+
+function onbOpenUri(uri) {
+  onbInvoke('open_external_uri', { uri: uri }).catch((e) => {
+    onbShowBanner('Bağlantı açılamadı: ' + String(e));
+  });
+}
+
+function onbRenderStepper() {
+  const stages = [
+    { id: 'ext', num: '1', st: onbState.extStatus, idle: 'Sırada' },
+    { id: 'codec', num: '2', st: onbState.codecStatus, idle: 'Sırada' },
+    { id: 'done', num: '3', st: onbState.stage === 'done' ? 'done' : 'pending', idle: 'Son adım' }
+  ];
+  for (const s of stages) {
+    const btn = document.getElementById('onb-st-' + s.id);
+    const num = document.getElementById('onb-st-num-' + s.id);
+    const badge = document.getElementById('onb-st-badge-' + s.id);
+    if (!btn || !num || !badge) continue;
+    btn.classList.remove('is-active', 'is-done', 'is-skip');
+    if (onbState.stage === s.id) btn.classList.add('is-active');
+    if (s.st === 'done') {
+      btn.classList.add('is-done');
+      num.textContent = '✓';
+      badge.textContent = 'Bitti';
+    } else if (s.st === 'skipped') {
+      btn.classList.add('is-skip');
+      num.textContent = s.num;
+      badge.textContent = 'Atlandı';
+    } else {
+      num.textContent = s.num;
+      badge.textContent = onbState.stage === s.id ? 'Devam ediyor' : s.idle;
+    }
+  }
+}
+
+function onbGoStage(stage) {
+  onbState.stage = stage;
+  for (const id of ['ext', 'codec', 'done']) {
+    const pane = document.getElementById('onb-pane-' + id);
+    const foot = document.getElementById('onb-foot-' + id);
+    if (pane) pane.classList.toggle('onb-active', id === stage);
+    if (foot) foot.classList.toggle('onb-active', id === stage);
+  }
+  const cw = document.getElementById('onb-check-wrap');
+  if (cw) cw.classList.toggle('onb-hide', stage === 'done');
+
+  const title = document.getElementById('extw-title');
+  const sub = document.getElementById('extw-sub');
+  if (title && sub) {
+    if (stage === 'ext') {
+      title.textContent = 'Şipşak Başlangıç Kurulumu';
+      sub.textContent = 'Aşama 1/3: Tarayıcı eklentisini kur, ardından kodek ve oynatıcılarını kontrol edelim.';
+    } else if (stage === 'codec') {
+      title.textContent = 'Kodek ve Oynatıcı Kontrolü';
+      sub.textContent = 'Aşama 2/3: ndirdiğin 4K/En iyi videoların görüntülü açılacağından emin olalım.';
+    } else {
+      title.textContent = 'Kurulum Özeti';
+      sub.textContent = 'Aşama 3/3: Her şey gözden geçirildi — hazırsan başlayabiliriz.';
+    }
+  }
+
+  onbRenderStepper();
+  if (stage === 'codec' && !onbState.codecReport && !onbState.codecLoading) {
+    onbRunCodecCheck();
+  }
+  if (stage === 'done') {
+    onbRenderDone();
+  }
+}
+
+function onbResetAndOpen() {
+  onbState.extStatus = 'pending';
+  onbState.codecStatus = 'pending';
+  onbState.codecReport = null;
+  onbState.codecLoading = false;
+  const b = document.getElementById('onb-banner');
+  if (b) b.classList.remove('show');
+  onbGoStage('ext');
+}
+
+function onbCompleteExt(markDone) {
+  onbState.extStatus = markDone ? 'done' : 'skipped';
+  onbShowBanner(
+    markDone
+      ? 'Tarayıcı eklentisi: Bitti! Şimdi kodek ve oynatıcıların kontrol ediliyor.'
+      : 'Eklenti aşaması atlandı. Şimdi kodek ve oynatıcıların kontrol ediliyor.'
+  );
+  onbGoStage('codec');
+}
+
+async function onbRunCodecCheck() {
+  const body = document.getElementById('onb-codec-body');
+  const nextBtn = document.getElementById('onb-codec-next-btn');
+  onbState.codecLoading = true;
+  if (body) {
+    body.innerHTML = '<div class="onb-hero"><div class="onb-hero-ic">…</div><div><div class="onb-hero-t">Video kodekleri ve oynatıcılar taranıyor...</div><div class="onb-hero-d">VP9, AV1, Web Media, HEVC uzantıları ile VLC, mpv, MPC-HC, PotPlayer kontrol ediliyor.</div></div></div>';
+  }
+  try {
+    const rep = await onbInvoke('check_media_playback_support');
+    onbState.codecReport = rep;
+    const isReady = rep && (rep.overall_status === 'ready_codecs' || rep.overall_status === 'ready_player');
+    if (isReady) onbState.codecStatus = 'done';
+    onbRenderCodecReport(rep);
+    if (nextBtn) {
+      nextBtn.className = isReady ? 'extw-btn extw-btn-ok' : 'extw-btn extw-btn-primary';
+      nextBtn.textContent = isReady ? 'Harika, Devam Et →' : 'Şimdilik Devam Et →';
+    }
+  } catch (e) {
+    onbState.codecReport = null;
+    if (body) {
+      body.innerHTML = '<div class="onb-hero err"><div class="onb-hero-ic">!</div><div><div class="onb-hero-t">Kontrol tamamlanamadı</div><div class="onb-hero-d">' + onbEsc(e) + ' — stersen tekrar dene veya bu adımı atlayıp devam et.</div></div></div>';
+    }
+  } finally {
+    onbState.codecLoading = false;
+    onbRenderStepper();
+  }
+}
+
+function onbRenderCodecReport(rep) {
+  const body = document.getElementById('onb-codec-body');
+  if (!body || !rep) return;
+  const heroCls = (rep.overall_status === 'ready_codecs' || rep.overall_status === 'ready_player')
+    ? 'ok'
+    : (rep.overall_status === 'partial' ? 'warn' : 'err');
+  const heroIc = heroCls === 'ok' ? '✓' : '!';
+
+  let html = '<div class="onb-hero ' + heroCls + '">'
+    + '<div class="onb-hero-ic">' + heroIc + '</div>'
+    + '<div><div class="onb-hero-t">' + onbEsc(rep.summary_title) + '</div>'
+    + '<div class="onb-hero-d">' + onbEsc(rep.summary_detail) + '</div></div></div>';
+
+  html += '<div class="onb-sec-lbl">Microsoft Store Video Uzantıları</div><div class="onb-grid">';
+  for (const c of (rep.codecs || [])) {
+    const pillCls = c.installed ? 'ok' : (c.required ? 'miss' : 'opt');
+    const pillTxt = c.installed ? 'Kurulu' : (c.required ? 'Eksik' : 'steğe bağlı');
+    html += '<div class="onb-item">'
+      + '<div class="onb-item-top"><span class="onb-item-name">' + onbEsc(c.name) + '</span>'
+      + '<span class="onb-pill ' + pillCls + '">' + pillTxt + '</span></div>'
+      + '<div class="onb-item-note">' + onbEsc(c.note) + '</div>'
+      + (c.installed ? '' : '<button type="button" class="onb-mini-btn" onclick="onbOpenUri(\'' + onbEsc(c.store_uri) + '\')">Store\'da Aç</button>')
+      + '</div>';
+  }
+  html += '</div>';
+
+  html += '<div class="onb-sec-lbl">Algılanan Video Oynatıcıları (Varsayılan .mp4: ' + onbEsc(rep.default_mp4_label || 'Belirsiz') + ')</div>';
+  const players = rep.players || [];
+  if (players.length > 0) {
+    for (const p of players) {
+      html += '<div class="onb-player-row"><div><b>' + onbEsc(p.name) + '</b>'
+        + '<div class="onb-player-path">' + onbEsc(p.path) + '</div></div>'
+        + (p.is_default_mp4 ? '<span class="onb-pill ok">Varsayılan .mp4</span>' : '<span class="onb-pill ok">Algılandı</span>')
+        + '</div>';
+    }
+    if (!players.some((p) => p.is_default_mp4) && rep.overall_status !== 'ready_codecs') {
+      html += '<div class="onb-actions"><button type="button" class="onb-mini-btn" onclick="onbOpenUri(\'ms-settings:defaultapps\')">Varsayılan Uygulamalar Ayarını Aç</button></div>';
+    }
+  } else {
+    html += '<div class="onb-item"><div class="onb-item-top"><span class="onb-item-name">Harici oynatıcı bulunamadı</span>'
+      + '<span class="onb-pill warn">steğe bağlı</span></div>'
+      + '<div class="onb-item-note">VLC, mpv, MPC-HC veya PotPlayer yüklü değil. Store uzantıları yerine tek başına VLC kurmak da yeterlidir.</div>'
+      + '<button type="button" class="onb-mini-btn" onclick="onbOpenUri(\'https://www.videolan.org/vlc/\')">VLC ndir (videolan.org)</button></div>';
+  }
+
+  body.innerHTML = html;
+}
+
+function onbCompleteCodec() {
+  const rep = onbState.codecReport;
+  const isReady = rep && (rep.overall_status === 'ready_codecs' || rep.overall_status === 'ready_player');
+  onbState.codecStatus = isReady ? 'done' : 'skipped';
+  onbShowBanner(isReady ? 'Kodek & oynatıcı kontrolü: Bitti!' : 'Kodek kontrolü şimdilik atlandı.');
+  onbGoStage('done');
+}
+
+function onbRenderDone() {
+  const body = document.getElementById('onb-done-body');
+  if (!body) return;
+  const rep = onbState.codecReport;
+  const extOk = onbState.extStatus === 'done';
+  const codecReady = rep && (rep.overall_status === 'ready_codecs' || rep.overall_status === 'ready_player');
+
+  let title = 'Sen tamamsın!';
+  let sub = 'Şipşak kullanıma hazır. htiyaç duyarsan Tarayıcı eklentisi sekmesinden bu kurulum rehberini her zaman tekrar açabilirsin.';
+  if (!codecReady && !extOk) {
+    title = 'Başlangıç kurulumu tamamlandı';
+    sub = 'ki adımı da şimdilik atladın. stediğin zaman Tarayıcı eklentisi sekmesinden tekrar açabilirsin.';
+  } else if (!codecReady) {
+    title = 'Neredeyse hazırsın!';
+    sub = 'Tarayıcı eklentisi tamam. leride 4K bir videoda yalnızca ses gelirse Store\'dan VP9/AV1 uzantılarını veya VLC\'yi kurman yeterli.';
+  }
+
+  const codecLabel = !rep
+    ? 'Kontrol edilmedi'
+    : (rep.overall_status === 'ready_codecs'
+      ? 'VP9 & AV1 kurulu'
+      : (rep.overall_status === 'ready_player'
+        ? ((rep.players && rep.players[0] ? rep.players[0].name : 'Harici oynatıcı') + ' hazır')
+        : (rep.overall_status === 'partial' ? 'VP9 kurulu, AV1 eksik' : 'Eksik (Store veya VLC önerilir)')));
+
+  body.innerHTML = '<div class="onb-done-box">'
+    + '<div class="onb-done-ic">' + (codecReady ? '✓' : 'i') + '</div>'
+    + '<div class="onb-done-title">' + onbEsc(title) + '</div>'
+    + '<div class="onb-done-sub">' + onbEsc(sub) + '</div>'
+    + '<div class="onb-sum-list">'
+    + '<div class="onb-sum-row"><div><b>1. Tarayıcı Eklentisi</b></div>'
+    + '<div style="display:flex;gap:8px;align-items:center;">'
+    + '<span class="onb-pill ' + (extOk ? 'ok' : 'warn') + '">' + (extOk ? 'Bitti' : 'Atlandı') + '</span>'
+    + '<button type="button" class="onb-mini-btn" onclick="onbGoStage(\'ext\')">Aç</button></div></div>'
+    + '<div class="onb-sum-row"><div><b>2. Kodek &amp; Oynatıcı:</b> ' + onbEsc(codecLabel) + '</div>'
+    + '<div style="display:flex;gap:8px;align-items:center;">'
+    + '<span class="onb-pill ' + (codecReady ? 'ok' : 'warn') + '">' + (codecReady ? 'Bitti' : 'Eksik / Atlandı') + '</span>'
+    + '<button type="button" class="onb-mini-btn" onclick="onbGoStage(\'codec\')">Kontrol et</button></div></div>'
+    + '</div></div>';
+}
+</script>
 <script>
 async function callTauri(cmd, args) {
   const fn = (window.__TAURI__ && window.__TAURI__.core && window.__TAURI__.core.invoke)
