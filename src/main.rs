@@ -19,7 +19,7 @@ use tauri::{AppHandle, Emitter, Manager, State, WindowEvent};
 
 
 const CREATE_NO_WINDOW: u32 = 0x08000000;
-const CURRENT_VERSION: &str = "1.12.45";
+const CURRENT_VERSION: &str = "1.12.46";
 const GITHUB_REPO: &str = "Kenishii0/Sipsak";
 const BRIDGE_ADDR: &str = "127.0.0.1:45820";
 const MAX_FINISHED_QUEUE_ITEMS: usize = 60;
@@ -518,6 +518,8 @@ struct AppSettings {
     button_style: String,
     #[serde(default)]
     theme_cfg: ThemeCfg,
+    #[serde(default = "default_language")]
+    language: String,
 }
 
 fn default_true() -> bool {
@@ -536,6 +538,18 @@ fn normalize_button_style(raw: &str) -> String {
     }
 }
 
+fn default_language() -> String {
+    "tr".to_string()
+}
+
+fn normalize_language(raw: &str) -> String {
+    if raw.trim().eq_ignore_ascii_case("en") {
+        "en".to_string()
+    } else {
+        "tr".to_string()
+    }
+}
+
 impl Default for AppSettings {
     fn default() -> Self {
         Self {
@@ -545,6 +559,7 @@ impl Default for AppSettings {
             ext_setup_done: false,
             button_style: default_button_style(),
             theme_cfg: ThemeCfg::default(),
+            language: default_language(),
         }
     }
 }
@@ -6459,7 +6474,7 @@ foreach ($n in $names) {
         };
         (
             "ready_codecs".to_string(),
-            "Sistemin hazır — sen tamamsın!".to_string(),
+            "Sistem hazır".to_string(),
             format!(
                 "VP9 ve AV1 uzantıları kurulu. 1080p ve 4K videolar Windows Fotoğraflar ve Medya Oynatıcı'da doğrudan açılır.{}",
                 extra
@@ -6480,7 +6495,7 @@ foreach ($n in $names) {
         };
         (
             "ready_player".to_string(),
-            format!("{} algılandı — sen tamamsın!", best.name),
+            format!("{} algılandı — hazır", best.name),
             format!(
                 "Bazı Microsoft Store uzantıları eksik olsa da {} VP9/AV1/HEVC videoları doğrudan açar. {}",
                 best.name, def_note
@@ -6553,6 +6568,43 @@ fn open_external_uri(uri: String) -> Result<(), String> {
             .map_err(|e| format!("Bağlantı açılamadı: {}", e))?;
     }
     Ok(())
+}
+
+struct TrayMenuItems {
+    show: MenuItem<tauri::Wry>,
+    hide: MenuItem<tauri::Wry>,
+    downloads: MenuItem<tauri::Wry>,
+    quit: MenuItem<tauri::Wry>,
+}
+
+fn apply_tray_language(app: &tauri::AppHandle, lang: &str) {
+    if let Some(items) = tauri::Manager::try_state::<TrayMenuItems>(app) {
+        let is_en = normalize_language(lang) == "en";
+        let _ = items.show.set_text(if is_en { "Show" } else { "Göster" });
+        let _ = items.hide.set_text(if is_en { "Hide to Tray" } else { "Tepsiye Gizle" });
+        let _ = items.downloads.set_text(if is_en { "Downloads Folder" } else { "ndirilenler Klasörü" });
+        let _ = items.quit.set_text(if is_en { "Quit" } else { "Çıkış" });
+    }
+}
+
+#[tauri::command]
+fn set_app_language(
+    app: tauri::AppHandle,
+    settings: State<'_, SharedAppSettings>,
+    language: String,
+) -> Result<AppSettings, String> {
+    let norm = normalize_language(&language);
+    let updated = {
+        let mut g = settings
+            .lock()
+            .map_err(|_| "Ayar kilidi alınamadı.".to_string())?;
+        g.language = norm.clone();
+        save_app_settings(&g)?;
+        g.clone()
+    };
+    apply_tray_language(&app, &norm);
+    append_log("INFO", &format!("Uygulama dili güncellendi: {}", norm));
+    Ok(updated)
 }
 
 #[tauri::command]
@@ -7560,6 +7612,7 @@ fn main() {
             open_downloads,
             prepare_extension,
             set_ext_setup_done,
+            set_app_language,
             check_media_playback_support,
             open_external_uri,
             set_button_style,

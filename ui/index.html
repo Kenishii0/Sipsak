@@ -970,7 +970,22 @@
     <!-- Ayarlar -->
     <section class="page" id="tab-settings">
       <h1 class="title">Ayarlar</h1>
-      <p class="subtitle">Görünüm temaları, uygulama güncellemeleri, yerel araç kurulumları ve log kayıtları.</p>
+            <p class="subtitle">Dil, görünüm temaları, uygulama güncellemeleri, yerel araç kurulumları ve log kayıtları.</p>
+
+      <div class="panel" id="lang-settings-panel">
+        <h3 id="lang-panel-title">Dil / Language</h3>
+        <div class="row">
+          <label class="extw-chip" id="opt-lang-tr-lbl">
+            <input type="radio" name="opt-app-lang" id="opt-lang-tr" value="tr" checked onchange="appSetLanguage('tr')" style="accent-color:var(--accent, #0F7B6C);cursor:pointer;" />
+            <span><b>TR</b> — Türkçe</span>
+          </label>
+          <label class="extw-chip" id="opt-lang-en-lbl">
+            <input type="radio" name="opt-app-lang" id="opt-lang-en" value="en" onchange="appSetLanguage('en')" style="accent-color:var(--accent, #0F7B6C);cursor:pointer;" />
+            <span><b>EN</b> — English</span>
+          </label>
+        </div>
+        <div id="lang-status" class="status">Uygulama dili ve sistem tepsisi menüsü anında güncellenir.</div>
+      </div>
 
       <div class="panel">
         <h3>Pencere, Başlangıç ve Sistem Tepsisi</h3>
@@ -1096,7 +1111,99 @@
 </div>
 
 <style id="onb-wizard-style">
-  .extw-card { width: min(710px, 100%) !important; }
+  .extw-card { width: min(710px, 100%) !important; position: relative; }
+  .extw-card.onb-lang-mode {
+    width: min(440px, 100%) !important;
+    padding: 28px 24px 24px !important;
+  }
+  .extw-card.onb-lang-mode .extw-head,
+  .extw-card.onb-lang-mode #onb-stepper,
+  .extw-card.onb-lang-mode #onb-banner,
+  .extw-card.onb-lang-mode .extw-foot {
+    display: none !important;
+  }
+  .onb-lang-close {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    border: 1px solid var(--border, rgba(128,128,128,0.28));
+    background: transparent;
+    color: var(--text, #e5e7eb);
+    font-size: 18px;
+    line-height: 1;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .onb-lang-close:hover { border-color: var(--accent, #0F7B6C); }
+  .onb-lang-box {
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+  }
+  .onb-lang-logo {
+    width: 48px;
+    height: 48px;
+    border-radius: 12px;
+    object-fit: contain;
+    margin-bottom: 2px;
+  }
+  .onb-lang-title { font-size: 19px; font-weight: 800; letter-spacing: -0.02em; }
+  .onb-lang-sub { font-size: 12.5px; opacity: 0.78; margin-bottom: 6px; line-height: 1.4; }
+  .onb-lang-grid {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin: 4px 0 8px;
+  }
+  .onb-lang-opt {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    padding: 14px 12px;
+    border-radius: 12px;
+    border: 1.5px solid var(--border, rgba(128,128,128,0.32));
+    background: var(--bg, rgba(128,128,128,0.06));
+    color: var(--text, #111827);
+    cursor: pointer;
+    font: inherit;
+    transition: border-color .15s, background .15s, transform .1s;
+  }
+  .onb-lang-opt:hover { border-color: var(--accent, #0F7B6C); }
+  .onb-lang-opt.is-selected {
+    border-color: var(--accent, #0F7B6C);
+    background: rgba(15, 123, 108, 0.14);
+  }
+  .onb-lang-code {
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: var(--panel, rgba(255,255,255,0.08));
+    border: 1px solid var(--border, rgba(128,128,128,0.28));
+  }
+  .onb-lang-opt.is-selected .onb-lang-code {
+    background: var(--accent, #0F7B6C);
+    border-color: var(--accent, #0F7B6C);
+    color: #fff;
+  }
+  .onb-lang-name { font-size: 14px; font-weight: 800; }
+  .onb-lang-go {
+    width: 100%;
+    padding: 11px 16px !important;
+    font-size: 14px !important;
+    font-weight: 700 !important;
+    border-radius: 10px !important;
+  }
   .onb-stepper {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1273,10 +1380,7 @@
   }
   .onb-player-path { font-size: 11px; opacity: 0.68; word-break: break-all; }
   .onb-actions { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 8px; align-items: center; }
-  .onb-done-box {
-    text-align: center;
-    padding: 16px 12px 10px;
-  }
+  .onb-done-box { text-align: center; padding: 16px 12px 10px; }
   .onb-done-ic {
     width: 54px;
     height: 54px;
@@ -1311,7 +1415,7 @@
   .onb-check-wrap.onb-hide { visibility: hidden; pointer-events: none; }
 </style>
 <div id="extw-backdrop" class="extw-backdrop" role="dialog" aria-modal="true" aria-labelledby="extw-title">
-  <div class="extw-card">
+  <div class="extw-card onb-lang-mode">
     <div class="extw-head">
       <div>
         <div id="extw-title" class="extw-title">Şipşak Başlangıç Kurulumu</div>
@@ -1324,21 +1428,21 @@
       <button type="button" class="onb-st is-active" id="onb-st-ext" onclick="onbGoStage('ext')">
         <span class="onb-st-num" id="onb-st-num-ext">1</span>
         <span class="onb-st-meta">
-          <span class="onb-st-title">Tarayıcı Eklentisi</span>
+          <span class="onb-st-title" id="onb-st-title-ext">Tarayıcı Eklentisi</span>
           <span class="onb-st-badge" id="onb-st-badge-ext">Devam ediyor</span>
         </span>
       </button>
       <button type="button" class="onb-st" id="onb-st-codec" onclick="onbGoStage('codec')">
         <span class="onb-st-num" id="onb-st-num-codec">2</span>
         <span class="onb-st-meta">
-          <span class="onb-st-title">Kodek &amp; Oynatıcı</span>
+          <span class="onb-st-title" id="onb-st-title-codec">Kodek &amp; Oynatıcı</span>
           <span class="onb-st-badge" id="onb-st-badge-codec">Sırada</span>
         </span>
       </button>
       <button type="button" class="onb-st" id="onb-st-done" onclick="onbGoStage('done')">
         <span class="onb-st-num" id="onb-st-num-done">3</span>
         <span class="onb-st-meta">
-          <span class="onb-st-title">Hazırsın</span>
+          <span class="onb-st-title" id="onb-st-title-done">Hazır</span>
           <span class="onb-st-badge" id="onb-st-badge-done">Son adım</span>
         </span>
       </button>
@@ -1346,7 +1450,27 @@
 
     <div id="onb-banner" class="onb-banner"></div>
 
-    <div id="onb-pane-ext" class="onb-pane onb-active">
+        <div id="onb-pane-lang" class="onb-pane onb-active">
+      <button type="button" class="onb-lang-close" aria-label="Kapat / Close" onclick="extwFinish(false)">×</button>
+      <div class="onb-lang-box">
+        <img src="sipsak-logo.png" alt="Şipşak" class="onb-lang-logo" onerror="this.style.display='none'" />
+        <div id="onb-lang-title" class="onb-lang-title">Dil Seçin / Choose Language</div>
+        <div id="onb-lang-sub" class="onb-lang-sub">Kuruluma başlamadan önce dili seçin. / Select your language to continue.</div>
+        <div class="onb-lang-grid">
+          <button type="button" class="onb-lang-opt is-selected" id="onb-lang-tr" onclick="onbSelectLang('tr', true)">
+            <span class="onb-lang-code">TR</span>
+            <span class="onb-lang-name">Türkçe</span>
+          </button>
+          <button type="button" class="onb-lang-opt" id="onb-lang-en" onclick="onbSelectLang('en', true)">
+            <span class="onb-lang-code">EN</span>
+            <span class="onb-lang-name">English</span>
+          </button>
+        </div>
+        <button type="button" class="extw-btn extw-btn-primary onb-lang-go" id="onb-lang-go-btn" onclick="onbStartAfterLang()">Başla →</button>
+      </div>
+    </div>
+
+    <div id="onb-pane-ext" class="onb-pane">
 
     <div>
       <div class="extw-section-lbl">1. Tarayıcını Seç (Yeşil nokta: kurulu)</div>
@@ -1414,36 +1538,638 @@
     <div class="extw-foot">
       <label class="extw-check onb-check-wrap" id="onb-check-wrap">
         <input type="checkbox" id="extw-dont-show" />
-        <span>Bir daha otomatik gösterme</span>
+        <span id="onb-dont-show-lbl">Bir daha otomatik gösterme</span>
       </label>
       <div class="extw-foot-btns">
         <div id="onb-foot-ext" class="onb-foot-group onb-active">
-          <button type="button" class="extw-btn" onclick="extwFinish(false)">Şimdi Değil</button>
-          <button type="button" class="extw-btn" onclick="onbCompleteExt(false)">Atla →</button>
-          <button type="button" class="extw-btn extw-btn-ok" onclick="onbCompleteExt(true)">Eklentiyi Kurdum — Bitti →</button>
+          <button type="button" class="extw-btn" id="onb-ext-later-btn" onclick="extwFinish(false)">Şimdi Değil</button>
+          <button type="button" class="extw-btn" id="onb-ext-skip-btn" onclick="onbCompleteExt(false)">Atla →</button>
+          <button type="button" class="extw-btn extw-btn-ok" id="onb-ext-done-btn" onclick="onbCompleteExt(true)">Eklentiyi Kurdum — Bitti →</button>
         </div>
         <div id="onb-foot-codec" class="onb-foot-group">
-          <button type="button" class="extw-btn" onclick="onbGoStage('ext')">← Geri</button>
-          <button type="button" class="extw-btn" onclick="onbRunCodecCheck()">Tekrar Kontrol Et</button>
+          <button type="button" class="extw-btn" id="onb-codec-back-btn" onclick="onbGoStage('ext')">← Geri</button>
+          <button type="button" class="extw-btn" id="onb-codec-recheck-btn" onclick="onbRunCodecCheck()">Tekrar Kontrol Et</button>
           <button type="button" class="extw-btn extw-btn-primary" id="onb-codec-next-btn" onclick="onbCompleteCodec()">Devam Et →</button>
         </div>
         <div id="onb-foot-done" class="onb-foot-group">
-          <button type="button" class="extw-btn" onclick="onbGoStage('codec')">← Geri</button>
-          <button type="button" class="extw-btn extw-btn-ok" onclick="extwFinish(true)">Başla</button>
+          <button type="button" class="extw-btn" id="onb-done-back-btn" onclick="onbGoStage('codec')">← Geri</button>
+          <button type="button" class="extw-btn extw-btn-ok" id="onb-done-start-btn" onclick="extwFinish(true)">Başla</button>
         </div>
       </div>
     </div>
   </div>
 </div>
+<script id="app-i18n-script">
+const APP_LANG_KEY = 'bdv_lang_v1';
+window.__sipsakLang = (function () {
+  try {
+    return localStorage.getItem(APP_LANG_KEY) === 'en' ? 'en' : 'tr';
+  } catch (e) {
+    return 'tr';
+  }
+})();
+window.__lastUpdateStatus = null;
+window.__lastToolsRaw = '';
+
+const APP_THEME_NAMES = {
+  tr: { acik: 'Açık', koyu: 'Koyu', lacivert: 'Lacivert', siyah: 'Siyah', mavi: 'Mavi', mor: 'Mor', yesil: 'Yeşil', turuncu: 'Turuncu' },
+  en: { acik: 'Light', koyu: 'Dark', lacivert: 'Navy', siyah: 'Black', mavi: 'Blue', mor: 'Purple', yesil: 'Green', turuncu: 'Orange' }
+};
+
+const EXTW_BROWSERS_EN = {
+  chrome: {
+    openText: 'Open in Chrome',
+    devText: 'Turn on the <b>Developer mode</b> toggle in the top-right corner \u2192 click <b>Load unpacked</b> in the top-left.',
+    pasteText: 'Click the address bar of the folder picker (<span class="extw-kbd">Alt+D</span>), press <span class="extw-kbd">Ctrl+V</span> \u2192 <span class="extw-kbd">Enter</span> \u2192 click <b>Select Folder</b>.'
+  },
+  edge: {
+    openText: 'Open in Edge',
+    devText: 'Turn on <b>Developer mode</b> (left sidebar or top) \u2192 click <b>Load unpacked</b>.',
+    pasteText: 'In the folder picker press <span class="extw-kbd">Alt+D</span> \u2192 <span class="extw-kbd">Ctrl+V</span> \u2192 <span class="extw-kbd">Enter</span> \u2192 click <b>Select Folder</b>.'
+  },
+  opera: {
+    openText: 'Open in Opera',
+    devText: 'Turn on <b>Developer mode</b> in the top-right \u2192 click <b>Load unpacked</b> in the top-left.',
+    pasteText: 'In the folder picker press <span class="extw-kbd">Alt+D</span> \u2192 <span class="extw-kbd">Ctrl+V</span> \u2192 <span class="extw-kbd">Enter</span> \u2192 click <b>Select Folder</b>.'
+  },
+  operagx: {
+    openText: 'Open in Opera GX',
+    devText: 'Turn on <b>Developer mode</b> in the top-right \u2192 click <b>Load unpacked</b> in the top-left.',
+    pasteText: 'In the folder picker press <span class="extw-kbd">Alt+D</span> \u2192 <span class="extw-kbd">Ctrl+V</span> \u2192 <span class="extw-kbd">Enter</span> \u2192 click <b>Select Folder</b>.'
+  },
+  brave: {
+    openText: 'Open in Brave',
+    devText: 'Turn on <b>Developer mode</b> in the top-right \u2192 click <b>Load unpacked</b>.',
+    pasteText: 'In the folder picker press <span class="extw-kbd">Alt+D</span> \u2192 <span class="extw-kbd">Ctrl+V</span> \u2192 <span class="extw-kbd">Enter</span> \u2192 click <b>Select Folder</b>.'
+  },
+  vivaldi: {
+    openText: 'Open in Vivaldi',
+    devText: 'Turn on <b>Developer mode</b> in the top-right \u2192 click <b>Load unpacked</b>.',
+    pasteText: 'In the folder picker press <span class="extw-kbd">Alt+D</span> \u2192 <span class="extw-kbd">Ctrl+V</span> \u2192 <span class="extw-kbd">Enter</span> \u2192 click <b>Select Folder</b>.'
+  },
+  firefox: {
+    openText: 'Open in Firefox',
+    devText: 'Open <b>This Firefox</b> in the left menu \u2192 click <b>Load Temporary Add-on...</b>.',
+    pasteText: 'In the file picker press <span class="extw-kbd">Alt+D</span> \u2192 <span class="extw-kbd">Ctrl+V</span> \u2192 <span class="extw-kbd">Enter</span> and select <b>manifest.json</b> inside the folder.'
+  }
+};
+
+function appLang() {
+  return window.__sipsakLang === 'en' ? 'en' : 'tr';
+}
+
+function appIsEn() {
+  return appLang() === 'en';
+}
+
+function appSetEl(sel, txt, html) {
+  const el = document.querySelector(sel);
+  if (!el) return;
+  if (html) el.innerHTML = txt;
+  else el.textContent = txt;
+}
+
+function appSetAttr(sel, attr, val) {
+  const el = document.querySelector(sel);
+  if (el) el.setAttribute(attr, val);
+}
+
+function appTrStage(raw) {
+  const s = String(raw || '').trim();
+  if (!appIsEn() || !s) return s;
+  const exact = {
+    '\u0130ndiriliyor': 'Downloading',
+    '\u0130ndiriliyor...': 'Downloading...',
+    'Hazırlanıyor': 'Preparing',
+    'Hazırlanıyor...': 'Preparing...',
+    'Sıkıştırılıyor': 'Compressing',
+    'Sıkıştırılıyor...': 'Compressing...',
+    'Sıkıştırılıyor (1. geçiş)': 'Compressing (pass 1)',
+    'Sıkıştırılıyor (2. geçiş)': 'Compressing (pass 2)',
+    'Birleştiriliyor': 'Merging',
+    'Birleştiriliyor...': 'Merging...',
+    'Dönüştürülüyor': 'Converting',
+    'Dönüştürülüyor...': 'Converting...',
+    "MP3'e dönüştürülüyor": 'Converting to MP3',
+    "MP3'e dönüştürülüyor...": 'Converting to MP3...',
+    'GIF oluşturuluyor': 'Creating GIF',
+    'GIF oluşturuluyor...': 'Creating GIF...',
+    'Duraklatıldı': 'Paused',
+    'Sırada': 'Queued',
+    'Tamamlandı': 'Completed',
+    '\u0130ptal edildi': 'Cancelled',
+    'Hata': 'Error',
+    'Analiz ediliyor...': 'Analyzing...',
+    'Video indiriliyor': 'Downloading video',
+    'Ses indiriliyor': 'Downloading audio',
+    'Dosya taşınıyor': 'Moving file',
+    '\u00c7ıkarılıyor...': 'Extracting...',
+    'Doğrulanıyor...': 'Verifying...',
+    'Kuruluyor...': 'Installing...',
+    'Güncelleniyor...': 'Updating...'
+  };
+  if (exact[s]) return exact[s];
+  return s
+    .replace(/1\.\s*ge\u00e7i\u015f/gi, 'pass 1')
+    .replace(/2\.\s*ge\u00e7i\u015f/gi, 'pass 2')
+    .replace(/\u0130ndiriliyor|indiriliyor/g, 'Downloading')
+    .replace(/Sıkıştırılıyor|sıkıştırılıyor/g, 'Compressing')
+    .replace(/Hazırlanıyor|hazırlanıyor/g, 'Preparing')
+    .replace(/Birleştiriliyor|birleştiriliyor/g, 'Merging')
+    .replace(/Dönüştürülüyor|dönüştürülüyor/g, 'Converting')
+    .replace(/Doğrulanıyor|doğrulanıyor/g, 'Verifying')
+    .replace(/\u00c7ıkarılıyor|çıkarılıyor/g, 'Extracting')
+    .replace(/Kuruluyor|kuruluyor/g, 'Installing')
+    .replace(/Güncelleniyor|güncelleniyor/g, 'Updating');
+}
+
+function appTrToolsText(raw) {
+  const s = String(raw || '');
+  if (!appIsEn() || !s) return s;
+  return s
+    .replace(/^Hazır\b/, 'Ready')
+    .replace(/\bEksik\b/g, 'Missing')
+    .replace(/\bkurulu\b/gi, 'installed')
+    .replace(/\bbulunamadı\b/gi, 'not found')
+    .replace(/\byok\b/gi, 'missing')
+    .replace(/\bopsiyonel\b/gi, 'optional')
+    .replace(/\bmevcut\b/gi, 'available')
+    .replace(/\bgüncel\b/gi, 'up to date');
+}
+
+function appTrBackendMsg(raw) {
+  const s = String(raw || '');
+  if (!appIsEn() || !s) return s;
+  if (/kurulu sürümde çalışır/i.test(s)) return 'In-place updates only work on the installed version.';
+  if (/güncelleme kontrol edilemedi/i.test(s)) return 'Could not check for updates.';
+  if (/Güncelleme başlatıldı|yeniden başlatılıyor/i.test(s)) return 'Update started — restarting app...';
+  if (/yt-dlp güncellendi/i.test(s)) return 'yt-dlp updated.';
+  if (/Kurulum tamamlandı/i.test(s)) return 'Installation complete.';
+  if (/Ayar kilidi alınamadı/i.test(s)) return 'Could not acquire settings lock.';
+  return s;
+}
+
+function appPct(n) {
+  const v = Number(n || 0).toFixed(0);
+  return appIsEn() ? (v + '%') : ('%' + v);
+}
+
+function appSyncLangSettingsUI() {
+  const isEn = appIsEn();
+  const trR = document.getElementById('opt-lang-tr');
+  const enR = document.getElementById('opt-lang-en');
+  const trL = document.getElementById('opt-lang-tr-lbl');
+  const enL = document.getElementById('opt-lang-en-lbl');
+  const st = document.getElementById('lang-status');
+  if (trR) trR.checked = !isEn;
+  if (enR) enR.checked = isEn;
+  if (trL) trL.classList.toggle('active', !isEn);
+  if (enL) enL.classList.toggle('active', isEn);
+  if (st && !st.classList.contains('err')) {
+    st.textContent = isEn
+      ? 'App language and system tray menu update immediately.'
+      : 'Uygulama dili ve sistem tepsisi menüsü anında güncellenir.';
+  }
+}
+
+function appTrStaticUI() {
+  const en = appIsEn();
+  document.documentElement.lang = en ? 'en' : 'tr';
+
+  // Topbar
+  appSetAttr('#url', 'placeholder', en
+    ? 'Paste a YouTube, TikTok, Instagram, X, or Reddit link...'
+    : 'YouTube, TikTok, Instagram, X, Reddit linki yapıştır...');
+  appSetEl('.btn-paste', en ? 'Paste' : 'Yapıştır');
+  appSetEl('#dl-btn', en ? 'Add link' : 'Link ekle');
+  appSetEl('.topbar > button[onclick="openDownloads()"]', en ? 'Open folder' : 'Klasörü aç');
+
+  // Sidebar
+  appSetEl('.nav-btn[data-tab="local"]', en ? 'Download' : '\u0130ndir');
+  appSetEl('.nav-btn[data-tab="history"]', en ? 'History' : 'Geçmiş');
+  appSetEl('.nav-btn[data-tab="ext"]', en ? 'Browser extension' : 'Tarayıcı eklentisi');
+  appSetEl('.nav-btn[data-tab="settings"] > span:first-child', en ? 'Settings' : 'Ayarlar');
+  appSetEl('#upd-badge', en ? 'NEW' : 'YEN\u0130');
+  appSetEl('#side-upd-restart-btn', en ? 'Restart & update' : 'Yeniden başlat ve güncelle');
+
+  // Local / Preview / Queue
+  appSetAttr('.preview-clear', 'title', en ? 'Clear preview' : 'Önizlemeyi temizle');
+  if (typeof currentPreview === 'undefined' || !currentPreview) {
+    appSetEl('#preview-thumb', en ? 'Preview' : 'Önizleme');
+    const pt = document.getElementById('preview-title');
+    if (pt && (pt.textContent === 'Video bilgisi alınıyor...' || pt.textContent === 'Fetching video info...')) {
+      pt.textContent = en ? 'Fetching video info...' : 'Video bilgisi alınıyor...';
+    }
+    const pm = document.getElementById('preview-meta');
+    if (pm && (pm.textContent === 'Süre ve çözünürlük okunuyor...' || pm.textContent === 'Reading duration and resolution...')) {
+      pm.textContent = en ? 'Reading duration and resolution...' : 'Süre ve çözünürlük okunuyor...';
+    }
+  }
+  appSetEl('#queue-paused-pill', en ? 'Paused' : 'Duraklatıldı');
+  appSetEl('#clear-finished-btn', en ? 'Clear finished' : 'Bitenleri temizle');
+
+  // Options panel
+  appSetEl('.options-panel h2', en ? 'Download options' : '\u0130ndirme seçenekleri');
+  appSetEl('label[for="dl-mode"]', en ? 'Type' : 'Tür');
+  appSetEl('#dl-mode option[value="audio"]', en ? 'Audio (MP3)' : 'Ses (MP3)');
+  appSetEl('label[for="quality"]', en ? 'Quality' : 'Kalite');
+  appSetEl('#quality option[value="best"]', en ? 'Best (Original / 2K-4K)' : 'En \u0130yi (Orijinal / 2K-4K)');
+  appSetEl('label[for="bitrate"]', en ? 'Audio quality' : 'Ses kalitesi');
+  appSetEl('label[for="gif-quality"]', en ? 'GIF size' : 'GIF boyutu');
+  appSetEl('#gif-quality option[value="best"]', en ? 'Original (max 720p)' : 'Orijinal (max 720p)');
+  appSetEl('#fps option[value="best"]', en ? 'Highest' : 'En Yüksek');
+  appSetEl('label[for="trim"]', en ? 'Trim' : 'Kırp');
+  appSetEl('#trim option[value="full"]', en ? 'Full video' : 'Videonun tamamı');
+  appSetEl('#trim option[value="custom"]', en ? 'Custom range (coming soon)' : 'Özel aralık (yakında)');
+  appSetEl('label[for="subtitle"]', en ? 'Subtitles' : 'Altyazı');
+  appSetEl('#subtitle option[value="none"]', en ? 'None' : 'Yok');
+  appSetEl('#subtitle option[value="tr"]', en ? 'Turkish (coming soon)' : 'Türkçe (yakında)');
+  appSetEl('#subtitle option[value="en"]', en ? 'English (coming soon)' : '\u0130ngilizce (yakında)');
+  appSetEl('#compress-box .check-row span', en ? 'Compress' : 'Sıkıştır');
+  appSetEl('label[for="cmp-preset"]', en ? 'Compression level' : 'Sıkıştırma seviyesi');
+  appSetEl('#cmp-preset option[value="crf23"]', en ? 'Light (CRF 23)' : 'Hafif (CRF 23)');
+  appSetEl('#cmp-preset option[value="crf28"]', en ? 'Balanced (CRF 28)' : 'Orta (CRF 28)');
+  appSetEl('#cmp-preset option[value="crf32"]', en ? 'Strong (CRF 32)' : 'Güçlü (CRF 32)');
+  appSetEl('#cmp-preset option[value="target_mb"]', en ? 'Target size (MB, 2-pass)' : 'Hedef boyut (MB, 2 geçişli)');
+  appSetEl('label[for="cmp-codec"]', en ? 'Codec' : 'Kodek');
+  appSetEl('#cmp-codec option[value="h264"]', en ? 'H.264 (Most compatible)' : 'H.264 (En uyumlu)');
+  appSetEl('#cmp-codec option[value="h265"]', en ? 'H.265 (Sharper / smaller)' : 'H.265 (Daha net / küçük)');
+  appSetEl('label[for="cmp-target-mb"]', en ? 'Target size (MB)' : 'Hedef boyut (MB)');
+
+  // History tab
+  appSetEl('#tab-history h1.title', en ? 'History' : 'Geçmiş');
+  appSetEl('#tab-history p.subtitle', en ? 'Search, play, or delete your downloads.' : '\u0130ndirdiklerini ara, oynat veya sil.');
+  appSetAttr('#lib-search', 'placeholder', en ? 'Search by title' : 'Başlıkta ara');
+  appSetAttr('.lib-filters', 'aria-label', en ? 'Type filter' : 'Tür filtresi');
+  appSetEl('.lib-pill[data-kind="all"]', en ? 'All' : 'Tümü');
+  appSetEl('.lib-pill[data-kind="audio"]', en ? 'Audio' : 'Ses');
+  appSetEl('.lib-refresh-btn', en ? 'Refresh' : 'Yenile');
+
+  // Extension tab
+  appSetEl('#tab-ext h1.title', en ? 'Browser extension' : 'Tarayıcı eklentisi');
+  appSetEl('#tab-ext p.subtitle', en
+    ? 'Shows a "Download" button on YouTube, TikTok, Instagram, X, Reddit, and all HTML5 video sites.'
+    : 'YouTube, TikTok, Instagram, X, Reddit ve tüm HTML5 video sitelerinde "\u0130ndir" butonu gösterir.');
+  const extPs = document.querySelectorAll('#tab-ext .panel > p.status');
+  if (extPs[0]) {
+    extPs[0].innerHTML = en
+      ? '<b>Note:</b> Chrome and Edge security rules prevent desktop apps from silently installing extensions. Clicking the button saves the extension to <b>Downloads\\Sipsak-Eklenti</b>, copies its path, and opens the folder.'
+      : '<b>Not:</b> Chrome ve Edge güvenlik kuralları gereği masaüstü uygulamalarının eklentiyi sessizce otomatik yüklemesine izin vermez. Butona basınca eklenti <b>\u0130ndirilenler\\Sipsak-Eklenti</b> klasörüne kaydedilir, yolu panoya kopyalanır ve klasör açılır.';
+  }
+  if (extPs[1]) {
+    extPs[1].innerHTML = en
+      ? 'Then open <b>chrome://extensions</b> (or <b>edge://extensions</b>) \u2192 enable <b>Developer mode</b> \u2192 click <b>Load unpacked</b> and pick that folder.'
+      : 'Ardından <b>chrome://extensions</b> (veya <b>edge://extensions</b>) \u2192 <b>Geliştirici Modu</b> \u2192 <b>Paketlenmemiş öğe yükle</b> ile o klasörü seç.';
+  }
+  appSetEl('#tab-ext button[onclick="openExtWizard(false)"]', en ? 'Open Setup Guide (Extension & Codecs)' : 'Kurulum Rehberini Aç (Eklenti & Kodek)');
+  appSetEl('#tab-ext button[onclick="setupExt()"]', en ? 'Save Extension to Downloads & Open' : "Eklentiyi \u0130ndirilenler'e Kaydet ve Aç");
+
+  // Settings tab
+  appSetEl('#tab-settings h1.title', en ? 'Settings' : 'Ayarlar');
+  appSetEl('#tab-settings > p.subtitle', en
+    ? 'Language, themes, app updates, local tools, and logs.'
+    : 'Dil, görünüm temaları, uygulama güncellemeleri, yerel araç kurulumları ve log kayıtları.');
+
+  const panels = document.querySelectorAll('#tab-settings .panel');
+  panels.forEach((p) => {
+    const h3 = p.querySelector('h3');
+    if (!h3) return;
+    if (p.id === 'lang-settings-panel') {
+      h3.textContent = 'Dil / Language';
+    } else if (p.querySelector('#opt-close-to-tray')) {
+      h3.textContent = en ? 'Window, Startup & System Tray' : 'Pencere, Başlangıç ve Sistem Tepsisi';
+      const spans = p.querySelectorAll('label span');
+      if (spans[0]) spans[0].textContent = en ? 'Minimize to system tray on close (X)' : 'Kapatınca (X) sistem tepsisine küçült';
+      if (spans[1]) spans[1].textContent = en ? 'Launch automatically with Windows' : 'Windows açıldığında otomatik başlat';
+      if (spans[2]) spans[2].textContent = en ? 'Start hidden in system tray' : 'Otomatik başlangıçta sistem tepsisinde gizli aç';
+      appSetEl('button[onclick="hideToTray()"]', en ? 'Hide to Tray' : 'Tepsiye Gizle');
+      appSetEl('button[onclick="quitApp()"]', en ? 'Quit App' : 'Uygulamadan \u00c7ık');
+    } else if (p.querySelector('#opt-btn-style-classic')) {
+      h3.textContent = en ? 'Browser Extension Button Style' : 'Tarayıcı Eklentisi Buton Stili';
+      appSetEl('#btn-style-classic-lbl span', en
+        ? '<b>Classic</b> — Standard button with a detailed dropdown menu'
+        : '<b>Klasik</b> — Mevcut buton ve tıklayınca detaylı menü', true);
+      appSetEl('#btn-style-sliding-lbl span', en
+        ? '<b>Sliding</b> — Expands on hover to 4K / 1080p / 720p / MP3 / GIF'
+        : '<b>Kayan</b> — Üzerine gelince sola doğru 4K / 1080p / 720p / MP3 / GIF', true);
+      const bst = document.getElementById('btn-style-status');
+      if (bst && !bst.classList.contains('ok') && !bst.classList.contains('err')) {
+        bst.textContent = en
+          ? 'Applies to open browser tabs within a few seconds without refreshing. Narrow spaces and video overlays fall back to Classic.'
+          : 'Seçim açık tarayıcı sekmelerine sayfa yenilemeden birkaç saniye içinde uygulanır. Dar alanlarda ve video üstü butonlarda otomatik Klasik stile dönülür.';
+      }
+    } else if (p.querySelector('#theme-grid')) {
+      h3.textContent = en ? 'Appearance' : 'Görünüm';
+      appSetEl('button[onclick="resetThemeCfg()"]', en ? 'Reset to default' : 'Varsayılana dön');
+      const flds = p.querySelectorAll('label.fld');
+      if (flds[0]) flds[0].textContent = en ? 'Presets' : 'Hazır Temalar';
+      if (flds[1]) flds[1].textContent = en ? 'Accent Color' : 'Vurgu Rengi';
+      if (flds[2]) flds[2].textContent = en ? 'Background Color' : 'Arka Plan Rengi';
+      if (flds[3]) flds[3].textContent = en ? 'Panel Color' : 'Panel Rengi';
+    } else if (p.querySelector('#upd-status')) {
+      h3.textContent = en ? 'App Update' : 'Uygulama Güncellemesi';
+      const ust = document.getElementById('upd-status');
+      if (ust && !window.__lastUpdateStatus) {
+        ust.textContent = en ? 'Not checked yet.' : 'Henüz kontrol edilmedi.';
+      }
+      appSetEl('#check-upd-btn', en ? 'Check for Updates' : 'Güncellemeleri Kontrol Et');
+      appSetEl('#do-upd-btn', en ? 'Restart & update' : 'Yeniden başlat ve güncelle');
+    } else if (p.querySelector('#tool-status')) {
+      h3.textContent = en ? 'Local Engine (yt-dlp + ffmpeg)' : 'Yerel Motor (yt-dlp + ffmpeg)';
+      appSetEl('label input#opt-deno + span', en
+        ? 'Also install optional <b>deno.exe</b> (~100 MB extra; only needed for some YouTube JS restrictions)'
+        : 'Opsiyonel <b>deno.exe</b> de kur (~100 MB ek boyut; sadece bazı YouTube JS kısıtlarında gerekir)', true);
+      appSetEl('#install-btn', en ? 'Download / Install Missing Tools' : 'Eksik Araçları \u0130ndir / Kur');
+      appSetEl('#update-btn', en ? 'Update yt-dlp' : 'yt-dlp Güncelle');
+      appSetEl('button[onclick="refreshTools()"]', en ? 'Refresh Status' : 'Durumu Yenile');
+    } else if (p.querySelector('#log-box')) {
+      h3.textContent = en ? 'Logs' : 'Log Kayıtları';
+      appSetEl('button[onclick="refreshLogs()"]', en ? 'Refresh' : 'Yenile');
+      appSetEl('button[onclick="openLogFile()"]', en ? 'Open File' : 'Dosyayı Aç');
+      appSetEl('button[onclick="clearLogs()"]', en ? 'Clear' : 'Temizle');
+    }
+  });
+
+  // Update theme preset chip labels
+  const tNames = APP_THEME_NAMES[appLang()];
+  document.querySelectorAll('.theme-chip').forEach((btn) => {
+    const lbl = btn.querySelector('span:last-child');
+    if (lbl && tNames[btn.dataset.preset]) lbl.textContent = tNames[btn.dataset.preset];
+  });
+
+  // Wizard static Step 1 labels
+  appSetAttr('.extw-close', 'aria-label', en ? 'Close' : 'Kapat');
+  appSetEl('#onb-pane-ext .extw-section-lbl', en ? '1. Choose your browser (Green dot: installed)' : '1. Tarayıcını Seç (Yeşil nokta: kurulu)');
+  const stTitles = document.querySelectorAll('#onb-pane-ext .extw-step-title');
+  if (stTitles[0]) stTitles[0].textContent = en ? 'Prepare the extension folder and copy its path' : 'Eklenti klasörünü hazırla ve yolunu kopyala';
+  const pi = document.getElementById('extw-path-input');
+  if (pi && (pi.value === 'Hazırlanıyor...' || pi.value === 'Preparing...')) {
+    pi.value = en ? 'Preparing...' : 'Hazırlanıyor...';
+  }
+  appSetEl('#extw-copy-path-btn', en ? 'Prepare & Copy Path' : 'Hazırla ve Yolu Kopyala');
+  appSetEl('#onb-pane-ext button[onclick="extwOpenFolder()"]', en ? 'Open Folder' : 'Klasörü Aç');
+  appSetEl('#onb-pane-ext button[onclick="extwCopyUrl()"]', en ? 'Copy Address' : 'Adresi Kopyala');
+  appSetEl('#onb-pane-ext button[onclick="extwPreparePath(true, false)"] + *', ''); // no-op safe
+  const repBtns = document.querySelectorAll('#onb-pane-ext button[onclick="extwPreparePath(true, false)"]');
+  if (repBtns[1]) repBtns[1].textContent = en ? 'Copy Folder Path Again' : 'Klasör Yolunu Tekrar Kopyala';
+  appSetEl('#extw-ff-warn', en
+    ? '<b>Firefox Note:</b> Temporarily loaded add-ons are removed when Firefox restarts; permanent installation requires Mozilla signing.'
+    : '<b>Firefox Notu:</b> Geçici olarak yüklenen eklentiler Firefox kapatılıp açıldığında otomatik kaldırılır; kalıcı kullanım için eklentinin Mozilla tarafından imzalanmış olması gerekir.', true);
+  const um = document.getElementById('extw-url-msg');
+  if (um && !um.classList.contains('ok') && !um.classList.contains('err')) {
+    um.textContent = en ? 'The main button keeps the folder path on your clipboard.' : 'Ana buton panodaki klasör yolunu silmez.';
+  }
+}
+
+function appRefreshTraySummary() {
+  const elTray = document.getElementById('opt-close-to-tray');
+  const st = document.getElementById('tray-status');
+  if (!elTray || !st || st.classList.contains('err')) return;
+  const en = appIsEn();
+  const trayTxt = elTray.checked
+    ? (en ? 'Closing (X) minimizes to the system tray' : "X'e basınca sistem tepsisine gizlenir")
+    : (en ? 'Closing (X) quits the app completely' : "X'e basınca tamamen kapanır");
+  const auto = typeof lastAutostart !== 'undefined' ? lastAutostart : false;
+  const autoMin = typeof lastAutostartMin !== 'undefined' ? lastAutostartMin : true;
+  const autoTxt = auto
+    ? (autoMin
+      ? (en ? 'starts hidden in the tray on boot.' : 'başlangıçta tepside gizli açılır.')
+      : (en ? 'opens the window on boot.' : 'başlangıçta pencereyle açılır.'))
+    : (en ? 'does not start automatically.' : 'başlangıçta otomatik açılmaz.');
+  st.textContent = trayTxt + '; ' + autoTxt;
+}
+
+function applyAppLanguage(lang) {
+  const norm = lang === 'en' ? 'en' : 'tr';
+  window.__sipsakLang = norm;
+  try { localStorage.setItem(APP_LANG_KEY, norm); } catch (e) {}
+
+  appSyncLangSettingsUI();
+  appTrStaticUI();
+  appRefreshTraySummary();
+
+  if (typeof syncPauseUI === 'function' && typeof queuePaused !== 'undefined') syncPauseUI(queuePaused);
+  if (typeof renderQueue === 'function' && typeof queueItems !== 'undefined') renderQueue(queueItems);
+  if (typeof updateCompressEstimate === 'function') updateCompressEstimate();
+  if (typeof renderLibrary === 'function') renderLibrary();
+  if (typeof extwRenderChips === 'function') extwRenderChips();
+  if (typeof extwRenderTexts === 'function') extwRenderTexts();
+  if (typeof applyUpdateStatus === 'function' && window.__lastUpdateStatus) applyUpdateStatus(window.__lastUpdateStatus);
+  if (window.__lastToolsRaw) {
+    const ts = document.getElementById('tool-status');
+    if (ts) ts.textContent = appTrToolsText(window.__lastToolsRaw);
+  }
+  if (typeof onbApplyLang === 'function') onbApplyLang(norm, false);
+}
+
+function appSetLanguage(lang) {
+  const norm = lang === 'en' ? 'en' : 'tr';
+  applyAppLanguage(norm);
+  const fn = (typeof callTauri === 'function')
+    ? callTauri
+    : ((window.__TAURI__ && window.__TAURI__.core && window.__TAURI__.core.invoke) || (window.__TAURI__ && window.__TAURI__.invoke));
+  if (fn) {
+    Promise.resolve(fn('set_app_language', { language: norm })).catch((e) => {
+      const st = document.getElementById('lang-status');
+      if (st) {
+        st.className = 'status err';
+        st.textContent = (norm === 'en' ? 'Could not save language: ' : 'Dil kaydedilemedi: ') + String(e);
+      }
+    });
+  }
+}
+</script>
 <script id="onb-wizard-script">
+const ONB_I18N = {
+  tr: {
+    langGo: 'Başla \u2192',
+    stExt: 'Tarayıcı Eklentisi',
+    stCodec: 'Kodek & Oynatıcı',
+    stDone: 'Hazır',
+    badgeDone: 'Bitti',
+    badgeSkip: 'Atlandı',
+    badgeCur: 'Devam ediyor',
+    badgeQueue: 'Sırada',
+    badgeLast: 'Son adım',
+    titleExt: 'Şipşak Başlangıç Kurulumu',
+    subExt: 'Aşama 1/3: Tarayıcı eklentisini kur, ardından kodek ve oynatıcılarını kontrol edelim.',
+    titleCodec: 'Kodek ve Oynatıcı Kontrolü',
+    subCodec: 'Aşama 2/3: \u0130ndirdiğin 4K ve yüksek kaliteli videoların görüntülü açılacağından emin olalım.',
+    titleDone: 'Kurulum Özeti',
+    subDone: 'Aşama 3/3: Tüm adımlar gözden geçirildi.',
+    dontShow: 'Bir daha otomatik gösterme',
+    later: 'Şimdi Değil',
+    skip: 'Atla \u2192',
+    extDoneBtn: 'Eklentiyi Kurdum — Bitti \u2192',
+    back: '\u2190 Geri',
+    recheck: 'Tekrar Kontrol Et',
+    nextReady: 'Devam Et \u2192',
+    nextSkip: 'Şimdilik Devam Et \u2192',
+    startBtn: 'Başla',
+    bannerExtDone: 'Tarayıcı eklentisi tamamlandı. Kodek ve oynatıcılar kontrol ediliyor.',
+    bannerExtSkip: 'Eklenti aşaması atlandı. Kodek ve oynatıcılar kontrol ediliyor.',
+    bannerCodecDone: 'Kodek ve oynatıcı kontrolü tamamlandı.',
+    bannerCodecSkip: 'Kodek kontrolü şimdilik atlandı.',
+    scanTitle: 'Video kodekleri ve oynatıcılar taranıyor...',
+    scanDesc: 'VP9, AV1, Web Media, HEVC uzantıları ile VLC, mpv, MPC-HC, PotPlayer kontrol ediliyor.',
+    errTitle: 'Kontrol tamamlanamadı',
+    errTail: ' — \u0130stersen tekrar dene veya bu adımı atlayıp devam et.',
+    secCodecs: 'Microsoft Store Video Uzantıları',
+    secPlayers: 'Algılanan Video Oynatıcıları',
+    defMp4: 'Varsayılan .mp4',
+    pillInstalled: 'Kurulu',
+    pillMissing: 'Eksik',
+    pillOpt: '\u0130steğe bağlı',
+    pillDefault: 'Varsayılan .mp4',
+    pillDetected: 'Algılandı',
+    openStore: "Store'da Aç",
+    openDefApps: 'Varsayılan Uygulamalar Ayarını Aç',
+    noPlayerTitle: 'Harici oynatıcı bulunamadı',
+    noPlayerDesc: 'VLC, mpv, MPC-HC veya PotPlayer yüklü değil. Store uzantıları yerine tek başına VLC kurmak da yeterlidir.',
+    dlVlc: 'VLC \u0130ndir (videolan.org)',
+    linkErr: 'Bağlantı açılamadı: ',
+    sumReadyTitle: 'Kullanıma hazır',
+    sumReadySub: 'Şipşak kullanıma hazır. \u0130htiya\u00e7 duyarsan Tarayıcı eklentisi sekmesinden bu kurulum rehberini her zaman tekrar açabilirsin.',
+    sumAllSkipTitle: 'Başlangıç kurulumu tamamlandı',
+    sumAllSkipSub: '\u0130ki adımı da şimdilik atladın. \u0130stediğin zaman Tarayıcı eklentisi sekmesinden tekrar açabilirsin.',
+    sumPartialTitle: 'Eksik adım var',
+    sumPartialSub: 'Tarayıcı eklentisi tamam. \u0130leride 4K bir videoda yalnızca ses gelirse Store\'dan VP9/AV1 uzantılarını veya VLC\'yi kurman yeterli.',
+    sumExtLbl: '1. Tarayıcı Eklentisi',
+    sumCodecLbl: '2. Kodek & Oynatıcı:',
+    sumCodecNone: 'Kontrol edilmedi',
+    sumCodecBoth: 'VP9 & AV1 kurulu',
+    sumCodecPlayer: ' hazır',
+    sumCodecPart: 'VP9 kurulu, AV1 eksik',
+    sumCodecMiss: 'Eksik (Store veya VLC önerilir)',
+    sumCodecWarnBadge: 'Eksik / Atlandı',
+    openBtn: 'Aç',
+    checkBtn: 'Kontrol et',
+    hReadyTitle: 'Sistem hazır',
+    hReadyDesc: 'VP9 ve AV1 uzantıları kurulu. 1080p ve 4K videolar Windows Fotoğraflar ve Medya Oynatıcı\'da doğrudan açılır.',
+    hReadyExtra: ' Ayrıca {p} da algılandı.',
+    hPlayerTitle: '{p} algılandı — hazır',
+    hPlayerDesc: 'Bazı Microsoft Store uzantıları eksik olsa da {p} VP9/AV1/HEVC videoları doğrudan açar. ',
+    hPlayerIsDef: '{p} zaten varsayılan .mp4 oynatıcın.',
+    hPlayerNotDef: 'Windows Fotoğraflar\'da yalnızca ses gelirse videoyu {p} ile açabilir veya varsayılan oynatıcı yapabilirsin.',
+    hPartTitle: '4K VP9 hazır, AV1 uzantısı eksik',
+    hPartDesc: 'Çoğu YouTube 4K videosu açılır; bazı yeni AV1 videolarda yalnızca ses gelirse AV1 uzantısını veya VLC\'yi kurabilirsin.',
+    hMissTitle: 'Video kodeği veya harici oynatıcı bulunamadı',
+    hMissDesc: 'LTSC veya sade Windows kurulumlarında 4K/En iyi YouTube videolarının yalnızca sesi çalabilir. Store\'dan VP9/AV1 uzantılarını veya VLC oynatıcıyı kurman yeterli.',
+    codecs: {
+      vp9: ['VP9 Video Uzantıları', "4K YouTube videolarını Windows Fotoğraflar'da açmak için temel paket."],
+      av1: ['AV1 Video Uzantısı', 'Yeni 4K/8K YouTube videolarının siyah ekran vermemesi için.'],
+      web_media: ['Web Medyası Uzantıları', 'OGG, Vorbis ve açık web formatları için ek destek.'],
+      hevc: ['HEVC (H.265) Uzantısı', "\u0130steğe bağlı; H.265 sıkıştırma çıktılarını Fotoğraflar'da açmak için."]
+    },
+    defLbl: {
+      'Ayarlı değil': 'Ayarlı değil',
+      'Windows Medya Oynatıcı / Fotoğraflar': 'Windows Medya Oynatıcı / Fotoğraflar',
+      'Windows Uygulaması (Fotoğraflar / Medya)': 'Windows Uygulaması (Fotoğraflar / Medya)',
+      'Diğer oynatıcı': 'Diğer oynatıcı'
+    }
+  },
+  en: {
+    langGo: 'Continue \u2192',
+    stExt: 'Browser Extension',
+    stCodec: 'Codecs & Players',
+    stDone: 'Ready',
+    badgeDone: 'Done',
+    badgeSkip: 'Skipped',
+    badgeCur: 'Current',
+    badgeQueue: 'Pending',
+    badgeLast: 'Final step',
+    titleExt: 'Şipşak Initial Setup',
+    subExt: 'Step 1/3: Install the browser extension, then check video codecs and players.',
+    titleCodec: 'Codec & Player Check',
+    subCodec: 'Step 2/3: Make sure 4K and high-quality videos play with video.',
+    titleDone: 'Setup Summary',
+    subDone: 'Step 3/3: All steps have been reviewed.',
+    dontShow: "Don't show automatically again",
+    later: 'Not Now',
+    skip: 'Skip \u2192',
+    extDoneBtn: 'Extension Installed — Done \u2192',
+    back: '\u2190 Back',
+    recheck: 'Check Again',
+    nextReady: 'Continue \u2192',
+    nextSkip: 'Continue for Now \u2192',
+    startBtn: 'Get Started',
+    bannerExtDone: 'Browser extension done. Checking codecs and players.',
+    bannerExtSkip: 'Extension step skipped. Checking codecs and players.',
+    bannerCodecDone: 'Codec and player check complete.',
+    bannerCodecSkip: 'Codec check skipped for now.',
+    scanTitle: 'Scanning video codecs and players...',
+    scanDesc: 'Checking VP9, AV1, Web Media, HEVC extensions and players like VLC, mpv, MPC-HC, PotPlayer.',
+    errTitle: 'Check could not finish',
+    errTail: ' — Try again or skip this step for now.',
+    secCodecs: 'Microsoft Store Video Extensions',
+    secPlayers: 'Detected Video Players',
+    defMp4: 'Default .mp4',
+    pillInstalled: 'Installed',
+    pillMissing: 'Missing',
+    pillOpt: 'Optional',
+    pillDefault: 'Default .mp4',
+    pillDetected: 'Detected',
+    openStore: 'Open in Store',
+    openDefApps: 'Open Default Apps Settings',
+    noPlayerTitle: 'No external player detected',
+    noPlayerDesc: 'VLC, mpv, MPC-HC, or PotPlayer was not found. Installing VLC alone is also enough instead of Store extensions.',
+    dlVlc: 'Download VLC (videolan.org)',
+    linkErr: 'Could not open link: ',
+    sumReadyTitle: 'Ready to use',
+    sumReadySub: 'Şipşak is ready to use. You can reopen this setup guide anytime from the Browser Extension tab.',
+    sumAllSkipTitle: 'Initial setup complete',
+    sumAllSkipSub: 'Both steps were skipped for now. You can reopen this guide anytime from the Browser Extension tab.',
+    sumPartialTitle: 'Setup incomplete',
+    sumPartialSub: 'Browser extension is done. If a 4K video ever plays audio only, install VP9/AV1 extensions from the Store or use VLC.',
+    sumExtLbl: '1. Browser Extension',
+    sumCodecLbl: '2. Codecs & Players:',
+    sumCodecNone: 'Not checked',
+    sumCodecBoth: 'VP9 & AV1 installed',
+    sumCodecPlayer: ' ready',
+    sumCodecPart: 'VP9 installed, AV1 missing',
+    sumCodecMiss: 'Missing (Store or VLC recommended)',
+    sumCodecWarnBadge: 'Missing / Skipped',
+    openBtn: 'Open',
+    checkBtn: 'Check',
+    hReadyTitle: 'System ready',
+    hReadyDesc: 'VP9 and AV1 extensions are installed. 1080p and 4K videos play directly in Windows Photos and Media Player.',
+    hReadyExtra: ' {p} was also detected.',
+    hPlayerTitle: '{p} detected — ready',
+    hPlayerDesc: 'Some Microsoft Store extensions are missing, but {p} plays VP9/AV1/HEVC videos directly. ',
+    hPlayerIsDef: '{p} is already your default .mp4 player.',
+    hPlayerNotDef: 'If Windows Photos plays audio only, open the video in {p} or set it as your default player.',
+    hPartTitle: '4K VP9 ready, AV1 extension missing',
+    hPartDesc: 'Most YouTube 4K videos will play; if newer AV1 videos play audio only, install the AV1 extension or VLC.',
+    hMissTitle: 'No video codec or external player found',
+    hMissDesc: 'On LTSC or minimal Windows setups, 4K/Best YouTube videos may play audio only. Installing VP9/AV1 extensions from the Store or VLC fixes this.',
+    codecs: {
+      vp9: ['VP9 Video Extensions', 'Essential for playing 4K YouTube videos in Windows Photos.'],
+      av1: ['AV1 Video Extension', 'Prevents black screen on newer 4K/8K YouTube videos.'],
+      web_media: ['Web Media Extensions', 'Extra support for OGG, Vorbis, and open web formats.'],
+      hevc: ['HEVC (H.265) Extension', 'Optional; needed to play H.265 compressed files in Windows Photos.']
+    },
+    defLbl: {
+      'Ayarlı değil': 'Not set',
+      'Windows Medya Oynatıcı / Fotoğraflar': 'Windows Media Player / Photos',
+      'Windows Uygulaması (Fotoğraflar / Medya)': 'Windows App (Photos / Media)',
+      'Diğer oynatıcı': 'Other player'
+    }
+  }
+};
+
 const onbState = {
-  stage: 'ext',
+  lang: 'tr',
+  stage: 'lang',
   extStatus: 'pending',
   codecStatus: 'pending',
   codecReport: null,
   codecLoading: false,
   bannerTimer: null
 };
+
+function onbT() {
+  return ONB_I18N[onbState.lang === 'en' ? 'en' : 'tr'];
+}
 
 function onbEsc(s) {
   return String(s == null ? '' : s)
@@ -1461,6 +2187,87 @@ function onbInvoke(cmd, args) {
   return fn(cmd, args || {});
 }
 
+function onbSetText(id, txt) {
+  const el = document.getElementById(id);
+  if (el) el.textContent = txt;
+}
+
+function onbApplyLang(lang, persist) {
+  onbState.lang = lang === 'en' ? 'en' : 'tr';
+  window.__sipsakLang = onbState.lang;
+  const t = onbT();
+
+  const trBtn = document.getElementById('onb-lang-tr');
+  const enBtn = document.getElementById('onb-lang-en');
+  if (trBtn) trBtn.classList.toggle('is-selected', onbState.lang === 'tr');
+  if (enBtn) enBtn.classList.toggle('is-selected', onbState.lang === 'en');
+
+  onbSetText('onb-lang-go-btn', t.langGo);
+  onbSetText('onb-st-title-ext', t.stExt);
+  onbSetText('onb-st-title-codec', t.stCodec);
+  onbSetText('onb-st-title-done', t.stDone);
+  onbSetText('onb-dont-show-lbl', t.dontShow);
+  onbSetText('onb-ext-later-btn', t.later);
+  onbSetText('onb-ext-skip-btn', t.skip);
+  onbSetText('onb-ext-done-btn', t.extDoneBtn);
+  onbSetText('onb-codec-back-btn', t.back);
+  onbSetText('onb-codec-recheck-btn', t.recheck);
+  onbSetText('onb-done-back-btn', t.back);
+  onbSetText('onb-done-start-btn', t.startBtn);
+
+  const nextBtn = document.getElementById('onb-codec-next-btn');
+  if (nextBtn) {
+    const rep = onbState.codecReport;
+    const isReady = rep && (rep.overall_status === 'ready_codecs' || rep.overall_status === 'ready_player');
+    nextBtn.textContent = isReady ? t.nextReady : t.nextSkip;
+  }
+
+  onbUpdateHeader();
+  onbRenderStepper();
+  if (onbState.codecReport && onbState.stage === 'codec') onbRenderCodecReport(onbState.codecReport);
+  if (onbState.stage === 'done') onbRenderDone();
+
+  if (persist) {
+    onbInvoke('set_app_language', { language: onbState.lang }).catch(() => {});
+  }
+}
+
+function onbSelectLang(lang, persist) {
+  if (persist && typeof appSetLanguage === 'function') {
+    appSetLanguage(lang);
+  } else if (typeof applyAppLanguage === 'function') {
+    applyAppLanguage(lang);
+  } else {
+    onbApplyLang(lang, persist);
+  }
+}
+
+function onbStartAfterLang() {
+  if (typeof appSetLanguage === 'function') {
+    appSetLanguage(onbState.lang);
+  } else {
+    onbInvoke('set_app_language', { language: onbState.lang }).catch(() => {});
+  }
+  onbGoStage('ext');
+}
+
+function onbUpdateHeader() {
+  const t = onbT();
+  const title = document.getElementById('extw-title');
+  const sub = document.getElementById('extw-sub');
+  if (!title || !sub) return;
+  if (onbState.stage === 'ext') {
+    title.textContent = t.titleExt;
+    sub.textContent = t.subExt;
+  } else if (onbState.stage === 'codec') {
+    title.textContent = t.titleCodec;
+    sub.textContent = t.subCodec;
+  } else if (onbState.stage === 'done') {
+    title.textContent = t.titleDone;
+    sub.textContent = t.subDone;
+  }
+}
+
 function onbShowBanner(text) {
   const el = document.getElementById('onb-banner');
   if (!el) return;
@@ -1472,15 +2279,16 @@ function onbShowBanner(text) {
 
 function onbOpenUri(uri) {
   onbInvoke('open_external_uri', { uri: uri }).catch((e) => {
-    onbShowBanner('Bağlantı açılamadı: ' + String(e));
+    onbShowBanner(onbT().linkErr + String(e));
   });
 }
 
 function onbRenderStepper() {
+  const t = onbT();
   const stages = [
-    { id: 'ext', num: '1', st: onbState.extStatus, idle: 'Sırada' },
-    { id: 'codec', num: '2', st: onbState.codecStatus, idle: 'Sırada' },
-    { id: 'done', num: '3', st: onbState.stage === 'done' ? 'done' : 'pending', idle: 'Son adım' }
+    { id: 'ext', num: '1', st: onbState.extStatus, idle: t.badgeQueue },
+    { id: 'codec', num: '2', st: onbState.codecStatus, idle: t.badgeQueue },
+    { id: 'done', num: '3', st: onbState.stage === 'done' ? 'done' : 'pending', idle: t.badgeLast }
   ];
   for (const s of stages) {
     const btn = document.getElementById('onb-st-' + s.id);
@@ -1491,45 +2299,36 @@ function onbRenderStepper() {
     if (onbState.stage === s.id) btn.classList.add('is-active');
     if (s.st === 'done') {
       btn.classList.add('is-done');
-      num.textContent = '✓';
-      badge.textContent = 'Bitti';
+      num.textContent = '\u2713';
+      badge.textContent = t.badgeDone;
     } else if (s.st === 'skipped') {
       btn.classList.add('is-skip');
       num.textContent = s.num;
-      badge.textContent = 'Atlandı';
+      badge.textContent = t.badgeSkip;
     } else {
       num.textContent = s.num;
-      badge.textContent = onbState.stage === s.id ? 'Devam ediyor' : s.idle;
+      badge.textContent = onbState.stage === s.id ? t.badgeCur : s.idle;
     }
   }
 }
 
 function onbGoStage(stage) {
   onbState.stage = stage;
-  for (const id of ['ext', 'codec', 'done']) {
+  const card = document.querySelector('#extw-backdrop .extw-card');
+  if (card) card.classList.toggle('onb-lang-mode', stage === 'lang');
+
+  for (const id of ['lang', 'ext', 'codec', 'done']) {
     const pane = document.getElementById('onb-pane-' + id);
-    const foot = document.getElementById('onb-foot-' + id);
     if (pane) pane.classList.toggle('onb-active', id === stage);
+  }
+  for (const id of ['ext', 'codec', 'done']) {
+    const foot = document.getElementById('onb-foot-' + id);
     if (foot) foot.classList.toggle('onb-active', id === stage);
   }
   const cw = document.getElementById('onb-check-wrap');
   if (cw) cw.classList.toggle('onb-hide', stage === 'done');
 
-  const title = document.getElementById('extw-title');
-  const sub = document.getElementById('extw-sub');
-  if (title && sub) {
-    if (stage === 'ext') {
-      title.textContent = 'Şipşak Başlangıç Kurulumu';
-      sub.textContent = 'Aşama 1/3: Tarayıcı eklentisini kur, ardından kodek ve oynatıcılarını kontrol edelim.';
-    } else if (stage === 'codec') {
-      title.textContent = 'Kodek ve Oynatıcı Kontrolü';
-      sub.textContent = 'Aşama 2/3: ndirdiğin 4K/En iyi videoların görüntülü açılacağından emin olalım.';
-    } else {
-      title.textContent = 'Kurulum Özeti';
-      sub.textContent = 'Aşama 3/3: Her şey gözden geçirildi — hazırsan başlayabiliriz.';
-    }
-  }
-
+  onbUpdateHeader();
   onbRenderStepper();
   if (stage === 'codec' && !onbState.codecReport && !onbState.codecLoading) {
     onbRunCodecCheck();
@@ -1546,25 +2345,25 @@ function onbResetAndOpen() {
   onbState.codecLoading = false;
   const b = document.getElementById('onb-banner');
   if (b) b.classList.remove('show');
-  onbGoStage('ext');
+  onbApplyLang((typeof appLang === 'function' ? appLang() : onbState.lang) || 'tr', false);
+  onbGoStage('lang');
 }
 
 function onbCompleteExt(markDone) {
+  const t = onbT();
   onbState.extStatus = markDone ? 'done' : 'skipped';
-  onbShowBanner(
-    markDone
-      ? 'Tarayıcı eklentisi: Bitti! Şimdi kodek ve oynatıcıların kontrol ediliyor.'
-      : 'Eklenti aşaması atlandı. Şimdi kodek ve oynatıcıların kontrol ediliyor.'
-  );
+  onbShowBanner(markDone ? t.bannerExtDone : t.bannerExtSkip);
   onbGoStage('codec');
 }
 
 async function onbRunCodecCheck() {
+  const t = onbT();
   const body = document.getElementById('onb-codec-body');
   const nextBtn = document.getElementById('onb-codec-next-btn');
   onbState.codecLoading = true;
   if (body) {
-    body.innerHTML = '<div class="onb-hero"><div class="onb-hero-ic">…</div><div><div class="onb-hero-t">Video kodekleri ve oynatıcılar taranıyor...</div><div class="onb-hero-d">VP9, AV1, Web Media, HEVC uzantıları ile VLC, mpv, MPC-HC, PotPlayer kontrol ediliyor.</div></div></div>';
+    body.innerHTML = '<div class="onb-hero"><div class="onb-hero-ic">\u2026</div><div><div class="onb-hero-t">'
+      + onbEsc(t.scanTitle) + '</div><div class="onb-hero-d">' + onbEsc(t.scanDesc) + '</div></div></div>';
   }
   try {
     const rep = await onbInvoke('check_media_playback_support');
@@ -1574,12 +2373,13 @@ async function onbRunCodecCheck() {
     onbRenderCodecReport(rep);
     if (nextBtn) {
       nextBtn.className = isReady ? 'extw-btn extw-btn-ok' : 'extw-btn extw-btn-primary';
-      nextBtn.textContent = isReady ? 'Harika, Devam Et →' : 'Şimdilik Devam Et →';
+      nextBtn.textContent = isReady ? onbT().nextReady : onbT().nextSkip;
     }
   } catch (e) {
     onbState.codecReport = null;
     if (body) {
-      body.innerHTML = '<div class="onb-hero err"><div class="onb-hero-ic">!</div><div><div class="onb-hero-t">Kontrol tamamlanamadı</div><div class="onb-hero-d">' + onbEsc(e) + ' — stersen tekrar dene veya bu adımı atlayıp devam et.</div></div></div>';
+      body.innerHTML = '<div class="onb-hero err"><div class="onb-hero-ic">!</div><div><div class="onb-hero-t">'
+        + onbEsc(onbT().errTitle) + '</div><div class="onb-hero-d">' + onbEsc(e) + onbEsc(onbT().errTail) + '</div></div></div>';
     }
   } finally {
     onbState.codecLoading = false;
@@ -1590,97 +2390,121 @@ async function onbRunCodecCheck() {
 function onbRenderCodecReport(rep) {
   const body = document.getElementById('onb-codec-body');
   if (!body || !rep) return;
-  const heroCls = (rep.overall_status === 'ready_codecs' || rep.overall_status === 'ready_player')
-    ? 'ok'
-    : (rep.overall_status === 'partial' ? 'warn' : 'err');
-  const heroIc = heroCls === 'ok' ? '✓' : '!';
+  const t = onbT();
+  const players = rep.players || [];
+
+  let heroCls = 'err';
+  let heroTitle = t.hMissTitle;
+  let heroDesc = t.hMissDesc;
+  if (rep.overall_status === 'ready_codecs') {
+    heroCls = 'ok';
+    heroTitle = t.hReadyTitle;
+    heroDesc = t.hReadyDesc + (players[0] ? t.hReadyExtra.replace('{p}', players[0].name) : '');
+  } else if (rep.overall_status === 'ready_player') {
+    heroCls = 'ok';
+    const best = players.find((p) => p.is_default_mp4) || players[0];
+    const pName = best ? best.name : 'Player';
+    heroTitle = t.hPlayerTitle.replace('{p}', pName);
+    heroDesc = t.hPlayerDesc.replace('{p}', pName)
+      + ((best && best.is_default_mp4 ? t.hPlayerIsDef : t.hPlayerNotDef).replace('{p}', pName));
+  } else if (rep.overall_status === 'partial') {
+    heroCls = 'warn';
+    heroTitle = t.hPartTitle;
+    heroDesc = t.hPartDesc;
+  }
 
   let html = '<div class="onb-hero ' + heroCls + '">'
-    + '<div class="onb-hero-ic">' + heroIc + '</div>'
-    + '<div><div class="onb-hero-t">' + onbEsc(rep.summary_title) + '</div>'
-    + '<div class="onb-hero-d">' + onbEsc(rep.summary_detail) + '</div></div></div>';
+    + '<div class="onb-hero-ic">' + (heroCls === 'ok' ? '\u2713' : '!') + '</div>'
+    + '<div><div class="onb-hero-t">' + onbEsc(heroTitle) + '</div>'
+    + '<div class="onb-hero-d">' + onbEsc(heroDesc) + '</div></div></div>';
 
-  html += '<div class="onb-sec-lbl">Microsoft Store Video Uzantıları</div><div class="onb-grid">';
+  html += '<div class="onb-sec-lbl">' + onbEsc(t.secCodecs) + '</div><div class="onb-grid">';
   for (const c of (rep.codecs || [])) {
+    const loc = t.codecs[c.id];
+    const cName = loc ? loc[0] : c.name;
+    const cNote = loc ? loc[1] : c.note;
     const pillCls = c.installed ? 'ok' : (c.required ? 'miss' : 'opt');
-    const pillTxt = c.installed ? 'Kurulu' : (c.required ? 'Eksik' : 'steğe bağlı');
+    const pillTxt = c.installed ? t.pillInstalled : (c.required ? t.pillMissing : t.pillOpt);
     html += '<div class="onb-item">'
-      + '<div class="onb-item-top"><span class="onb-item-name">' + onbEsc(c.name) + '</span>'
-      + '<span class="onb-pill ' + pillCls + '">' + pillTxt + '</span></div>'
-      + '<div class="onb-item-note">' + onbEsc(c.note) + '</div>'
-      + (c.installed ? '' : '<button type="button" class="onb-mini-btn" onclick="onbOpenUri(\'' + onbEsc(c.store_uri) + '\')">Store\'da Aç</button>')
+      + '<div class="onb-item-top"><span class="onb-item-name">' + onbEsc(cName) + '</span>'
+      + '<span class="onb-pill ' + pillCls + '">' + onbEsc(pillTxt) + '</span></div>'
+      + '<div class="onb-item-note">' + onbEsc(cNote) + '</div>'
+      + (c.installed ? '' : '<button type="button" class="onb-mini-btn" onclick="onbOpenUri(\'' + onbEsc(c.store_uri) + '\')">' + onbEsc(t.openStore) + '</button>')
       + '</div>';
   }
   html += '</div>';
 
-  html += '<div class="onb-sec-lbl">Algılanan Video Oynatıcıları (Varsayılan .mp4: ' + onbEsc(rep.default_mp4_label || 'Belirsiz') + ')</div>';
-  const players = rep.players || [];
+  const defRaw = rep.default_mp4_label || 'Ayarlı değil';
+  const defShown = t.defLbl[defRaw] || defRaw;
+  html += '<div class="onb-sec-lbl">' + onbEsc(t.secPlayers) + ' (' + onbEsc(t.defMp4) + ': ' + onbEsc(defShown) + ')</div>';
   if (players.length > 0) {
     for (const p of players) {
       html += '<div class="onb-player-row"><div><b>' + onbEsc(p.name) + '</b>'
         + '<div class="onb-player-path">' + onbEsc(p.path) + '</div></div>'
-        + (p.is_default_mp4 ? '<span class="onb-pill ok">Varsayılan .mp4</span>' : '<span class="onb-pill ok">Algılandı</span>')
+        + '<span class="onb-pill ok">' + onbEsc(p.is_default_mp4 ? t.pillDefault : t.pillDetected) + '</span>'
         + '</div>';
     }
     if (!players.some((p) => p.is_default_mp4) && rep.overall_status !== 'ready_codecs') {
-      html += '<div class="onb-actions"><button type="button" class="onb-mini-btn" onclick="onbOpenUri(\'ms-settings:defaultapps\')">Varsayılan Uygulamalar Ayarını Aç</button></div>';
+      html += '<div class="onb-actions"><button type="button" class="onb-mini-btn" onclick="onbOpenUri(\'ms-settings:defaultapps\')">' + onbEsc(t.openDefApps) + '</button></div>';
     }
   } else {
-    html += '<div class="onb-item"><div class="onb-item-top"><span class="onb-item-name">Harici oynatıcı bulunamadı</span>'
-      + '<span class="onb-pill warn">steğe bağlı</span></div>'
-      + '<div class="onb-item-note">VLC, mpv, MPC-HC veya PotPlayer yüklü değil. Store uzantıları yerine tek başına VLC kurmak da yeterlidir.</div>'
-      + '<button type="button" class="onb-mini-btn" onclick="onbOpenUri(\'https://www.videolan.org/vlc/\')">VLC ndir (videolan.org)</button></div>';
+    html += '<div class="onb-item"><div class="onb-item-top"><span class="onb-item-name">' + onbEsc(t.noPlayerTitle) + '</span>'
+      + '<span class="onb-pill warn">' + onbEsc(t.pillOpt) + '</span></div>'
+      + '<div class="onb-item-note">' + onbEsc(t.noPlayerDesc) + '</div>'
+      + '<button type="button" class="onb-mini-btn" onclick="onbOpenUri(\'https://www.videolan.org/vlc/\')">' + onbEsc(t.dlVlc) + '</button></div>';
   }
 
   body.innerHTML = html;
 }
 
 function onbCompleteCodec() {
+  const t = onbT();
   const rep = onbState.codecReport;
   const isReady = rep && (rep.overall_status === 'ready_codecs' || rep.overall_status === 'ready_player');
   onbState.codecStatus = isReady ? 'done' : 'skipped';
-  onbShowBanner(isReady ? 'Kodek & oynatıcı kontrolü: Bitti!' : 'Kodek kontrolü şimdilik atlandı.');
+  onbShowBanner(isReady ? t.bannerCodecDone : t.bannerCodecSkip);
   onbGoStage('done');
 }
 
 function onbRenderDone() {
   const body = document.getElementById('onb-done-body');
   if (!body) return;
+  const t = onbT();
   const rep = onbState.codecReport;
   const extOk = onbState.extStatus === 'done';
   const codecReady = rep && (rep.overall_status === 'ready_codecs' || rep.overall_status === 'ready_player');
 
-  let title = 'Sen tamamsın!';
-  let sub = 'Şipşak kullanıma hazır. htiyaç duyarsan Tarayıcı eklentisi sekmesinden bu kurulum rehberini her zaman tekrar açabilirsin.';
+  let title = t.sumReadyTitle;
+  let sub = t.sumReadySub;
   if (!codecReady && !extOk) {
-    title = 'Başlangıç kurulumu tamamlandı';
-    sub = 'ki adımı da şimdilik atladın. stediğin zaman Tarayıcı eklentisi sekmesinden tekrar açabilirsin.';
+    title = t.sumAllSkipTitle;
+    sub = t.sumAllSkipSub;
   } else if (!codecReady) {
-    title = 'Neredeyse hazırsın!';
-    sub = 'Tarayıcı eklentisi tamam. leride 4K bir videoda yalnızca ses gelirse Store\'dan VP9/AV1 uzantılarını veya VLC\'yi kurman yeterli.';
+    title = t.sumPartialTitle;
+    sub = t.sumPartialSub;
   }
 
   const codecLabel = !rep
-    ? 'Kontrol edilmedi'
+    ? t.sumCodecNone
     : (rep.overall_status === 'ready_codecs'
-      ? 'VP9 & AV1 kurulu'
+      ? t.sumCodecBoth
       : (rep.overall_status === 'ready_player'
-        ? ((rep.players && rep.players[0] ? rep.players[0].name : 'Harici oynatıcı') + ' hazır')
-        : (rep.overall_status === 'partial' ? 'VP9 kurulu, AV1 eksik' : 'Eksik (Store veya VLC önerilir)')));
+        ? ((rep.players && rep.players[0] ? rep.players[0].name : 'Player') + t.sumCodecPlayer)
+        : (rep.overall_status === 'partial' ? t.sumCodecPart : t.sumCodecMiss)));
 
   body.innerHTML = '<div class="onb-done-box">'
-    + '<div class="onb-done-ic">' + (codecReady ? '✓' : 'i') + '</div>'
+    + '<div class="onb-done-ic">' + (codecReady ? '\u2713' : 'i') + '</div>'
     + '<div class="onb-done-title">' + onbEsc(title) + '</div>'
     + '<div class="onb-done-sub">' + onbEsc(sub) + '</div>'
     + '<div class="onb-sum-list">'
-    + '<div class="onb-sum-row"><div><b>1. Tarayıcı Eklentisi</b></div>'
+    + '<div class="onb-sum-row"><div><b>' + onbEsc(t.sumExtLbl) + '</b></div>'
     + '<div style="display:flex;gap:8px;align-items:center;">'
-    + '<span class="onb-pill ' + (extOk ? 'ok' : 'warn') + '">' + (extOk ? 'Bitti' : 'Atlandı') + '</span>'
-    + '<button type="button" class="onb-mini-btn" onclick="onbGoStage(\'ext\')">Aç</button></div></div>'
-    + '<div class="onb-sum-row"><div><b>2. Kodek &amp; Oynatıcı:</b> ' + onbEsc(codecLabel) + '</div>'
+    + '<span class="onb-pill ' + (extOk ? 'ok' : 'warn') + '">' + onbEsc(extOk ? t.badgeDone : t.badgeSkip) + '</span>'
+    + '<button type="button" class="onb-mini-btn" onclick="onbGoStage(\'ext\')">' + onbEsc(t.openBtn) + '</button></div></div>'
+    + '<div class="onb-sum-row"><div><b>' + onbEsc(t.sumCodecLbl) + '</b> ' + onbEsc(codecLabel) + '</div>'
     + '<div style="display:flex;gap:8px;align-items:center;">'
-    + '<span class="onb-pill ' + (codecReady ? 'ok' : 'warn') + '">' + (codecReady ? 'Bitti' : 'Eksik / Atlandı') + '</span>'
-    + '<button type="button" class="onb-mini-btn" onclick="onbGoStage(\'codec\')">Kontrol et</button></div></div>'
+    + '<span class="onb-pill ' + (codecReady ? 'ok' : 'warn') + '">' + onbEsc(codecReady ? t.badgeDone : t.sumCodecWarnBadge) + '</span>'
+    + '<button type="button" class="onb-mini-btn" onclick="onbGoStage(\'codec\')">' + onbEsc(t.checkBtn) + '</button></div></div>'
     + '</div></div>';
 }
 </script>
@@ -1857,7 +2681,7 @@ function initThemeUI() {
       dot.className = 'theme-dot';
       dot.style.background = t.accent;
       const lbl = document.createElement('span');
-      lbl.textContent = t.name;
+      lbl.textContent = (typeof APP_THEME_NAMES !== 'undefined' && APP_THEME_NAMES[appLang()] && APP_THEME_NAMES[appLang()][key]) || t.name;
       btn.appendChild(dot);
       btn.appendChild(lbl);
       grid.appendChild(btn);
@@ -2018,7 +2842,7 @@ function clearPreview() {
   const strip = document.getElementById('preview-strip');
   if (strip) strip.classList.add('hidden');
   const thumb = document.getElementById('preview-thumb');
-  if (thumb) thumb.textContent = 'Önizleme';
+  if (thumb) thumb.textContent = appIsEn() ? 'Preview' : 'Önizleme';
   updateCompressEstimate();
 }
 function schedulePreviewFetch(immediate) {
@@ -2039,21 +2863,22 @@ async function fetchPreview(urlVal) {
   const metaEl = document.getElementById('preview-meta');
   const thumbEl = document.getElementById('preview-thumb');
   if (strip) strip.classList.remove('hidden');
-  if (titleEl) titleEl.textContent = 'Video bilgisi alınıyor...';
-  if (metaEl) metaEl.textContent = 'Süre ve çözünürlük okunuyor...';
+  const en = appIsEn();
+  if (titleEl) titleEl.textContent = en ? 'Fetching video info...' : 'Video bilgisi alınıyor...';
+  if (metaEl) metaEl.textContent = en ? 'Reading duration and resolution...' : 'Süre ve çözünürlük okunuyor...';
   if (thumbEl) thumbEl.textContent = '...';
   try {
     const info = await callTauri('fetch_video_info', { url: urlVal });
     const urlEl = document.getElementById('url');
     if (!urlEl || urlEl.value.trim() !== urlVal) return;
     currentPreview = info;
-    if (titleEl) titleEl.textContent = info.title || 'Başlıksız Video';
+    if (titleEl) titleEl.textContent = info.title || (en ? 'Untitled Video' : 'Başlıksız Video');
     const parts = [];
     if (info.uploader) parts.push(info.uploader);
     if (info.duration) parts.push(formatDuration(info.duration));
     if (info.width && info.height) parts.push(Math.min(info.width, info.height) + 'p');
     if (info.fps && info.fps > 1) parts.push(Math.round(info.fps) + ' FPS');
-    if (metaEl) metaEl.textContent = parts.join(' • ') || info.platform || 'Hazır';
+    if (metaEl) metaEl.textContent = parts.join(' • ') || info.platform || (en ? 'Ready' : 'Hazır');
     if (thumbEl) {
       thumbEl.innerHTML = '';
       if (info.thumbnail) {
@@ -2062,7 +2887,7 @@ async function fetchPreview(urlVal) {
         img.alt = '';
         thumbEl.appendChild(img);
       } else {
-        thumbEl.textContent = 'Yok';
+        thumbEl.textContent = en ? 'N/A' : 'Yok';
       }
     }
     updateCompressEstimate();
@@ -2070,7 +2895,7 @@ async function fetchPreview(urlVal) {
     const urlEl = document.getElementById('url');
     if (!urlEl || urlEl.value.trim() !== urlVal) return;
     currentPreview = null;
-    if (titleEl) titleEl.textContent = 'Önizleme alınamadı';
+    if (titleEl) titleEl.textContent = en ? 'Preview unavailable' : 'Önizleme alınamadı';
     if (metaEl) metaEl.textContent = shortError(String(e));
     if (thumbEl) thumbEl.textContent = '—';
     updateCompressEstimate();
@@ -2089,7 +2914,7 @@ function shortError(raw) {
     .replace(/\u001b\[[0-9;]*m/g, '')
     .replace(/\r/g, '\n');
   const lines = cleaned.split('\n').map((l) => l.trim()).filter(Boolean);
-  if (!lines.length) return 'Bilinmeyen hata.';
+  if (!lines.length) return appIsEn() ? 'Unknown error.' : 'Bilinmeyen hata.';
   let pick = lines.find((l) => /^ERROR:/i.test(l)) || lines[lines.length - 1];
   pick = pick.replace(/^ERROR:\s*(\[[^\]]+\]\s*[^:]*:\s*)?/i, '').trim() || lines[0];
   return pick.length > 110 ? (pick.slice(0, 107) + '...') : pick;
@@ -2105,7 +2930,7 @@ function syncPauseUI(paused) {
   const btn = document.getElementById('pause-btn');
   const pill = document.getElementById('queue-paused-pill');
   if (btn) {
-    btn.textContent = queuePaused ? 'Devam et' : 'Duraklat';
+    btn.textContent = appIsEn() ? (queuePaused ? 'Resume' : 'Pause') : (queuePaused ? 'Devam et' : 'Duraklat');
     btn.classList.toggle('btn-paused', queuePaused);
   }
   if (pill) pill.classList.toggle('hidden', !queuePaused);
@@ -2119,10 +2944,15 @@ function renderQueue(items) {
 
   const activeCount = queueItems.filter((it) => it.status === 'active' || it.status === 'queued').length;
   const finishedCount = queueItems.filter((it) => it.status === 'done' || it.status === 'error' || it.status === 'cancelled').length;
+  const en = appIsEn();
   if (countEl) {
-    countEl.textContent = activeCount > 0
-      ? ('Kuyruk: ' + activeCount + ' aktif/sırada' + (finishedCount ? (' · ' + finishedCount + ' biten') : ''))
-      : ('Kuyruk: ' + queueItems.length);
+    countEl.textContent = en
+      ? (activeCount > 0
+        ? ('Queue: ' + activeCount + ' active/queued' + (finishedCount ? (' · ' + finishedCount + ' finished') : ''))
+        : ('Queue: ' + queueItems.length))
+      : (activeCount > 0
+        ? ('Kuyruk: ' + activeCount + ' aktif/sırada' + (finishedCount ? (' · ' + finishedCount + ' biten') : ''))
+        : ('Kuyruk: ' + queueItems.length));
   }
   if (clearBtn) clearBtn.classList.toggle('hidden', finishedCount === 0);
 
@@ -2141,7 +2971,7 @@ function renderQueue(items) {
     const empty = document.createElement('div');
     empty.id = 'queue-empty';
     empty.className = 'queue-empty';
-    empty.innerHTML = 'Kuyrukta indirme yok. Yukarıya bir link yapıştırıp <b>Link ekle</b>\'ye bas.';
+    empty.innerHTML = en ? 'No downloads in queue. Paste a link above and click <b>Add link</b>.' : 'Kuyrukta indirme yok. Yukarıya bir link yapıştırıp <b>Link ekle</b>\'ye bas.';
     list.appendChild(empty);
     return;
   }
@@ -2224,7 +3054,7 @@ function renderQueue(items) {
         const rbtn = document.createElement('button');
         rbtn.type = 'button';
         rbtn.className = 'btn btn-sm';
-        rbtn.textContent = 'Tekrar dene';
+        rbtn.textContent = en ? 'Retry' : 'Tekrar dene';
         rbtn.onclick = () => retryQueueItem(it.id, rbtn);
         right.appendChild(rbtn);
       }
@@ -2232,7 +3062,7 @@ function renderQueue(items) {
       xbtn.type = 'button';
       xbtn.className = 'btn btn-sm';
       xbtn.textContent = '×';
-      xbtn.title = 'Listeden kaldır';
+      xbtn.title = en ? 'Remove from list' : 'Listeden kaldır';
       xbtn.onclick = () => removeQueueItem(it.id);
       right.appendChild(xbtn);
     }
@@ -2265,7 +3095,7 @@ async function enqueueFromUI() {
   const btn = document.getElementById('dl-btn');
   const urlVal = urlEl ? urlEl.value.trim() : '';
   if (!urlVal) {
-    setLocalStatus('Lütfen bir video linki yapıştır.', 'err');
+    setLocalStatus(appIsEn() ? 'Please paste a video link.' : 'Lütfen bir video linki yapıştır.', 'err');
     if (urlEl) urlEl.focus();
     return;
   }
@@ -2306,7 +3136,7 @@ async function enqueueFromUI() {
   if (btn) btn.disabled = true;
   try {
     await callTauri('enqueue_download', { req: req });
-    setLocalStatus(queuePaused ? 'Kuyruğa eklendi (kuyruk duraklatılmış durumda).' : 'Kuyruğa eklendi.', 'ok');
+    setLocalStatus(appIsEn() ? (queuePaused ? 'Added to queue (queue is paused).' : 'Added to queue.') : (queuePaused ? 'Kuyruğa eklendi (kuyruk duraklatılmış durumda).' : 'Kuyruğa eklendi.'), 'ok');
     if (urlEl) urlEl.value = '';
     clearPreview();
     const fresh = await callTauri('get_queue');
@@ -2322,11 +3152,11 @@ async function togglePauseQueue() {
   try {
     const paused = await callTauri('toggle_queue_pause');
     syncPauseUI(paused);
-    setLocalStatus(paused ? 'Kuyruk duraklatıldı.' : 'Kuyruk sürdürülüyor.', '');
+    setLocalStatus(appIsEn() ? (paused ? 'Queue paused.' : 'Queue resumed.') : (paused ? 'Kuyruk duraklatıldı.' : 'Kuyruk sürdürülüyor.'), '');
     const fresh = await callTauri('get_queue');
     renderQueue(fresh);
   } catch (e) {
-    setLocalStatus('Duraklatılamadı: ' + shortError(String(e)), 'err');
+    setLocalStatus((appIsEn() ? 'Could not pause: ' : 'Duraklatılamadı: ') + shortError(String(e)), 'err');
   }
   if (btn) btn.disabled = false;
 }
@@ -2342,9 +3172,9 @@ async function retryQueueItem(id, btnEl) {
   if (btnEl) btnEl.disabled = true;
   try {
     await callTauri('retry_queue_item', { id: id });
-    setLocalStatus('Tekrar kuyruğa eklendi.', 'ok');
+    setLocalStatus(appIsEn() ? 'Re-added to queue.' : 'Tekrar kuyruğa eklendi.', 'ok');
   } catch (e) {
-    setLocalStatus('Tekrar deneme hatası: ' + shortError(String(e)), 'err');
+    setLocalStatus((appIsEn() ? 'Retry error: ' : 'Tekrar deneme hatası: ') + shortError(String(e)), 'err');
     if (btnEl) btnEl.disabled = false;
   }
 }
@@ -2415,20 +3245,17 @@ async function loadAppSettings() {
     if (elMin) elMin.checked = lastAutostartMin;
     syncAutostartSubUI();
     syncButtonStyleUI((cfg && cfg.button_style) || 'classic');
+    if (typeof applyAppLanguage === 'function' && cfg && cfg.language) applyAppLanguage(cfg.language);
     if (cfg && cfg.ext_setup_done === false && typeof window.__extWizAutoChecked === 'undefined') {
       window.__extWizAutoChecked = true;
       setTimeout(() => { if (typeof openExtWizard === 'function') openExtWizard(true); }, 220);
     }
     if (st) {
       st.className = 'status';
-      const trayTxt = elTray.checked ? "X'e basınca sistem tepsisine gizlenir" : "X'e basınca tamamen kapanır";
-      const autoTxt = lastAutostart
-        ? (lastAutostartMin ? 'başlangıçta tepside gizli açılır.' : 'başlangıçta pencereyle açılır.')
-        : 'başlangıçta otomatik açılmaz.';
-      st.textContent = trayTxt + '; ' + autoTxt;
+      appRefreshTraySummary();
     }
   } catch (e) {
-    if (st) { st.className = 'status err'; st.textContent = 'Ayar okunamadı: ' + e; }
+    if (st) { st.className = 'status err'; st.textContent = (appIsEn() ? 'Could not read settings: ' : 'Ayar okunamadı: ') + e; }
   }
 }
 async function saveCloseToTray() {
@@ -2440,10 +3267,15 @@ async function saveCloseToTray() {
   try {
     const u = await callTauri('set_close_to_tray', { enabled: enabled });
     el.checked = u && u.close_to_tray !== false;
-    if (st) { st.className = 'status ok'; st.textContent = el.checked ? "Kaydedildi: X'e basınca sistem tepsisine küçültülecek." : "Kaydedildi: X'e basınca uygulama tamamen kapanacak."; }
+    if (st) {
+      st.className = 'status ok';
+      st.textContent = appIsEn()
+        ? (el.checked ? 'Saved: Closing (X) will minimize to the system tray.' : 'Saved: Closing (X) will quit the app completely.')
+        : (el.checked ? "Kaydedildi: X'e basınca sistem tepsisine küçültülecek." : "Kaydedildi: X'e basınca uygulama tamamen kapanacak.");
+    }
   } catch (e) {
     el.checked = !enabled;
-    if (st) { st.className = 'status err'; st.textContent = 'Kaydedilemedi: ' + e; }
+    if (st) { st.className = 'status err'; st.textContent = (appIsEn() ? 'Could not save: ' : 'Kaydedilemedi: ') + e; }
   }
   el.disabled = false;
 }
@@ -2460,13 +3292,17 @@ async function saveAutostart() {
     elAuto.checked = lastAutostart; elMin.checked = lastAutostartMin;
     if (st) {
       st.className = 'status ok';
-      st.textContent = lastAutostart
-        ? (lastAutostartMin ? 'Kaydedildi: Windows açıldığında tepside gizli başlayacak.' : 'Kaydedildi: Windows açıldığında pencere açık başlayacak.')
-        : 'Kaydedildi: Başlangıçta otomatik açma kapatıldı.';
+      st.textContent = appIsEn()
+        ? (lastAutostart
+          ? (lastAutostartMin ? 'Saved: App will start hidden in the tray with Windows.' : 'Saved: App window will open on Windows startup.')
+          : 'Saved: Launch on startup disabled.')
+        : (lastAutostart
+          ? (lastAutostartMin ? 'Kaydedildi: Windows açıldığında tepside gizli başlayacak.' : 'Kaydedildi: Windows açıldığında pencere açık başlayacak.')
+          : 'Kaydedildi: Başlangıçta otomatik açma kapatıldı.');
     }
   } catch (e) {
     elAuto.checked = lastAutostart; elMin.checked = lastAutostartMin;
-    if (st) { st.className = 'status err'; st.textContent = 'Başlangıç ayarı kaydedilemedi: ' + e; }
+    if (st) { st.className = 'status err'; st.textContent = (appIsEn() ? 'Could not save startup setting: ' : 'Başlangıç ayarı kaydedilemedi: ') + e; }
   }
   elAuto.disabled = false; syncAutostartSubUI();
 }
@@ -2478,9 +3314,14 @@ async function saveButtonStyle(style) {
     const u = await callTauri('set_button_style', { style: norm });
     const active = (u && u.button_style === 'sliding') ? 'sliding' : 'classic';
     syncButtonStyleUI(active);
-    if (st) { st.className = 'status ok'; st.textContent = active === 'sliding' ? 'Kaydedildi: Kayan stil uygulanıyor.' : 'Kaydedildi: Klasik stil uygulanıyor.'; }
+    if (st) {
+      st.className = 'status ok';
+      st.textContent = appIsEn()
+        ? (active === 'sliding' ? 'Saved: Applying Sliding style.' : 'Saved: Applying Classic style.')
+        : (active === 'sliding' ? 'Kaydedildi: Kayan stil uygulanıyor.' : 'Kaydedildi: Klasik stil uygulanıyor.');
+    }
   } catch (e) {
-    if (st) { st.className = 'status err'; st.textContent = 'Kaydedilemedi: ' + String(e); }
+    if (st) { st.className = 'status err'; st.textContent = (appIsEn() ? 'Could not save: ' : 'Kaydedilemedi: ') + String(e); }
   }
 }
 async function hideToTray() { try { await callTauri('hide_to_tray'); } catch (e) { alert(String(e)); } }
@@ -2488,6 +3329,8 @@ async function quitApp() { try { await callTauri('quit_app'); } catch (e) { aler
 
 function applyUpdateStatus(r) {
   if (!r) return;
+  window.__lastUpdateStatus = r;
+  const en = appIsEn();
   const st = document.getElementById('upd-status');
   const notes = document.getElementById('upd-notes');
   const doBtn = document.getElementById('do-upd-btn');
@@ -2504,37 +3347,37 @@ function applyUpdateStatus(r) {
   const pct = Math.max(0, Math.min(100, Number(r.progress || 0)));
   if (r.notes && r.notes.trim() && notes) { notes.textContent = r.notes; notes.classList.remove('hidden'); }
   if (phase === 'checking') {
-    st.className = 'status'; st.textContent = 'Güncellemeler kontrol ediliyor...';
+    st.className = 'status'; st.textContent = en ? 'Checking for updates...' : 'Güncellemeler kontrol ediliyor...';
     doBtn.classList.add('hidden'); sideBtn.classList.add('hidden'); badge.classList.add('hidden'); sideInfo.classList.add('hidden');
   } else if (phase === 'downloading') {
-    st.className = 'status'; st.textContent = 'Yeni sürüm (v' + latest + ') arka planda indiriliyor...';
-    prog.classList.remove('hidden'); stage.textContent = 'v' + latest + ' indiriliyor...';
+    st.className = 'status'; st.textContent = en ? ('Downloading new version (v' + latest + ') in the background...') : ('Yeni sürüm (v' + latest + ') arka planda indiriliyor...');
+    prog.classList.remove('hidden'); stage.textContent = en ? ('Downloading v' + latest + '...') : ('v' + latest + ' indiriliyor...');
     pctEl.textContent = pct.toFixed(0) + '%'; fill.style.width = pct + '%';
     doBtn.classList.add('hidden'); sideBtn.classList.add('hidden'); badge.classList.remove('hidden');
-    sideInfo.textContent = 'v' + latest + ' (%' + pct.toFixed(0) + ')';
+    sideInfo.textContent = 'v' + latest + ' (' + appPct(pct) + ')';
     sideInfo.style.color = 'var(--muted)'; sideInfo.classList.remove('hidden');
   } else if (phase === 'ready') {
-    st.className = 'status ok'; st.textContent = 'v' + latest + ' indirildi ve hazır. (Mevcut: v' + cur + ')';
+    st.className = 'status ok'; st.textContent = en ? ('v' + latest + ' downloaded and ready. (Current: v' + cur + ')') : ('v' + latest + ' indirildi ve hazır. (Mevcut: v' + cur + ')');
     prog.classList.add('hidden'); doBtn.classList.remove('hidden'); doBtn.disabled = updateRestartBusy;
     sideBtn.classList.remove('hidden'); sideBtn.disabled = updateRestartBusy; badge.classList.remove('hidden');
     if (!updateRestartBusy) sideInfo.classList.add('hidden');
   } else if (phase === 'up_to_date') {
-    st.className = 'status ok'; st.textContent = 'Uygulama güncel (v' + cur + ').';
+    st.className = 'status ok'; st.textContent = en ? ('App is up to date (v' + cur + ').') : ('Uygulama güncel (v' + cur + ').');
     prog.classList.add('hidden'); doBtn.classList.add('hidden'); sideBtn.classList.add('hidden'); badge.classList.add('hidden'); sideInfo.classList.add('hidden');
   } else if (phase === 'unsupported') {
-    st.className = 'status'; st.textContent = r.error || 'Yerinde güncelleme yalnızca kurulu sürümde çalışır.';
+    st.className = 'status'; st.textContent = r.error ? appTrBackendMsg(r.error) : (en ? 'In-place updates only work on the installed version.' : 'Yerinde güncelleme yalnızca kurulu sürümde çalışır.');
     prog.classList.add('hidden'); doBtn.classList.add('hidden'); sideBtn.classList.add('hidden'); badge.classList.add('hidden'); sideInfo.classList.add('hidden');
   } else if (phase === 'error') {
-    st.className = 'status err'; st.textContent = r.error || 'Güncelleme kontrol edilemedi.';
+    st.className = 'status err'; st.textContent = r.error ? appTrBackendMsg(r.error) : (en ? 'Could not check for updates.' : 'Güncelleme kontrol edilemedi.');
     prog.classList.add('hidden'); doBtn.classList.add('hidden'); sideBtn.classList.add('hidden'); badge.classList.add('hidden'); sideInfo.classList.add('hidden');
   }
 }
 async function checkUpdate(manual) {
   const st = document.getElementById('upd-status');
   if (manual) {
-    st.className = 'status'; st.textContent = 'Kontrol ediliyor...';
+    st.className = 'status'; st.textContent = appIsEn() ? 'Checking...' : 'Kontrol ediliyor...';
     try { applyUpdateStatus(await callTauri('check_for_update')); }
-    catch (e) { st.className = 'status err'; st.textContent = String(e); }
+    catch (e) { st.className = 'status err'; st.textContent = appTrBackendMsg(String(e)); }
   } else {
     try { applyUpdateStatus(await callTauri('get_update_status')); } catch (e) {}
   }
@@ -2563,22 +3406,37 @@ async function restartAndUpdate() {
 }
 async function refreshTools() {
   const st = document.getElementById('tool-status');
-  try { const res = await callTauri('check_local_tools'); st.textContent = res; st.className = res.indexOf('Hazır') === 0 ? 'status ok' : 'status'; }
-  catch (e) { st.textContent = 'Kontrol hatası: ' + e; st.className = 'status err'; }
+  try {
+    const res = await callTauri('check_local_tools');
+    window.__lastToolsRaw = String(res || '');
+    st.textContent = appTrToolsText(window.__lastToolsRaw);
+    st.className = window.__lastToolsRaw.indexOf('Hazır') === 0 ? 'status ok' : 'status';
+  } catch (e) {
+    st.textContent = (appIsEn() ? 'Check error: ' : 'Kontrol hatası: ') + e;
+    st.className = 'status err';
+  }
 }
 async function installYtdlp() {
   const btn = document.getElementById('install-btn'), st = document.getElementById('tool-status');
   const includeDeno = Boolean(document.getElementById('opt-deno') && document.getElementById('opt-deno').checked);
-  btn.disabled = true; st.className = 'status'; st.textContent = 'Arka planda indiriliyor...';
-  try { st.textContent = await callTauri('install_local_ytdlp', { includeDeno: includeDeno }); st.className = 'status ok'; }
-  catch (e) { st.className = 'status err'; st.textContent = String(e); }
+  btn.disabled = true; st.className = 'status'; st.textContent = appIsEn() ? 'Downloading in background...' : 'Arka planda indiriliyor...';
+  try {
+    const res = await callTauri('install_local_ytdlp', { includeDeno: includeDeno });
+    window.__lastToolsRaw = String(res || '');
+    st.textContent = appTrBackendMsg(window.__lastToolsRaw);
+    st.className = 'status ok';
+  } catch (e) { st.className = 'status err'; st.textContent = appTrBackendMsg(String(e)); }
   btn.disabled = false;
 }
 async function updateYtdlp() {
   const btn = document.getElementById('update-btn'), st = document.getElementById('tool-status');
-  btn.disabled = true; st.className = 'status'; st.textContent = 'yt-dlp güncelleniyor...';
-  try { st.textContent = await callTauri('update_local_ytdlp'); st.className = 'status ok'; refreshTools(); }
-  catch (e) { st.className = 'status err'; st.textContent = String(e); }
+  btn.disabled = true; st.className = 'status'; st.textContent = appIsEn() ? 'Updating yt-dlp...' : 'yt-dlp güncelleniyor...';
+  try {
+    const res = await callTauri('update_local_ytdlp');
+    st.textContent = appTrBackendMsg(String(res || ''));
+    st.className = 'status ok';
+    refreshTools();
+  } catch (e) { st.className = 'status err'; st.textContent = appTrBackendMsg(String(e)); }
   btn.disabled = false;
 }
 async function refreshLogs() {
@@ -2590,8 +3448,13 @@ async function clearLogs() { try { await callTauri('clear_logs'); refreshLogs();
 async function openDownloads() { try { await callTauri('open_downloads'); } catch (e) { alert(String(e)); } }
 async function setupExt() {
   const st = document.getElementById('ext-status');
-  try { st.className = 'status ok'; st.textContent = await callTauri('prepare_extension'); }
-  catch (e) { st.className = 'status err'; st.textContent = String(e); }
+  try {
+    const res = await callTauri('prepare_extension');
+    st.className = 'status ok';
+    st.textContent = appIsEn()
+      ? 'Extension saved to Downloads\\Sipsak-Eklenti, path copied to clipboard, and folder opened.'
+      : String(res || '');
+  } catch (e) { st.className = 'status err'; st.textContent = String(e); }
 }
 
 if (window.__TAURI__ && window.__TAURI__.event && window.__TAURI__.event.listen) {
@@ -2622,7 +3485,7 @@ if (window.__TAURI__ && window.__TAURI__.event && window.__TAURI__.event.listen)
       }
     } else if (p.kind === 'install') {
       document.getElementById('inst-prog').classList.remove('hidden');
-      document.getElementById('inst-stage').textContent = p.stage || 'Hazırlanıyor...';
+      document.getElementById('inst-stage').textContent = appTrStage(p.stage || 'Hazırlanıyor...');
       document.getElementById('inst-pct').textContent = pct.toFixed(0) + '%';
       document.getElementById('inst-fill').style.width = pct + '%';
     } else if (p.kind === 'update') {
@@ -2636,6 +3499,7 @@ if (window.__TAURI__ && window.__TAURI__.event && window.__TAURI__.event.listen)
 
 (async function initApp() {
   initThemeUI();
+  if (typeof applyAppLanguage === 'function') applyAppLanguage(appLang());
   toggleCompressOpts();
   const urlEl = document.getElementById('url');
   if (urlEl) {
@@ -2699,34 +3563,42 @@ function libHash(str) {
 }
 
 function libKindLabel(kind) {
+  const en = appIsEn();
   if (kind === 'video') return 'Video';
-  if (kind === 'audio') return 'Ses';
+  if (kind === 'audio') return en ? 'Audio' : 'Ses';
   if (kind === 'gif') return 'GIF';
-  return 'Dosya';
+  return en ? 'File' : 'Dosya';
 }
 
 function libFormatBytes(bytes) {
   const b = Number(bytes || 0);
+  const en = appIsEn();
   if (b < 1024 * 1024) return Math.max(1, Math.round(b / 1024)) + ' KB';
   const mb = b / (1024 * 1024);
-  if (mb >= 1024) return (mb / 1024).toFixed(1).replace('.', ',') + ' GB';
-  return (mb >= 10 ? Math.round(mb) : mb.toFixed(1).replace('.', ',')) + ' MB';
+  if (mb >= 1024) {
+    const g = (mb / 1024).toFixed(1);
+    return (en ? g : g.replace('.', ',')) + ' GB';
+  }
+  const m = mb >= 10 ? String(Math.round(mb)) : mb.toFixed(1);
+  return (en ? m : m.replace('.', ',')) + ' MB';
 }
 
 function libFormatRelDate(mtimeSec) {
   if (!mtimeSec) return '';
+  const en = appIsEn();
   const now = new Date();
   const d = new Date(mtimeSec * 1000);
   const startNow = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const startD = new Date(d.getFullYear(), d.getMonth(), d.getDate());
   const diffDays = Math.round((startNow - startD) / 86400000);
-  if (diffDays <= 0) return 'bugün';
-  if (diffDays === 1) return 'dün';
-  if (diffDays < 7) return diffDays + ' gün önce';
-  if (diffDays < 14) return 'geçen hafta';
-  if (diffDays < 30) return Math.floor(diffDays / 7) + ' hafta önce';
-  if (diffDays < 365) return Math.floor(diffDays / 30) + ' ay önce';
-  return Math.floor(diffDays / 365) + ' yıl önce';
+  if (diffDays <= 0) return en ? 'today' : 'bugün';
+  if (diffDays === 1) return en ? 'yesterday' : 'dün';
+  if (diffDays < 7) return en ? (diffDays + ' days ago') : (diffDays + ' gün önce');
+  if (diffDays < 14) return en ? 'last week' : 'geçen hafta';
+  if (diffDays < 30) { const w = Math.floor(diffDays / 7); return en ? (w + ' weeks ago') : (w + ' hafta önce'); }
+  if (diffDays < 365) { const m = Math.floor(diffDays / 30); return en ? (m + (m === 1 ? ' month ago' : ' months ago')) : (m + ' ay önce'); }
+  const y = Math.floor(diffDays / 365);
+  return en ? (y + (y === 1 ? ' year ago' : ' years ago')) : (y + ' yıl önce');
 }
 
 function libFormatDuration(sec) {
@@ -2762,7 +3634,7 @@ function setLibFilter(kind) {
 }
 
 function onLibSearchInput(val) {
-  libQuery = String(val || '').trim().toLocaleLowerCase('tr-TR');
+  libQuery = String(val || '').trim().toLocaleLowerCase(appIsEn() ? 'en-US' : 'tr-TR');
   renderLibrary();
 }
 
@@ -2844,7 +3716,7 @@ function renderLibrary() {
   const filtered = libItems.filter((it) => {
     if (libFilter !== 'all' && it.kind !== libFilter) return false;
     if (libQuery) {
-      const hay = (it.title + ' ' + it.file_name).toLocaleLowerCase('tr-TR');
+      const hay = (it.title + ' ' + it.file_name).toLocaleLowerCase(appIsEn() ? 'en-US' : 'tr-TR');
       if (!hay.includes(libQuery)) return false;
     }
     return true;
@@ -2852,14 +3724,16 @@ function renderLibrary() {
 
   grid.innerHTML = '';
   const total = libItems.length;
+  const en = appIsEn();
+  const unit = en ? (total === 1 ? ' file' : ' files') : ' dosya';
   countEl.textContent = (libFilter === 'all' && !libQuery)
-    ? (total + ' dosya')
-    : (filtered.length + ' / ' + total + ' dosya');
+    ? (total + unit)
+    : (filtered.length + ' / ' + total + (en ? ' files' : ' dosya'));
 
   if (filtered.length === 0) {
     empty.textContent = total === 0
-      ? 'Şipşak ile indirilmiş henüz bir dosya yok.'
-      : 'Arama veya filtreye uyan dosya bulunamadı.';
+      ? (en ? 'No files downloaded with Şipşak yet.' : 'Şipşak ile indirilmiş henüz bir dosya yok.')
+      : (en ? 'No files match your search or filter.' : 'Arama veya filtreye uyan dosya bulunamadı.');
     empty.classList.remove('hidden');
     return;
   }
@@ -2878,7 +3752,7 @@ function renderLibrary() {
     const thumb = document.createElement('div');
     thumb.className = 'lib-thumb';
     thumb.style.background = LIB_GRADS[libHash(item.file_name) % LIB_GRADS.length];
-    thumb.title = 'Oynat';
+    thumb.title = en ? 'Play' : 'Oynat';
     thumb.addEventListener('click', () => {
       libInvoke('open_media_file', { path: item.path }).catch((err) => libSetStatus(String(err), true));
     });
@@ -2932,7 +3806,7 @@ function renderLibrary() {
     const playBtn = document.createElement('button');
     playBtn.type = 'button';
     playBtn.className = 'lib-act';
-    playBtn.textContent = '▶ Oynat';
+    playBtn.textContent = en ? '▶ Play' : '▶ Oynat';
     playBtn.addEventListener('click', () => {
       libInvoke('open_media_file', { path: item.path }).catch((err) => libSetStatus(String(err), true));
     });
@@ -2940,7 +3814,7 @@ function renderLibrary() {
     const folderBtn = document.createElement('button');
     folderBtn.type = 'button';
     folderBtn.className = 'lib-act';
-    folderBtn.textContent = 'Klasör';
+    folderBtn.textContent = en ? 'Folder' : 'Klasör';
     folderBtn.addEventListener('click', () => {
       libInvoke('reveal_media_file', { path: item.path }).catch((err) => libSetStatus(String(err), true));
     });
@@ -2949,8 +3823,8 @@ function renderLibrary() {
     delBtn.type = 'button';
     delBtn.className = 'lib-act lib-act-del';
     const isArmed = libArmedPath === item.path;
-    delBtn.textContent = isArmed ? 'Emin misin?' : 'Sil';
-    delBtn.title = "Dosyayı Çöp Kutusu'na taşı";
+    delBtn.textContent = isArmed ? (en ? 'Sure?' : 'Emin misin?') : (en ? 'Delete' : 'Sil');
+    delBtn.title = en ? 'Move file to Recycle Bin' : "Dosyayı Çöp Kutusu'na taşı";
     if (isArmed) delBtn.classList.add('armed');
     delBtn.addEventListener('click', () => {
       if (libArmedPath !== item.path) {
@@ -3004,7 +3878,7 @@ async function loadLibrary(force) {
     libItems = (res && Array.isArray(res.items)) ? res.items : [];
     renderLibrary();
   } catch (err) {
-    libSetStatus('Kütüphane okunamadı: ' + err, true);
+    libSetStatus((appIsEn() ? 'Could not load library: ' : 'Kütüphane okunamadı: ') + err, true);
   } finally {
     libLoading = false;
   }
@@ -3118,7 +3992,7 @@ function extwRenderChips() {
     txt.textContent = b.name;
     btn.appendChild(dot);
     btn.appendChild(txt);
-    btn.title = extwInstalled.has(b.id) ? (b.name + ' (bilgisayarda bulundu)') : b.name;
+    btn.title = extwInstalled.has(b.id) ? (b.name + (appIsEn() ? ' (detected on PC)' : ' (bilgisayarda bulundu)')) : b.name;
     btn.addEventListener('click', () => extwSelectBrowser(b.id));
     wrap.appendChild(btn);
   });
@@ -3126,6 +4000,8 @@ function extwRenderChips() {
 
 function extwRenderTexts() {
   const b = extwGetBrowser();
+  const en = appIsEn();
+  const loc = (en && typeof EXTW_BROWSERS_EN !== 'undefined' && EXTW_BROWSERS_EN[b.id]) ? EXTW_BROWSERS_EN[b.id] : b;
   const urlInp = document.getElementById('extw-url-input');
   const openBtn = document.getElementById('extw-open-browser-btn');
   const openTitle = document.getElementById('extw-open-title');
@@ -3133,12 +4009,12 @@ function extwRenderTexts() {
   const step3Desc = document.getElementById('extw-step3-desc');
   const ffWarn = document.getElementById('extw-ff-warn');
   if (urlInp) urlInp.value = b.url;
-  if (openBtn) openBtn.textContent = b.openText;
-  if (openTitle) openTitle.textContent = b.name + ' eklenti sayfasını aç';
+  if (openBtn) openBtn.textContent = loc.openText;
+  if (openTitle) openTitle.textContent = en ? ('Open ' + b.name + ' extensions page') : (b.name + ' eklenti sayfasını aç');
   if (step3Title) step3Title.textContent = b.id === 'firefox'
-    ? 'Geçici Eklenti olarak manifest.json dosyasını seç'
-    : "Geliştirici Modu'nu aç ve klasör yolunu yapıştır";
-  if (step3Desc) step3Desc.innerHTML = b.devText + '<br />' + b.pasteText;
+    ? (en ? 'Select manifest.json as a temporary add-on' : 'Geçici Eklenti olarak manifest.json dosyasını seç')
+    : (en ? 'Enable Developer mode and paste the folder path' : "Geliştirici Modu'nu aç ve klasör yolunu yapıştır");
+  if (step3Desc) step3Desc.innerHTML = loc.devText + '<br />' + loc.pasteText;
   if (ffWarn) ffWarn.style.display = b.id === 'firefox' ? 'block' : 'none';
 }
 
@@ -3147,7 +4023,7 @@ function extwSelectBrowser(id) {
   extwRenderChips();
   extwRenderTexts();
   const urlMsg = document.getElementById('extw-url-msg');
-  if (urlMsg) { urlMsg.className = 'extw-msg'; urlMsg.textContent = 'Ana buton panodaki klasör yolunu silmez.'; }
+  if (urlMsg) { urlMsg.className = 'extw-msg'; urlMsg.textContent = appIsEn() ? 'The main button keeps the folder path on your clipboard.' : 'Ana buton panodaki klasör yolunu silmez.'; }
   extwPreparePath(false, false);
 }
 
@@ -3163,16 +4039,21 @@ async function extwPreparePath(copyPath, openExplorer) {
     extwLastPath = p;
     if (inp) inp.value = p;
     if (msg) {
+      const en = appIsEn();
       if (copyPath) {
         msg.className = 'extw-msg ok';
-        msg.textContent = 'Eklenti hazırlandı ve klasör yolu panoya kopyalandı (Ctrl+V ile yapıştırabilirsin).';
+        msg.textContent = en
+          ? 'Extension prepared and folder path copied to clipboard (paste with Ctrl+V).'
+          : 'Eklenti hazırlandı ve klasör yolu panoya kopyalandı (Ctrl+V ile yapıştırabilirsin).';
       } else {
         msg.className = 'extw-msg';
-        msg.textContent = 'Eklenti dosyaları hazır. Yolu kopyalamak için "Hazırla ve Yolu Kopyala"ya tıkla.';
+        msg.textContent = en
+          ? 'Extension files are ready. Click "Prepare & Copy Path" to copy the path.'
+          : 'Eklenti dosyaları hazır. Yolu kopyalamak için "Hazırla ve Yolu Kopyala"ya tıkla.';
       }
     }
   } catch (e) {
-    if (msg) { msg.className = 'extw-msg err'; msg.textContent = 'Hata: ' + String(e); }
+    if (msg) { msg.className = 'extw-msg err'; msg.textContent = (appIsEn() ? 'Error: ' : 'Hata: ') + String(e); }
   }
 }
 
@@ -3192,8 +4073,14 @@ async function extwOpenBrowser() {
   try {
     const res = await extwInvoke('open_browser_extensions', { browser: extwSelected });
     if (msg) {
+      const en = appIsEn();
+      const b = extwGetBrowser();
       msg.className = (res && res.launched) ? 'extw-msg ok' : 'extw-msg err';
-      msg.textContent = (res && res.message) || '';
+      msg.textContent = en
+        ? ((res && res.launched)
+          ? ('Opened ' + b.name + ' extensions page. Your clipboard folder path was kept intact.')
+          : ((res && res.message) || ('Could not launch ' + b.name + '.')))
+        : ((res && res.message) || '');
     }
   } catch (e) {
     if (msg) { msg.className = 'extw-msg err'; msg.textContent = String(e); }
@@ -3207,10 +4094,12 @@ async function extwCopyUrl() {
     await extwInvoke('copy_to_clipboard', { text: b.url });
     if (msg) {
       msg.className = 'extw-msg ok';
-      msg.textContent = '"' + b.url + '" panoya kopyalandı. Adres çubuğuna yapıştırıp Enter\'a bas (sonra 3. adımdaki butonla klasör yolunu tekrar kopyala).';
+      msg.textContent = appIsEn()
+        ? ('"' + b.url + '" copied. Paste it in the address bar and press Enter (then copy the folder path again in step 3).')
+        : ('"' + b.url + '" panoya kopyalandı. Adres çubuğuna yapıştırıp Enter\'a bas (sonra 3. adımdaki butonla klasör yolunu tekrar kopyala).');
     }
   } catch (e) {
-    if (msg) { msg.className = 'extw-msg err'; msg.textContent = 'Kopyalanamadı: ' + String(e); }
+    if (msg) { msg.className = 'extw-msg err'; msg.textContent = (appIsEn() ? 'Copy failed: ' : 'Kopyalanamadı: ') + String(e); }
   }
 }
 
@@ -3220,6 +4109,7 @@ async function openExtWizard(isAuto) {
   const cb = document.getElementById('extw-dont-show');
   if (cb) cb.checked = false;
   bd.classList.add('open');
+  if (typeof onbResetAndOpen === 'function') onbResetAndOpen();
 
   try {
     const found = await extwInvoke('detect_installed_browsers');
