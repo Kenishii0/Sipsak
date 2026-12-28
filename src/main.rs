@@ -19,7 +19,7 @@ use tauri::{AppHandle, Emitter, Manager, State, WindowEvent};
 
 
 const CREATE_NO_WINDOW: u32 = 0x08000000;
-const CURRENT_VERSION: &str = "1.12.41";
+const CURRENT_VERSION: &str = "1.12.42";
 const GITHUB_REPO: &str = "Kenishii0/Sipsak";
 const BRIDGE_ADDR: &str = "127.0.0.1:45820";
 const MAX_FINISHED_QUEUE_ITEMS: usize = 60;
@@ -139,6 +139,9 @@ struct QueueInner {
     active_id: Option<u64>,
     active_pid: Option<u32>,
     cancel_requested_id: Option<u64>,
+    history_opts: HashMap<u64, DownloadOptions>,
+    paused: bool,
+    paused_pids: Vec<u32>,
     next_id: u64,
 }
 
@@ -152,6 +155,9 @@ impl QueueInner {
             active_id: None,
             active_pid: None,
             cancel_requested_id: None,
+            history_opts: HashMap::new(),
+            paused: false,
+            paused_pids: Vec::new(),
             next_id: 1,
         }
     }
@@ -301,6 +307,131 @@ fn kill_process_tree(pid: u32) {
         .args(["/PID", &pid.to_string(), "/T", "/F"])
         .status();
 }
+
+#[cfg(windows)]
+mod win_pause {
+    use std::collections::{HashMap, HashSet, VecDeque};
+    use std::ffi::c_void;
+
+    const TH32CS_SNAPPROCESS: u32 = 0x0000_0002;
+    const PROCESS_SUSPEND_RESUME: u32 = 0x0800;
+    const INVALID_HANDLE_VALUE: *mut c_void = -1isize as *mut c_void;
+
+    #[repr(C)]
+    struct ProcessEntry32W {
+        dw_size: u32,
+        cnt_usage: u32,
+        th32_process_id: u32,
+        th32_default_heap_id: usize,
+        th32_module_id: u32,
+        cnt_threads: u32,
+        th32_parent_process_id: u32,
+        pc_pri_class_base: i32,
+        dw_flags: u32,
+        sz_exe_file: [u16; 260],
+    }
+
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn CreateToolhelp32Snapshot(dw_flags: u32, th32_process_id: u32) -> *mut c_void;
+        fn Process32FirstW(h_snapshot: *mut c_void, lppe: *mut ProcessEntry32W) -> i32;
+        fn Process32NextW(h_snapshot: *mut c_void, lppe: *mut ProcessEntry32W) -> i32;
+        fn OpenProcess(dw_desired_access: u32, b_inherit_handle: i32, dw_process_id: u32) -> *mut c_void;
+        fn CloseHandle(h_object: *mut c_void) -> i32;
+        fn GetModuleHandleA(lp_module_name: *const u8) -> *mut c_void;
+        fn GetProcAddress(h_module: *mut c_void, lp_proc_name: *const u8) -> *mut c_void;
+    }
+
+    type NtProcFn = unsafe extern "system" fn(*mut c_void) -> i32;
+
+    fn get_nt_fn(name: &[u8]) -> Option<NtProcFn> {
+        unsafe {
+            let h = GetModuleHandleA(b"ntdll.dll\0".as_ptr());
+            if h.is_null() { return None; }
+            let p = GetProcAddress(h, name.as_ptr());
+            if p.is_null() { return None; }
+            Some(std::mem::transmute::<*mut c_void, NtProcFn>(p))
+        }
+    }
+
+    fn collect_tree_pids(root_pid: u32) -> Vec<u32> {
+        if root_pid == 0 { return Vec::new(); }
+        let mut children: HashMap<u32, Vec<u32>> = HashMap::new();
+        unsafe {
+            let snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+            if !snap.is_null() && snap != INVALID_HANDLE_VALUE {
+                let mut entry: ProcessEntry32W = std::mem::zeroed();
+                entry.dw_size = std::mem::size_of::<ProcessEntry32W>() as u32;
+                let mut ok = Process32FirstW(snap, &mut entry);
+                while ok != 0 {
+                    children.entry(entry.th32_parent_process_id).or_default().push(entry.th32_process_id);
+                    ok = Process32NextW(snap, &mut entry);
+                }
+                CloseHandle(snap);
+            }
+        }
+        let mut out = Vec::new();
+        let mut seen = HashSet::new();
+        let mut q = VecDeque::new();
+        q.push_back(root_pid);
+        seen.insert(root_pid);
+        while let Some(pid) = q.pop_front() {
+            out.push(pid);
+            if let Some(list) = children.get(&pid) {
+                for &child in list {
+                    if seen.insert(child) { q.push_back(child); }
+                }
+            }
+        }
+        out
+    }
+
+    pub fn suspend_tree(root_pid: u32) -> Vec<u32> {
+        let Some(nt_suspend) = get_nt_fn(b"NtSuspendProcess\0") else { return Vec::new(); };
+        let mut suspended = Vec::new();
+        for pid in collect_tree_pids(root_pid) {
+            unsafe {
+                let h = OpenProcess(PROCESS_SUSPEND_RESUME, 0, pid);
+                if !h.is_null() {
+                    if nt_suspend(h) >= 0 { suspended.push(pid); }
+                    CloseHandle(h);
+                }
+            }
+        }
+        suspended
+    }
+
+    pub fn resume_pids(pids: &[u32]) {
+        let Some(nt_resume) = get_nt_fn(b"NtResumeProcess\0") else { return; };
+        for &pid in pids {
+            if pid == 0 { continue; }
+            unsafe {
+                let h = OpenProcess(PROCESS_SUSPEND_RESUME, 0, pid);
+                if !h.is_null() {
+                    let _ = nt_resume(h);
+                    CloseHandle(h);
+                }
+            }
+        }
+    }
+
+    pub fn resume_tree(root_pid: u32) {
+        resume_pids(&collect_tree_pids(root_pid));
+    }
+}
+
+#[cfg(windows)]
+fn suspend_process_tree(pid: u32) -> Vec<u32> { win_pause::suspend_tree(pid) }
+#[cfg(windows)]
+fn resume_process_tree(pid: u32) { win_pause::resume_tree(pid) }
+#[cfg(windows)]
+fn resume_process_pids(pids: &[u32]) { win_pause::resume_pids(pids) }
+#[cfg(not(windows))]
+fn suspend_process_tree(_pid: u32) -> Vec<u32> { Vec::new() }
+#[cfg(not(windows))]
+fn resume_process_tree(_pid: u32) {}
+#[cfg(not(windows))]
+fn resume_process_pids(_pids: &[u32]) {}
 
 fn app_data_dir() -> PathBuf {
     std::env::var("LOCALAPPDATA")
@@ -930,13 +1061,35 @@ fn is_job_cancelled(queue: &SharedQueue, job_id: u64) -> bool {
 }
 
 fn set_active_pid(queue: &SharedQueue, job_id: u64, pid: Option<u32>) -> bool {
-    if let Ok(mut g) = queue.inner.lock() {
+    let (cancelled, should_suspend) = if let Ok(mut g) = queue.inner.lock() {
         if g.active_id == Some(job_id) {
             g.active_pid = pid;
+            if pid.is_none() { g.paused_pids.clear(); }
         }
-        return g.cancel_requested_id == Some(job_id);
+        let c = g.cancel_requested_id == Some(job_id);
+        let s = !c && g.paused && g.active_id == Some(job_id);
+        (c, s)
+    } else {
+        (false, false)
+    };
+    if should_suspend {
+        if let Some(p) = pid {
+            if p > 0 {
+                let suspended = suspend_process_tree(p);
+                if let Ok(mut g) = queue.inner.lock() {
+                    if g.paused && g.active_id == Some(job_id) && g.active_pid == Some(p) {
+                        for sp in suspended {
+                            if !g.paused_pids.contains(&sp) { g.paused_pids.push(sp); }
+                        }
+                    } else {
+                        drop(g);
+                        resume_process_pids(&suspended);
+                    }
+                }
+            }
+        }
     }
-    false
+    cancelled
 }
 
 fn update_job_progress(
@@ -3945,6 +4098,7 @@ fn enqueue_job(
             None
         };
 
+        q.history_opts.insert(id, opts.clone());
         q.items.push(item.clone());
         q.pending.push_back(id);
         q.jobs.insert(id, opts);
@@ -3969,7 +4123,7 @@ fn start_queue_worker(app: AppHandle, bridge: SharedBridgeStatus, queue: SharedQ
                 Ok(g) => g,
                 Err(_) => break,
             };
-            while q.pending.is_empty() {
+            while q.pending.is_empty() || q.paused {
                 q = match queue.cvar.wait(q) {
                     Ok(g) => g,
                     Err(_) => return,
@@ -3999,6 +4153,7 @@ fn start_queue_worker(app: AppHandle, bridge: SharedBridgeStatus, queue: SharedQ
             }
             q.active_id = Some(id);
             q.active_pid = None;
+            q.paused_pids.clear();
             q.cancel_requested_id = None;
             let waiter = q.waiters.remove(&id);
             let q_len = q.pending.len();
@@ -4030,6 +4185,7 @@ fn start_queue_worker(app: AppHandle, bridge: SharedBridgeStatus, queue: SharedQ
             let was_cancelled = q.cancel_requested_id == Some(job_id);
             q.active_id = None;
             q.active_pid = None;
+            q.paused_pids.clear();
             q.cancel_requested_id = None;
 
             let final_res = if was_cancelled {
@@ -4074,16 +4230,21 @@ fn start_queue_worker(app: AppHandle, bridge: SharedBridgeStatus, queue: SharedQ
                 .count();
             if finished_count > MAX_FINISHED_QUEUE_ITEMS {
                 let mut to_remove = finished_count - MAX_FINISHED_QUEUE_ITEMS;
+                let mut pruned_ids: Vec<u64> = Vec::new();
                 q.items.retain(|it| {
                     if to_remove > 0
                         && matches!(it.status.as_str(), "done" | "error" | "cancelled")
                     {
+                        pruned_ids.push(it.id);
                         to_remove -= 1;
                         false
                     } else {
                         true
                     }
                 });
+                for pid in pruned_ids {
+                    q.history_opts.remove(&pid);
+                }
             }
 
             let q_len = q.pending.len();
@@ -4804,7 +4965,7 @@ fn cancel_queue_item(
     id: u64,
 ) -> Result<String, String> {
     enum CancelAction {
-        KillActive(u32),
+        KillActive(u32, Vec<u32>),
         RemovedQueued(Option<SyncSender<Result<String, String>>>, usize),
         NotFound,
     }
@@ -4820,7 +4981,8 @@ fn cancel_queue_item(
                 it.stage = "İptal ediliyor...".to_string();
             }
             let pid = q.active_pid.unwrap_or(0);
-            (CancelAction::KillActive(pid), Some(q.items.clone()))
+            let paused_pids = std::mem::take(&mut q.paused_pids);
+            (CancelAction::KillActive(pid, paused_pids), Some(q.items.clone()))
         } else if q.items.iter().any(|it| it.id == id && it.status == "queued") {
             q.pending.retain(|&x| x != id);
             q.jobs.remove(&id);
@@ -4844,8 +5006,10 @@ fn cancel_queue_item(
     }
 
     match action {
-        CancelAction::KillActive(pid) => {
+        CancelAction::KillActive(pid, paused_pids) => {
+            resume_process_pids(&paused_pids);
             if pid > 0 {
+                resume_process_tree(pid);
                 kill_process_tree(pid);
             }
             Ok("Aktif indirme iptal ediliyor...".to_string())
@@ -4875,6 +5039,7 @@ fn remove_queue_item(app: AppHandle, queue: State<'_, SharedQueue>, id: u64) -> 
         }
         q.pending.retain(|&x| x != id);
         q.jobs.remove(&id);
+        q.history_opts.remove(&id);
         q.items.retain(|it| it.id != id);
         q.items.clone()
     };
@@ -4886,6 +5051,13 @@ fn remove_queue_item(app: AppHandle, queue: State<'_, SharedQueue>, id: u64) -> 
 fn clear_finished_queue(app: AppHandle, queue: State<'_, SharedQueue>) {
     let snap = {
         if let Ok(mut q) = queue.inner.lock() {
+            let removed: Vec<u64> = q
+                .items
+                .iter()
+                .filter(|it| matches!(it.status.as_str(), "done" | "error" | "cancelled"))
+                .map(|it| it.id)
+                .collect();
+            for rid in removed { q.history_opts.remove(&rid); }
             q.items
                 .retain(|it| !matches!(it.status.as_str(), "done" | "error" | "cancelled"));
             Some(q.items.clone())
@@ -4896,6 +5068,91 @@ fn clear_finished_queue(app: AppHandle, queue: State<'_, SharedQueue>) {
     if let Some(items) = snap {
         emit_queue_snapshot(&app, &items);
     }
+}
+
+#[tauri::command]
+fn get_queue_paused(queue: State<'_, SharedQueue>) -> bool {
+    queue.inner.lock().map(|g| g.paused).unwrap_or(false)
+}
+
+#[tauri::command]
+fn toggle_queue_pause(app: AppHandle, queue: State<'_, SharedQueue>) -> Result<bool, String> {
+    use tauri::Emitter;
+    let (next_paused, active_id, active_pid, paused_pids, snap) = {
+        let mut q = queue.inner.lock().map_err(|_| "Kuyruk kilidi alinamadi.".to_string())?;
+        let next = !q.paused;
+        q.paused = next;
+        if let Some(aid) = q.active_id {
+            if let Some(it) = q.items.iter_mut().find(|it| it.id == aid) {
+                if next {
+                    it.stage = "Duraklat?ld?".to_string();
+                    it.speed = "-".to_string();
+                } else {
+                    it.stage = "S?rd?r?l?yor...".to_string();
+                }
+            }
+        }
+        let prev_paused = if next { Vec::new() } else { std::mem::take(&mut q.paused_pids) };
+        (next, q.active_id, q.active_pid, prev_paused, q.items.clone())
+    };
+
+    if next_paused {
+        if let (Some(aid), Some(pid)) = (active_id, active_pid) {
+            if pid > 0 {
+                let suspended = suspend_process_tree(pid);
+                if let Ok(mut q) = queue.inner.lock() {
+                    if q.paused && q.active_id == Some(aid) && q.active_pid == Some(pid) {
+                        q.paused_pids = suspended;
+                    } else {
+                        drop(q);
+                        resume_process_pids(&suspended);
+                    }
+                }
+            }
+        }
+    } else {
+        resume_process_pids(&paused_pids);
+        if let Some(pid) = active_pid {
+            if pid > 0 { resume_process_tree(pid); }
+        }
+        queue.cvar.notify_all();
+    }
+
+    emit_queue_snapshot(&app, &snap);
+    let _ = app.emit("queue-paused", next_paused);
+    Ok(next_paused)
+}
+
+#[tauri::command]
+fn retry_queue_item(
+    app: AppHandle,
+    queue: State<'_, SharedQueue>,
+    bridge: State<'_, SharedBridgeStatus>,
+    id: u64,
+) -> Result<QueueItem, String> {
+    let opts = {
+        let q = queue.inner.lock().map_err(|_| "Kuyruk kilidi alinamadi.".to_string())?;
+        let ok = q.items.iter().any(|it| it.id == id && matches!(it.status.as_str(), "error" | "cancelled"));
+        if !ok {
+            return Err("Yaln?zca hatal? veya iptal edilen indirmeler tekrar denenebilir.".to_string());
+        }
+        q.history_opts
+            .get(&id)
+            .cloned()
+            .ok_or_else(|| "Orijinal ayarlar bulunamad?; linki yeniden ekle.".to_string())?
+    };
+    let (item, _) = enqueue_job(&app, queue.inner(), bridge.inner(), opts, false)?;
+    let snap = if let Ok(mut q) = queue.inner.lock() {
+        q.items.retain(|it| it.id != id);
+        q.history_opts.remove(&id);
+        Some(q.items.clone())
+    } else {
+        None
+    };
+    if let Some(items) = snap {
+        emit_queue_snapshot(&app, &items);
+    }
+    Ok(item)
 }
 
 #[tauri::command]
@@ -6699,6 +6956,9 @@ fn main() {
             cancel_queue_item,
             remove_queue_item,
             clear_finished_queue,
+            get_queue_paused,
+            toggle_queue_pause,
+            retry_queue_item,
             download_local,
             open_downloads,
             prepare_extension,

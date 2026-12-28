@@ -1,0 +1,2879 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Şipşak</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --bg: #131826;
+    --side: #131826;
+    --panel: #1a2133;
+    --input: #131826;
+    --border: #303a55;
+    --active-nav: #26304a;
+    --text: #eef1f8;
+    --muted: #a9b1c6;
+    --accent: #7aa7ff;
+    --accent-hover: #90b6ff;
+    --accent-fg: #0d1220;
+    --accent-soft: rgba(122, 167, 255, 0.14);
+    --ok: #5fd3a3;
+    --err: #f87171;
+    --r-btn: 10px;
+    --r-row: 12px;
+    --r-panel: 16px;
+  }
+
+  /* Kalıcı İndirilenler Kütüphanesi (Geçmiş) */
+  .lib-head {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .lib-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 12px;
+    flex-wrap: wrap;
+  }
+  .lib-search {
+    flex: 1 1 220px;
+    min-width: 180px;
+    height: 38px;
+    padding: 0 13px;
+    border-radius: var(--r-btn);
+    border: 1px solid var(--border);
+    background: var(--input);
+    color: var(--text);
+    font-size: 13.5px;
+    outline: none;
+    transition: border-color 0.16s ease;
+  }
+  .lib-search:focus {
+    border-color: var(--accent);
+  }
+  .lib-search::placeholder {
+    color: var(--muted);
+    opacity: 0.78;
+  }
+  .lib-filters {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+  .lib-pill {
+    height: 36px;
+    padding: 0 14px;
+    border-radius: var(--r-btn);
+    border: 1px solid var(--border);
+    background: var(--panel);
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  }
+  .lib-pill:hover {
+    border-color: var(--accent);
+  }
+  .lib-pill.active {
+    background: var(--accent);
+    border-color: transparent;
+    color: var(--accent-fg);
+  }
+  .lib-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+    margin-top: 14px;
+  }
+  @media (max-width: 940px) {
+    .lib-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (max-width: 620px) {
+    .lib-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+  .lib-card {
+    display: flex;
+    flex-direction: column;
+    border-radius: 14px;
+    overflow: hidden;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    transition: border-color 0.16s ease, transform 0.16s ease;
+  }
+  .lib-card:hover {
+    border-color: rgba(122, 167, 255, 0.45);
+    transform: translateY(-1px);
+  }
+  .lib-thumb {
+    position: relative;
+    aspect-ratio: 16 / 9;
+    width: 100%;
+    overflow: hidden;
+    background: #25203a;
+    cursor: pointer;
+  }
+  .lib-thumb-blur {
+    position: absolute;
+    inset: -12px;
+    width: calc(100% + 24px);
+    height: calc(100% + 24px);
+    object-fit: cover;
+    filter: blur(16px) brightness(0.45);
+    pointer-events: none;
+  }
+  .lib-thumb-img {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    z-index: 1;
+    transition: transform 0.2s ease;
+  }
+  .lib-thumb-img.lib-contain {
+    object-fit: contain;
+  }
+  .lib-card:hover .lib-thumb-img {
+    transform: scale(1.02);
+  }
+  .lib-thumb-scrim {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    pointer-events: none;
+    background: linear-gradient(to top, rgba(0, 0, 0, 0.72) 0%, rgba(0, 0, 0, 0.12) 45%, transparent 100%);
+  }
+  .lib-badge-kind,
+  .lib-badge-dur {
+    position: absolute;
+    bottom: 8px;
+    z-index: 3;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: #f4f6fb;
+    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.75);
+    pointer-events: none;
+  }
+  .lib-badge-kind {
+    left: 10px;
+  }
+  .lib-badge-dur {
+    right: 10px;
+    font-variant-numeric: tabular-nums;
+  }
+  .lib-body {
+    display: flex;
+    flex-direction: column;
+    padding: 11px 12px 12px;
+    gap: 3px;
+    flex: 1;
+  }
+  .lib-title {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .lib-meta {
+    font-size: 12px;
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .lib-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 9px;
+  }
+  .lib-act {
+    height: 30px;
+    padding: 0 10px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: rgba(255, 255, 255, 0.04);
+    color: var(--text);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    white-space: nowrap;
+    transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+  }
+  .lib-act:hover {
+    background: rgba(255, 255, 255, 0.09);
+    border-color: rgba(122, 167, 255, 0.45);
+  }
+  .lib-act-del {
+    margin-left: auto;
+    color: var(--err);
+    border-color: rgba(248, 113, 113, 0.28);
+    background: rgba(248, 113, 113, 0.06);
+  }
+  .lib-act-del:hover {
+    background: rgba(248, 113, 113, 0.16);
+    border-color: rgba(248, 113, 113, 0.55);
+  }
+  .lib-act-del.armed {
+    background: var(--err);
+    border-color: var(--err);
+    color: #0d1220;
+  }
+  .lib-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-top: 14px;
+    font-size: 12.5px;
+    color: var(--muted);
+  }
+  .lib-refresh-btn {
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 600;
+    height: 28px;
+    padding: 0 10px;
+    border-radius: 8px;
+    cursor: pointer;
+  }
+  .lib-refresh-btn:hover {
+    color: var(--text);
+    border-color: var(--accent);
+  }
+  .lib-empty {
+    margin-top: 14px;
+    padding: 20px;
+    border-radius: 14px;
+    border: 1px solid var(--border);
+    background: var(--panel);
+    color: var(--muted);
+    font-size: 13.5px;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    font-family: "Manrope", system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+
+  html, body {
+    height: 100%;
+    width: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-size: 14px;
+    overflow: hidden;
+  }
+
+  .shell {
+    display: flex;
+    height: 100vh;
+    width: 100vw;
+    overflow: hidden;
+  }
+
+  /* Sol Menü (210px) */
+  .sidebar {
+    width: 210px;
+    min-width: 210px;
+    flex-shrink: 0;
+    background: var(--side);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    padding: 20px 14px 16px;
+    gap: 6px;
+    overflow-y: auto;
+  }
+
+  .brand {
+    padding: 4px 10px 18px;
+    font-size: 16px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    color: var(--text);
+  }
+
+  /* İlk açılış eklenti kurulum rehberi */
+  .extw-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    background: rgba(7, 10, 18, 0.80);
+    backdrop-filter: blur(6px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 18px;
+  }
+  .extw-backdrop.open { display: flex; }
+
+  .extw-card {
+    width: min(650px, 100%);
+    max-height: 92vh;
+    overflow-y: auto;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    padding: 20px 22px 18px;
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.62);
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .extw-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .extw-title {
+    font-size: 18px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    color: var(--text);
+  }
+  .extw-sub {
+    margin-top: 3px;
+    font-size: 13px;
+    color: var(--muted);
+    line-height: 1.45;
+  }
+  .extw-close {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    width: 32px;
+    height: 32px;
+    border-radius: 9px;
+    font-size: 18px;
+    line-height: 1;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .extw-close:hover { background: var(--active-nav); color: var(--text); }
+
+  .extw-section-lbl {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--muted);
+    margin-bottom: 6px;
+  }
+  .extw-browsers {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+  }
+  .extw-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 12px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--input);
+    color: var(--text);
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: border-color 0.14s, background 0.14s;
+  }
+  .extw-chip:hover { background: var(--active-nav); }
+  .extw-chip.active {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    color: var(--text);
+  }
+  .extw-chip-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--ok);
+    display: none;
+  }
+  .extw-chip.installed .extw-chip-dot { display: inline-block; }
+
+  .extw-step {
+    background: rgba(19, 24, 38, 0.72);
+    border: 1px solid var(--border);
+    border-radius: 13px;
+    padding: 12px 14px;
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+  }
+  .extw-step-num {
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: var(--accent-soft);
+    color: var(--accent);
+    border: 1px solid rgba(122, 167, 255, 0.35);
+    font-size: 12.5px;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    margin-top: 1px;
+  }
+  .extw-step-body {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .extw-step-title {
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--text);
+  }
+  .extw-step-desc {
+    font-size: 12.5px;
+    color: var(--muted);
+    line-height: 1.48;
+  }
+  .extw-step-desc b { color: var(--text); font-weight: 700; }
+  .extw-kbd {
+    display: inline-block;
+    padding: 1px 6px;
+    border-radius: 5px;
+    border: 1px solid var(--border);
+    background: var(--active-nav);
+    color: var(--text);
+    font-family: Consolas, monospace;
+    font-size: 11.5px;
+    font-weight: 700;
+  }
+  .extw-path-row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .extw-path-input {
+    flex: 1;
+    min-width: 210px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    color: var(--text);
+    padding: 7px 10px;
+    font-family: Consolas, "Cascadia Mono", monospace;
+    font-size: 12px;
+    outline: none;
+  }
+  .extw-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 7px 12px;
+    border-radius: 9px;
+    border: 1px solid var(--border);
+    background: var(--active-nav);
+    color: var(--text);
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background 0.14s, border-color 0.14s;
+  }
+  .extw-btn:hover { border-color: var(--accent); }
+  .extw-btn-primary {
+    background: var(--accent);
+    color: var(--accent-fg);
+    border-color: var(--accent);
+    font-weight: 700;
+  }
+  .extw-btn-primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+  .extw-btn-ok {
+    background: var(--ok);
+    color: #091c15;
+    border-color: var(--ok);
+    font-weight: 700;
+  }
+  .extw-btn-ok:hover { filter: brightness(1.05); }
+
+  .extw-msg {
+    font-size: 12px;
+    color: var(--muted);
+    line-height: 1.4;
+    min-height: 1em;
+  }
+  .extw-msg.ok { color: var(--ok); }
+  .extw-msg.err { color: var(--err); }
+  .extw-warn {
+    font-size: 12px;
+    color: #fcd34d;
+    background: rgba(251, 191, 36, 0.10);
+    border: 1px solid rgba(251, 191, 36, 0.30);
+    border-radius: 9px;
+    padding: 7px 10px;
+    line-height: 1.42;
+  }
+
+  .extw-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    border-top: 1px solid var(--border);
+    padding-top: 12px;
+  }
+  .extw-check {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12.5px;
+    color: var(--muted);
+    cursor: pointer;
+    user-select: none;
+  }
+  .extw-check input {
+    width: 15px;
+    height: 15px;
+    accent-color: var(--accent);
+    cursor: pointer;
+  }
+  .extw-foot-btns {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+
+  .nav-btn {
+    width: 100%;
+    text-align: left;
+    padding: 11px 12px;
+    border-radius: var(--r-btn);
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--muted);
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    transition: background 0.15s ease, color 0.15s ease;
+    white-space: nowrap;
+  }
+
+  .nav-btn:hover {
+    background: var(--accent-soft);
+    color: var(--text);
+  }
+
+  .nav-btn.active {
+    background: var(--active-nav);
+    color: var(--text);
+  }
+
+  .badge {
+    background: #ef4444;
+    color: #fff;
+    font-size: 10px;
+    font-weight: 700;
+    padding: 2px 6px;
+    border-radius: 999px;
+  }
+
+  .side-footer {
+    margin-top: auto;
+    padding: 12px 10px 0;
+    border-top: 1px solid var(--border);
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  /* Ana Alan */
+  .main {
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    overflow-y: auto;
+    background: var(--bg);
+  }
+
+  .page {
+    display: none;
+    padding: 26px 30px 32px;
+    max-width: 820px;
+    width: 100%;
+    margin: 0 auto;
+    flex-direction: column;
+    gap: 18px;
+  }
+
+  .page.active {
+    display: flex;
+  }
+
+  h1.title {
+    font-size: 28px;
+    font-weight: 800;
+    letter-spacing: -0.025em;
+    line-height: 1.2;
+    color: var(--text);
+  }
+
+  .subtitle {
+    font-size: 14px;
+    color: var(--muted);
+    margin-top: 4px;
+  }
+
+  /* 2px Vurgulu Link Kutusu */
+  .url-box {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: var(--panel);
+    border: 2px solid var(--accent);
+    border-radius: var(--r-panel);
+    padding: 8px 8px 8px 16px;
+  }
+
+  .url-box input[type="text"] {
+    flex: 1;
+    min-width: 0;
+    background: transparent;
+    border: none;
+    outline: none;
+    color: var(--text);
+    font-size: 14px;
+    padding: 8px 0;
+  }
+
+  .url-box input[type="text"]::placeholder {
+    color: var(--muted);
+  }
+
+  /* Önizleme Kartı */
+  .preview-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--r-panel);
+    padding: 16px;
+    display: flex;
+    align-items: center;
+    gap: 18px;
+  }
+
+  .preview-thumb {
+    width: 210px;
+    height: 118px;
+    flex-shrink: 0;
+    border-radius: var(--r-row);
+    background: var(--active-nav);
+    border: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 500;
+    overflow: hidden;
+  }
+
+  .preview-info {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .preview-title {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .preview-meta {
+    font-size: 13px;
+    color: var(--muted);
+    margin-bottom: 6px;
+  }
+
+  .seg {
+    display: inline-flex;
+    align-self: flex-start;
+    background: var(--input);
+    border: 1px solid var(--border);
+    border-radius: var(--r-btn);
+    padding: 4px;
+    gap: 4px;
+  }
+
+  .seg button {
+    padding: 7px 16px;
+    border: none;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease;
+    white-space: nowrap;
+  }
+
+  .seg button:hover { color: var(--text); }
+  .seg button.active {
+    background: var(--accent);
+    color: var(--accent-fg);
+    font-weight: 700;
+  }
+
+  /* Seçim Satırı */
+  .opts-row {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .opts-row.compact {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  label.fld {
+    display: block;
+    font-size: 13px;
+    color: var(--muted);
+    font-weight: 600;
+    margin-bottom: 6px;
+  }
+
+  select, input[type="number"].std-input {
+    width: 100%;
+    padding: 10px 12px;
+    border-radius: var(--r-btn);
+    border: 1px solid var(--border);
+    background: var(--panel);
+    color: var(--text);
+    font-size: 13.5px;
+    outline: none;
+    transition: border-color 0.15s ease;
+  }
+
+  select:focus, input[type="number"].std-input:focus {
+    border-color: var(--accent);
+  }
+
+  /* Sıkıştırma Paneli */
+  .compress-box {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--r-panel);
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .compress-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .switch-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: 700;
+  }
+
+  .switch-label input {
+    width: 18px;
+    height: 18px;
+    accent-color: var(--accent);
+    cursor: pointer;
+  }
+
+  .compress-grid {
+    display: grid;
+    grid-template-columns: 1.35fr 1fr 0.85fr;
+    gap: 12px;
+    align-items: end;
+  }
+  .cmp-quality-box {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 9px 12px;
+    border-radius: var(--r-btn);
+    border: 1px solid var(--border);
+    background: var(--input);
+    font-size: 12.5px;
+    line-height: 1.4;
+    color: var(--muted);
+  }
+  .cmp-quality-box.good { border-color: rgba(95, 211, 163, 0.45); background: rgba(95, 211, 163, 0.08); color: #b7f5d8; }
+  .cmp-quality-box.mid  { border-color: rgba(251, 191, 36, 0.45); background: rgba(251, 191, 36, 0.08); color: #fde68a; }
+  .cmp-quality-box.bad  { border-color: rgba(248, 113, 113, 0.55); background: rgba(248, 113, 113, 0.10); color: #fecaca; }
+  .cmp-quality-box.high { border-color: rgba(122, 167, 255, 0.42); background: rgba(122, 167, 255, 0.08); color: #cfe0ff; }
+  .cmp-quality-text b { color: inherit; font-weight: 700; }
+  .cmp-apply-btn {
+    padding: 5px 10px;
+    border-radius: 8px;
+    border: 1px solid currentColor;
+    background: transparent;
+    color: inherit;
+    font-size: 11.5px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .cmp-apply-btn:hover { background: rgba(255, 255, 255, 0.1); }
+
+  /* Butonlar */
+  .btn {
+    padding: 10px 18px;
+    border-radius: var(--r-btn);
+    border: 1px solid var(--border);
+    background: var(--border);
+    color: var(--text);
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: filter 0.15s ease, transform 0.1s ease;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .btn:hover { filter: brightness(1.08); }
+  .btn:active { transform: scale(0.985); }
+  .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+
+  .btn-sm {
+    padding: 5px 10px;
+    font-size: 12px;
+    border-radius: 8px;
+  }
+
+  .btn-primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--accent-fg);
+    font-weight: 700;
+  }
+
+  .btn-dl {
+    width: 100%;
+    padding: 13px 20px;
+    font-size: 15px;
+    font-weight: 800;
+  }
+
+  /* Kuyruk */
+  .queue-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 4px;
+  }
+
+  .queue-head h2 {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--text);
+  }
+
+  .link-btn {
+    background: none;
+    border: none;
+    color: var(--accent);
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: underline;
+    cursor: pointer;
+  }
+
+  .queue-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .queue-item {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--r-row);
+    padding: 13px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+  }
+
+  .queue-item-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    font-size: 13.5px;
+  }
+
+  .queue-name {
+    font-weight: 700;
+    color: var(--text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .queue-meta {
+    color: var(--muted);
+    font-size: 12.5px;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .queue-meta.done { color: var(--ok); font-weight: 600; }
+  .queue-meta.err { color: var(--err); font-weight: 600; }
+
+  .progress-track {
+    width: 100%;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--active-nav);
+    overflow: hidden;
+  }
+
+  .progress-fill {
+    height: 100%;
+    width: 0%;
+    border-radius: 999px;
+    background: var(--accent);
+    transition: width 0.2s ease;
+  }
+
+  .progress-fill.done { background: var(--ok); }
+  .progress-fill.err { background: var(--err); }
+
+  /* Paneller */
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--r-panel);
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .panel h3 { font-size: 15px; font-weight: 700; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+
+  .theme-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(105px, 1fr));
+    gap: 8px;
+  }
+
+  .theme-chip {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 11px;
+    border-radius: var(--r-btn);
+    border: 1px solid var(--border);
+    background: var(--input);
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .theme-chip.active {
+    border: 2px solid var(--accent);
+    background: var(--active-nav);
+    padding: 8px 10px;
+  }
+
+  .theme-dot {
+    width: 14px;
+    height: 14px;
+    border-radius: 999px;
+    flex-shrink: 0;
+    border: 1px solid rgba(128, 128, 128, 0.35);
+  }
+
+  .color-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .color-pick {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    border-radius: var(--r-btn);
+    border: 1px solid var(--border);
+    background: var(--input);
+  }
+
+  .color-pick input[type="color"] {
+    width: 34px;
+    height: 28px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: transparent;
+    cursor: pointer;
+    padding: 0;
+  }
+
+  .color-hex {
+    font-family: Consolas, monospace;
+    font-size: 12.5px;
+    color: var(--muted);
+    text-transform: uppercase;
+  }
+
+  .notes-box {
+    background: var(--input);
+    border: 1px solid var(--border);
+    border-radius: var(--r-btn);
+    padding: 12px;
+    font-size: 13px;
+    color: var(--text);
+    white-space: pre-wrap;
+    line-height: 1.5;
+  }
+
+  .status {
+    font-size: 13px;
+    color: var(--muted);
+    white-space: pre-wrap;
+    word-break: break-word;
+    line-height: 1.45;
+  }
+
+  .status.ok { color: var(--ok); }
+  .status.err { color: var(--err); }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<div class="shell">
+  <aside class="sidebar">
+    <div class="brand" style="display:flex;align-items:center;gap:9px;"><img src="sipsak-logo.png" alt="Şipşak" style="width:28px;height:28px;object-fit:contain;border-radius:7px;flex-shrink:0;filter:drop-shadow(0 2px 6px rgba(0,0,0,0.35));" /><span>Şipşak</span></div>
+
+    <button class="nav-btn active" data-tab="local" onclick="openTab('local')">İndir</button>
+    <button class="nav-btn" data-tab="history" onclick="openTab('history')">Geçmiş</button>
+    <button class="nav-btn" data-tab="ext" onclick="openTab('ext')">Tarayıcı eklentisi</button>
+    <button class="nav-btn" data-tab="settings" onclick="openTab('settings')">
+      <span>Ayarlar</span>
+      <span id="upd-badge" class="badge hidden">YENİ</span>
+    </button>
+
+    <div class="side-footer">
+      <button type="button" id="side-upd-restart-btn" class="btn btn-primary hidden" style="width:100%;margin-bottom:8px;font-size:12px;padding:7px 10px;" onclick="restartAndUpdate()">Yeniden başlat ve güncelle</button>
+      <div id="side-upd-info" class="hidden" style="font-size:11px;color:var(--muted);margin-bottom:6px;line-height:1.35;"></div>
+      <span id="ver-label">v1.12.4</span>
+    </div>
+  </aside>
+
+  <main class="main">
+    <!-- İndir -->
+    <section class="page active" id="tab-local">
+      <h1 class="title">Linki yapıştır, gerisi hazır</h1>
+
+      <div class="url-box">
+        <input type="text" id="url" placeholder="YouTube, TikTok, Instagram, X, Reddit linki veya oynatma listesi" />
+        <button class="btn" onclick="pasteUrl()">Yapıştır</button>
+      </div>
+
+      <div class="preview-card">
+        <div class="preview-thumb" id="preview-thumb">Video önizlemesi</div>
+        <div class="preview-info">
+          <div class="preview-title" id="preview-title">Video linki yapıştır</div>
+          <div class="preview-meta" id="preview-meta">Önizleme bilgileri sonraki adımda eklenecek</div>
+          <div class="seg">
+            <button id="m-video" class="active" onclick="setMode('video')">Video</button>
+            <button id="m-audio" onclick="setMode('audio')">Ses</button>
+            <button id="m-gif" onclick="setMode('gif')">GIF</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="opts-grid" class="opts-row">
+        <div id="quality-wrap">
+          <label class="fld">Kalite</label>
+          <select id="quality">
+            <option value="best">En İyi (Orijinal / 2K-4K)</option>
+            <option value="2160">4K (2160p)</option>
+            <option value="1440">2K (1440p)</option>
+            <option value="1080" selected>1080p H.264</option>
+            <option value="720">720p HD</option>
+            <option value="480">480p</option>
+            <option value="360">360p</option>
+          </select>
+        </div>
+
+        <div id="audio-wrap" class="hidden">
+          <label class="fld">Ses Kalitesi</label>
+          <select id="bitrate">
+            <option value="320K" selected>320 kbps</option>
+            <option value="192K">192 kbps</option>
+            <option value="128K">128 kbps</option>
+          </select>
+        </div>
+
+        <div id="gif-wrap" class="hidden">
+          <label class="fld">GIF Boyutu</label>
+          <select id="gif-quality">
+            <option value="best" selected>Orijinal (max 720p)</option>
+            <option value="720">720p</option>
+            <option value="480">480p</option>
+          </select>
+        </div>
+
+        <div id="fps-wrap">
+          <label class="fld">FPS</label>
+          <select id="fps">
+            <option value="best" selected>En Yüksek</option>
+            <option value="60">60 FPS</option>
+            <option value="30">30 FPS</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="fld">Kırp</label>
+          <select id="trim">
+            <option value="full" selected>Videonun tamamı</option>
+            <option value="custom" disabled>Özel aralık (yakında)</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="fld">Altyazı</label>
+          <select id="subtitle">
+            <option value="none" selected>Yok</option>
+            <option value="tr" disabled>Türkçe (yakında)</option>
+            <option value="en" disabled>İngilizce (yakında)</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- İsteğe Bağlı Video Sıkıştırma (Sadece Video modunda görünür) -->
+      <div id="compress-box" class="compress-box">
+        <div class="compress-head">
+          <label class="switch-label">
+            <input type="checkbox" id="cmp-enabled" onchange="toggleCompressOpts()" />
+            <span>Sıkıştır</span>
+          </label>
+          <span class="status" id="cmp-hint">İndirme sonrası H.264 + AAC sıkıştırma (varsayılan kapalı)</span>
+        </div>
+
+        <div id="cmp-opts" class="compress-grid hidden">
+          <div>
+            <label class="fld">Sıkıştırma Seviyesi</label>
+            <select id="cmp-preset" onchange="toggleTargetMb()">
+              <option value="crf23">Hafif (CRF 23)</option>
+              <option value="crf28" selected>Orta (CRF 28)</option>
+              <option value="crf32">Güçlü (CRF 32)</option>
+              <option value="target_mb">Hedef boyut (MB, 2 geçişli)</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="fld">Kodek</label>
+            <select id="cmp-codec" onchange="updateCompressEstimate()">
+              <option value="h264" selected>H.264 (En uyumlu)</option>
+              <option value="h265">H.265 (Daha net / küçük)</option>
+            </select>
+          </div>
+
+          <div id="cmp-mb-wrap" class="hidden">
+            <label class="fld">Hedef Boyut (MB)</label>
+            <input type="number" id="cmp-target-mb" class="std-input" min="2" max="10240" step="1" value="50" oninput="updateCompressEstimate()" />
+          </div>
+        </div>
+        <div id="cmp-quality-box" class="cmp-quality-box hidden">
+          <span class="cmp-quality-text" id="cmp-quality-text"></span>
+          <button type="button" class="cmp-apply-btn hidden" id="cmp-apply-rec-btn" onclick="applyRecommendedMb()"></button>
+        </div>
+      </div>
+
+      <button id="dl-btn" class="btn btn-primary btn-dl" onclick="downloadLocal()">İndir</button>
+
+      <div class="queue-head">
+        <h2>Kuyruk</h2>
+        <button class="link-btn" onclick="openDownloads()">İndirilenler klasörünü aç</button>
+      </div>
+
+      <div id="queue-list" class="queue-list">
+        <div id="queue-empty" class="queue-item" style="color:var(--muted);font-size:13px;">
+          Henüz aktif indirme yok. Link yapıştırıp İndir'e bastığında burada görünecek.
+        </div>
+        <div id="dl-prog" class="queue-item hidden">
+          <div class="queue-item-head">
+            <span class="queue-name" id="dl-stage">Başlatılıyor...</span>
+            <div class="row" style="gap:8px;">
+              <span class="queue-meta" id="dl-meta">%0</span>
+              <button id="cmp-cancel-btn" class="btn btn-sm hidden" onclick="cancelCompress()">İptal</button>
+            </div>
+          </div>
+          <div class="progress-track"><div id="dl-fill" class="progress-fill"></div></div>
+        </div>
+      </div>
+
+      <div id="local-status" class="status"></div>
+    </section>
+
+    <!-- Geçmiş / İndirilenler Kütüphanesi -->
+    <section class="page" id="tab-history">
+      <div class="lib-head">
+        <h1 class="title">Geçmiş</h1>
+        <p class="subtitle">İndirdiklerini ara, oynat veya sil.</p>
+      </div>
+      <div class="lib-toolbar">
+        <input type="text" id="lib-search" class="lib-search" placeholder="Başlıkta ara" oninput="onLibSearchInput(this.value)" />
+        <div class="lib-filters" role="group" aria-label="Tür filtresi">
+          <button type="button" class="lib-pill active" data-kind="all" onclick="setLibFilter('all')">Tümü</button>
+          <button type="button" class="lib-pill" data-kind="video" onclick="setLibFilter('video')">Video</button>
+          <button type="button" class="lib-pill" data-kind="audio" onclick="setLibFilter('audio')">Ses</button>
+          <button type="button" class="lib-pill" data-kind="gif" onclick="setLibFilter('gif')">GIF</button>
+        </div>
+      </div>
+      <div id="lib-status" class="status hidden" style="margin-top:10px;"></div>
+      <div id="lib-grid" class="lib-grid"></div>
+      <div id="lib-empty" class="lib-empty hidden">Şipşak ile indirilmiş henüz bir dosya yok.</div>
+      <div class="lib-foot">
+        <span id="lib-count">0 dosya</span>
+        <button type="button" class="lib-refresh-btn" onclick="loadLibrary(true)">Yenile</button>
+      </div>
+    </section>
+
+    <!-- Tarayıcı eklentisi -->
+    <section class="page" id="tab-ext">
+      <div>
+        <h1 class="title">Tarayıcı eklentisi</h1>
+        <p class="subtitle">YouTube, TikTok, Instagram, X, Reddit ve tüm HTML5 video sitelerinde "İndir" butonu gösterir.</p>
+      </div>
+      <div class="panel">
+        <p class="status"><b>Not:</b> Chrome ve Edge güvenlik kuralları gereği masaüstü uygulamalarının eklentiyi sessizce otomatik yüklemesine izin vermez. Butona basınca eklenti <b>İndirilenler\Sipsak-Eklenti</b> klasörüne kaydedilir, yolu panoya kopyalanır ve klasör açılır.</p>
+        <p class="status">Ardından <b>chrome://extensions</b> (veya <b>edge://extensions</b>) → <b>Geliştirici Modu</b> → <b>Paketlenmemiş öğe yükle</b> ile o klasörü seç.</p>
+        <div class="row" style="gap:8px;flex-wrap:wrap;">
+          <button class="btn btn-primary" onclick="openExtWizard(false)">Kurulum Rehberini Aç</button>
+          <button class="extw-btn" onclick="setupExt()">Eklentiyi İndirilenler'e Kaydet ve Aç</button>
+        </div>
+        <div id="ext-status" class="status"></div>
+      </div>
+    </section>
+
+    <!-- Ayarlar -->
+    <section class="page" id="tab-settings">
+      <div>
+        <h1 class="title">Ayarlar</h1>
+        <p class="subtitle">Görünüm temaları, uygulama güncellemeleri, yerel araç kurulumları ve log kayıtları.</p>
+      </div>
+
+      <div class="panel">
+        <h3>Pencere, Başlangıç ve Sistem Tepsisi</h3>
+        <div style="display:flex;flex-direction:column;gap:10px;">
+          <label style="display:flex;align-items:center;gap:10px;cursor:pointer;font-weight:600;font-size:13.5px;">
+            <input type="checkbox" id="opt-close-to-tray" checked onchange="saveCloseToTray()" style="width:16px;height:16px;cursor:pointer;accent-color:var(--accent, #7aa7ff);" />
+            <span>Kapatınca (X) sistem tepsisine küçült</span>
+          </label>
+          <label style="display:flex;align-items:center;gap:10px;cursor:pointer;font-weight:600;font-size:13.5px;">
+            <input type="checkbox" id="opt-autostart" onchange="saveAutostart()" style="width:16px;height:16px;cursor:pointer;accent-color:var(--accent, #7aa7ff);" />
+            <span>Windows açıldığında otomatik başlat</span>
+          </label>
+          <label style="display:flex;align-items:center;gap:10px;cursor:pointer;font-size:13px;padding-left:26px;opacity:0.9;">
+            <input type="checkbox" id="opt-autostart-min" checked onchange="saveAutostart()" style="width:15px;height:15px;cursor:pointer;accent-color:var(--accent, #7aa7ff);" />
+            <span>Otomatik başlangıçta sistem tepsisinde gizli aç</span>
+          </label>
+        </div>
+        <div id="tray-status" class="status" style="margin-top:4px;">Açıkken X'e bastığında uygulama kapanmaz, arka planda tarayıcı eklentisi için çalışmaya devam eder.</div>
+        <div class="row">
+          <button class="btn" type="button" onclick="hideToTray()">Tepsiye Gizle</button>
+          <button class="btn" type="button" onclick="quitApp()">Uygulamadan Çık</button>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="row" style="justify-content:space-between;">
+          <h3>Tarayıcı Eklentisi Buton Stili</h3>
+        </div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:4px;">
+          <label class="extw-chip" id="btn-style-classic-lbl" style="padding:10px 14px;gap:8px;cursor:pointer;">
+            <input type="radio" name="opt-button-style" id="opt-btn-style-classic" value="classic" checked onchange="saveButtonStyle('classic')" style="accent-color:var(--accent, #7aa7ff);cursor:pointer;" />
+            <span><b>Klasik</b> — Mevcut buton ve tıklayınca detaylı menü</span>
+          </label>
+          <label class="extw-chip" id="btn-style-sliding-lbl" style="padding:10px 14px;gap:8px;cursor:pointer;">
+            <input type="radio" name="opt-button-style" id="opt-btn-style-sliding" value="sliding" onchange="saveButtonStyle('sliding')" style="accent-color:var(--accent, #7aa7ff);cursor:pointer;" />
+            <span><b>Kayan</b> — Üzerine gelince sola doğru 4K / 1080p / 720p / MP3 / GIF</span>
+          </label>
+        </div>
+        <div id="btn-style-status" class="status" style="margin-top:4px;">Seçim açık tarayıcı sekmelerine sayfa yenilemeden birkaç saniye içinde uygulanır. Dar alanlarda ve video üstü butonlarda otomatik Klasik stile dönülür.</div>
+      </div>
+
+      <div class="panel">
+        <div class="row" style="justify-content:space-between;">
+          <h3>Görünüm</h3>
+          <button class="btn" onclick="resetThemeCfg()">Varsayılana dön</button>
+        </div>
+        <div>
+          <label class="fld">Hazır Temalar</label>
+          <div id="theme-grid" class="theme-grid"></div>
+        </div>
+        <div class="color-grid">
+          <div>
+            <label class="fld">Vurgu Rengi</label>
+            <div class="color-pick">
+              <input type="color" id="pick-accent" value="#7aa7ff" />
+              <span class="color-hex" id="hex-accent">#7AA7FF</span>
+            </div>
+          </div>
+          <div>
+            <label class="fld">Arka Plan Rengi</label>
+            <div class="color-pick">
+              <input type="color" id="pick-bg" value="#131826" />
+              <span class="color-hex" id="hex-bg">#131826</span>
+            </div>
+          </div>
+          <div>
+            <label class="fld">Panel Rengi</label>
+            <div class="color-pick">
+              <input type="color" id="pick-panel" value="#1a2133" />
+              <span class="color-hex" id="hex-panel">#1A2133</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h3>Uygulama Güncellemesi</h3>
+        <div id="upd-status" class="status">Henüz kontrol edilmedi.</div>
+        <div id="upd-notes" class="notes-box hidden"></div>
+        <div id="upd-prog" class="queue-item hidden" style="padding:10px 12px;">
+          <div class="queue-item-head">
+            <span id="upd-stage" class="queue-name">İndiriliyor...</span>
+            <span id="upd-pct" class="queue-meta">0%</span>
+          </div>
+          <div class="progress-track"><div id="upd-fill" class="progress-fill"></div></div>
+        </div>
+        <div class="row">
+          <button class="btn" id="check-upd-btn" onclick="checkUpdate(true)">Güncellemeleri Kontrol Et</button>
+          <button class="btn btn-primary hidden" id="do-upd-btn" onclick="restartAndUpdate()">Yeniden başlat ve güncelle</button>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h3>Yerel Motor (yt-dlp + ffmpeg)</h3>
+        <div id="tool-status" class="status">Kontrol ediliyor...</div>
+        <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);cursor:pointer;">
+          <input type="checkbox" id="opt-deno" style="width:auto;" />
+          <span>Opsiyonel <b>deno.exe</b> de kur (~100 MB ek boyut; sadece bazı YouTube JS kısıtlarında gerekir)</span>
+        </label>
+        <div id="inst-prog" class="queue-item hidden" style="padding:10px 12px;">
+          <div class="queue-item-head">
+            <span id="inst-stage" class="queue-name">Hazırlanıyor...</span>
+            <span id="inst-pct" class="queue-meta">0%</span>
+          </div>
+          <div class="progress-track"><div id="inst-fill" class="progress-fill"></div></div>
+        </div>
+        <div class="row">
+          <button class="btn btn-primary" id="install-btn" onclick="installYtdlp()">Eksik Araçları İndir / Kur</button>
+          <button class="btn" id="update-btn" onclick="updateYtdlp()">yt-dlp Güncelle</button>
+          <button class="btn" onclick="refreshTools()">Durumu Yenile</button>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h3>Log Kayıtları</h3>
+        <div id="log-box" class="notes-box" style="max-height:180px;overflow-y:auto;font-family:Consolas,monospace;font-size:12px;">Yükleniyor...</div>
+        <div class="row">
+          <button class="btn" onclick="refreshLogs()">Yenile</button>
+          <button class="btn" onclick="openLogFile()">Dosyayı Aç</button>
+          <button class="btn" onclick="clearLogs()">Temizle</button>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+async function callTauri(cmd, args = {}) {
+  const fn = window.__TAURI__?.core?.invoke || window.__TAURI__?.invoke;
+  if (!fn) throw new Error('Tauri invoke API erişilemiyor.');
+  return fn(cmd, args);
+}
+
+let mode = 'video';
+let pendingUpdateUrl = null;
+let activeCompressJobId = null;
+let currentPreview = null;
+let previewTimer = null;
+let lastPreviewUrl = '';
+let lastRecommendedMb = null;
+
+/* --- Tema & Renk Özelleştirme --- */
+const THEME_KEY = 'bdv_theme_cfg_v1';
+const THEME_PRESETS = {
+  lacivert: { name: 'Lacivert', bg: '#131826', panel: '#1a2133', border: '#303a55', activeNav: '#26304a', text: '#eef1f8', muted: '#a9b1c6', accent: '#7aa7ff', ok: '#5fd3a3' },
+  siyah:    { name: 'Siyah',    bg: '#0a0b0e', panel: '#14161c', border: '#272b36', activeNav: '#1f232d', text: '#f4f6fb', muted: '#9aa3b2', accent: '#e5e7eb', ok: '#5fd3a3' },
+  mavi:     { name: 'Mavi',     bg: '#0d1a2d', panel: '#132642', border: '#23406b', activeNav: '#1b355c', text: '#edf4ff', muted: '#9db8e0', accent: '#3b82f6', ok: '#4ade80' },
+  mor:      { name: 'Mor',      bg: '#161026', panel: '#211838', border: '#3b2b63', activeNav: '#2f2250', text: '#f6f2ff', muted: '#b9aad9', accent: '#a855f7', ok: '#5fd3a3' },
+  yesil:    { name: 'Yeşil',    bg: '#0b1d18', panel: '#122c24', border: '#214d40', activeNav: '#193d32', text: '#ebfdf6', muted: '#95c9b8', accent: '#22c55e', ok: '#6ee7b7' },
+  turuncu:  { name: 'Turuncu',  bg: '#1f1410', panel: '#2c1d17', border: '#4d3228', activeNav: '#3d271f', text: '#fff5ef', muted: '#d6b2a3', accent: '#f97316', ok: '#5fd3a3' },
+  acik:     { name: 'Açık',     bg: '#f2f4f8', panel: '#ffffff', border: '#d6dce6', activeNav: '#e3e8f2', text: '#111827', muted: '#5b657a', accent: '#2563eb', ok: '#15803d' }
+};
+
+function hexToRgb(hex) {
+  const c = (hex || '').replace('#', '');
+  if (!/^[0-9a-fA-F]{6}$/.test(c)) return { r: 19, g: 24, b: 38 };
+  return { r: parseInt(c.slice(0, 2), 16), g: parseInt(c.slice(2, 4), 16), b: parseInt(c.slice(4, 6), 16) };
+}
+function rgbToHex(r, g, b) {
+  const cl = (n) => Math.max(0, Math.min(255, Math.round(n)));
+  return '#' + [cl(r), cl(g), cl(b)].map(v => v.toString(16).padStart(2, '0')).join('');
+}
+function mixHex(a, b, t) {
+  const ca = hexToRgb(a), cb = hexToRgb(b);
+  return rgbToHex(ca.r + (cb.r - ca.r) * t, ca.g + (cb.g - ca.g) * t, ca.b + (cb.b - ca.b) * t);
+}
+function luminance(hex) {
+  const { r, g, b } = hexToRgb(hex);
+  const toLin = (v) => { const s = v / 255; return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4); };
+  return 0.2126 * toLin(r) + 0.7152 * toLin(g) + 0.0722 * toLin(b);
+}
+function readableTextOn(hex) { return luminance(hex) > 0.36 ? '#0d1220' : '#eef1f8'; }
+function loadThemeCfg() {
+  try { const p = JSON.parse(localStorage.getItem(THEME_KEY) || '{}'); if (p.bg && p.panel && p.accent) return p; } catch {}
+  return { preset: 'lacivert', bg: '#131826', panel: '#1a2133', accent: '#7aa7ff' };
+}
+function applyThemeCfg(cfg) {
+  const preset = THEME_PRESETS[cfg.preset];
+  const isExact = preset && preset.bg.toLowerCase() === cfg.bg.toLowerCase() && preset.panel.toLowerCase() === cfg.panel.toLowerCase() && preset.accent.toLowerCase() === cfg.accent.toLowerCase();
+  const isLight = luminance(cfg.bg) > 0.45;
+  const text = isExact ? preset.text : readableTextOn(cfg.bg);
+  const muted = isExact ? preset.muted : (isLight ? mixHex(text, '#ffffff', 0.36) : mixHex(text, cfg.bg, 0.34));
+  const border = isExact ? preset.border : (isLight ? mixHex(cfg.bg, '#111827', 0.16) : mixHex(cfg.panel, '#ffffff', 0.14));
+  const activeNav = isExact ? preset.activeNav : (isLight ? mixHex(cfg.bg, '#111827', 0.09) : mixHex(cfg.panel, '#ffffff', 0.08));
+  const accentFg = readableTextOn(cfg.accent);
+  const accentHover = luminance(cfg.accent) > 0.5 ? mixHex(cfg.accent, '#000000', 0.1) : mixHex(cfg.accent, '#ffffff', 0.12);
+  const acRgb = hexToRgb(cfg.accent);
+  const ok = isExact ? preset.ok : (isLight ? '#15803d' : '#5fd3a3');
+  const r = document.documentElement.style;
+  r.setProperty('--bg', cfg.bg); r.setProperty('--side', cfg.bg); r.setProperty('--input', cfg.bg);
+  r.setProperty('--panel', cfg.panel); r.setProperty('--border', border); r.setProperty('--active-nav', activeNav);
+  r.setProperty('--text', text); r.setProperty('--muted', muted); r.setProperty('--accent', cfg.accent);
+  r.setProperty('--accent-hover', accentHover); r.setProperty('--accent-fg', accentFg);
+  r.setProperty('--accent-soft', `rgba(${acRgb.r}, ${acRgb.g}, ${acRgb.b}, 0.16)`); r.setProperty('--ok', ok);
+  if (document.getElementById('pick-accent')) {
+    document.getElementById('pick-accent').value = cfg.accent; document.getElementById('hex-accent').textContent = cfg.accent.toUpperCase();
+    document.getElementById('pick-bg').value = cfg.bg; document.getElementById('hex-bg').textContent = cfg.bg.toUpperCase();
+    document.getElementById('pick-panel').value = cfg.panel; document.getElementById('hex-panel').textContent = cfg.panel.toUpperCase();
+  }
+  document.querySelectorAll('.theme-chip').forEach(b => b.classList.toggle('active', b.dataset.preset === cfg.preset));
+}
+function saveThemeCfg(cfg) { localStorage.setItem(THEME_KEY, JSON.stringify(cfg)); applyThemeCfg(cfg); }
+function selectPreset(key) { const p = THEME_PRESETS[key]; if (p) saveThemeCfg({ preset: key, bg: p.bg, panel: p.panel, accent: p.accent }); }
+function resetThemeCfg() { selectPreset('lacivert'); }
+function initThemeUI() {
+  const grid = document.getElementById('theme-grid');
+  if (grid) {
+    grid.innerHTML = '';
+    Object.entries(THEME_PRESETS).forEach(([key, t]) => {
+      const btn = document.createElement('button');
+      btn.type = 'button'; btn.className = 'theme-chip'; btn.dataset.preset = key;
+      btn.onclick = () => selectPreset(key);
+      btn.innerHTML = `<span class="theme-dot" style="background:${t.accent}"></span><span>${t.name}</span>`;
+      grid.appendChild(btn);
+    });
+  }
+  document.getElementById('pick-accent')?.addEventListener('input', (e) => saveThemeCfg({ ...loadThemeCfg(), preset: 'ozel', accent: e.target.value }));
+  document.getElementById('pick-bg')?.addEventListener('input', (e) => saveThemeCfg({ ...loadThemeCfg(), preset: 'ozel', bg: e.target.value }));
+  document.getElementById('pick-panel')?.addEventListener('input', (e) => saveThemeCfg({ ...loadThemeCfg(), preset: 'ozel', panel: e.target.value }));
+  applyThemeCfg(loadThemeCfg());
+}
+
+/* --- Sıkıştırma UI Yardımcıları & Canlı MB Kalite Tahmini --- */
+function formatDuration(secs) {
+  const s = Math.max(0, Math.round(Number(secs || 0)));
+  if (!s) return '';
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const sec = s % 60;
+  return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}` : `${m}:${String(sec).padStart(2, '0')}`;
+}
+
+function getEffectiveVideoSpecs() {
+  const qSel = document.getElementById('quality')?.value || '1080';
+  const fSel = document.getElementById('fps')?.value || 'best';
+  const pw = Number(currentPreview?.width || 0);
+  const ph = Number(currentPreview?.height || 0);
+  const pDur = Number(currentPreview?.duration || 0);
+  const pFps = Number(currentPreview?.fps || 30);
+
+  let shortSide = ph > 0 && pw > 0 ? Math.min(pw, ph) : (pw || ph || 1080);
+  let longSide = ph > 0 && pw > 0 ? Math.max(pw, ph) : Math.round(shortSide * 16 / 9);
+  if (/^\d+$/.test(qSel)) {
+    const cap = Number(qSel);
+    if (cap < shortSide) {
+      const r = cap / shortSide;
+      shortSide = cap;
+      longSide = Math.round(longSide * r);
+    }
+  }
+  const fps = /^\d+$/.test(fSel) ? Math.min(pFps, Number(fSel)) : pFps;
+  return { dur: pDur, w: Math.max(16, longSide), h: Math.max(16, shortSide), fps: Math.max(1, fps) };
+}
+
+function computeMbEstimate() {
+  const targetMb = Math.max(2, Number(document.getElementById('cmp-target-mb')?.value || 50));
+  const codec = document.getElementById('cmp-codec')?.value || 'h264';
+  const specs = getEffectiveVideoSpecs();
+  if (!specs.dur || specs.dur < 1) return null;
+
+  const totalKbps = (targetMb * 8192 * 0.93) / specs.dur;
+  const audioKbps = totalKbps >= 1200 ? 128 : totalKbps >= 600 ? 96 : totalKbps >= 280 ? 64 : 48;
+  const videoKbps = Math.max(50, totalKbps - audioKbps);
+  const effMult = codec === 'h265' ? 1.55 : 1.0;
+  const calcBpp = (w, h, fps) => (videoKbps * 1000 * effMult) / (w * h * fps);
+
+  const origShort = Math.min(specs.w, specs.h);
+  let adjShort = origShort;
+  let adjFps = specs.fps;
+  let effBpp = calcBpp(specs.w, specs.h, specs.fps);
+  const adjustments = [];
+
+  if (effBpp < 0.045 && adjFps > 35) {
+    adjFps = 30;
+    effBpp = calcBpp(specs.w, specs.h, adjFps);
+    adjustments.push('30fps');
+  }
+  for (const cap of [720, 540, 480, 360]) {
+    if (effBpp >= 0.045) break;
+    if (origShort > cap && adjShort > cap) {
+      const r = cap / origShort;
+      adjShort = cap;
+      effBpp = calcBpp(specs.w * r, specs.h * r, adjFps);
+    }
+  }
+  if (adjShort < origShort) adjustments.unshift(`${adjShort}p`);
+
+  const recLowKbps = (specs.w * specs.h * specs.fps * 0.075) / (1000 * effMult) + 96;
+  const recHighKbps = (specs.w * specs.h * specs.fps * 0.13) / (1000 * effMult) + 128;
+  const recMinMb = Math.max(2, Math.ceil((recLowKbps * specs.dur) / (8192 * 0.93)));
+  const recMaxMb = Math.max(recMinMb + 1, Math.ceil((recHighKbps * specs.dur) / (8192 * 0.93)));
+
+  return { targetMb, codec, specs, videoKbps: Math.round(videoKbps), audioKbps, effBpp, origBpp: calcBpp(specs.w, specs.h, specs.fps), adjustments, recMinMb, recMaxMb };
+}
+
+function updateCompressEstimate() {
+  const box = document.getElementById('cmp-quality-box');
+  const txt = document.getElementById('cmp-quality-text');
+  const recBtn = document.getElementById('cmp-apply-rec-btn');
+  if (!box || !txt || !recBtn) return;
+
+  const enabled = mode === 'video' && Boolean(document.getElementById('cmp-enabled')?.checked);
+  const preset = document.getElementById('cmp-preset')?.value || 'crf28';
+  const codec = document.getElementById('cmp-codec')?.value || 'h264';
+  const codecLabel = codec === 'h265' ? 'H.265' : 'H.264';
+
+  if (!enabled || preset !== 'target_mb') {
+    if (enabled && preset !== 'target_mb') {
+      box.className = 'cmp-quality-box';
+      recBtn.classList.add('hidden');
+      const note = preset === 'crf23' ? 'yüksek kalite' : preset === 'crf32' ? 'küçük boyut' : 'dengeli';
+      txt.innerHTML = `<b>${codecLabel} ${preset.toUpperCase()}</b> seçili (${note}). Kesin boyut sınırı için <b>Hedef boyut (MB)</b> seç.`;
+      box.classList.remove('hidden');
+    } else {
+      box.classList.add('hidden');
+    }
+    return;
+  }
+
+  const est = computeMbEstimate();
+  if (!est) {
+    box.className = 'cmp-quality-box';
+    recBtn.classList.add('hidden');
+    txt.innerHTML = 'Canlı kalite tahmini ve önerilen MB aralığı için geçerli bir video linki yapıştır.';
+    box.classList.remove('hidden');
+    return;
+  }
+
+  const adjStr = est.adjustments.length ? ` • Otomatik: <b>${est.adjustments.join(' / ')}</b>` : '';
+  const metaStr = `(~${est.videoKbps} kbps video, ${est.audioKbps} kbps ses${adjStr})`;
+  lastRecommendedMb = est.recMinMb;
+
+  if (est.origBpp < 0.035 && est.effBpp < 0.045) {
+    box.className = 'cmp-quality-box bad';
+    txt.innerHTML = `<b>Kalite uyarısı: Çok kötü / çamurlu olabilir.</b> ${est.targetMb} MB bu süre (${formatDuration(est.specs.dur)}) için çok düşük ${metaStr}. Önerilen: <b>${est.recMinMb}–${est.recMaxMb} MB</b>${codec === 'h264' ? ' veya <b>H.265</b> seç' : ''}.`;
+    recBtn.textContent = `${est.recMinMb} MB yap`;
+    recBtn.classList.remove('hidden');
+  } else if (est.origBpp < 0.065 || est.effBpp < 0.065) {
+    box.className = 'cmp-quality-box mid';
+    txt.innerHTML = `<b>Orta / düşük kalite.</b> Hareketli sahnelerde hafif yumuşama olabilir ${metaStr}. Daha net sonuç için önerilen: <b>${est.recMinMb}–${est.recMaxMb} MB</b>.`;
+    recBtn.textContent = `${est.recMinMb} MB yap`;
+    recBtn.classList.remove('hidden');
+  } else if (est.origBpp >= 0.16) {
+    box.className = 'cmp-quality-box high';
+    txt.innerHTML = `<b>Çok yüksek kalite (geniş boyut).</b> ${metaStr} — ${est.recMinMb}–${est.recMaxMb} MB civarı da oldukça net olur.`;
+    recBtn.classList.add('hidden');
+  } else {
+    box.className = 'cmp-quality-box good';
+    txt.innerHTML = `<b>İyi kalite.</b> ${est.targetMb} MB bu video (${formatDuration(est.specs.dur)}) için dengeli ve net ${metaStr}.`;
+    recBtn.classList.add('hidden');
+  }
+  box.classList.remove('hidden');
+}
+
+function applyRecommendedMb() {
+  if (!lastRecommendedMb) return;
+  const inp = document.getElementById('cmp-target-mb');
+  if (inp) {
+    inp.value = String(lastRecommendedMb);
+    updateCompressEstimate();
+  }
+}
+
+function toggleCompressOpts() {
+  const enabled = mode === 'video' && Boolean(document.getElementById('cmp-enabled')?.checked);
+  document.getElementById('cmp-opts')?.classList.toggle('hidden', !enabled);
+  toggleTargetMb();
+}
+function toggleTargetMb() {
+  const preset = document.getElementById('cmp-preset')?.value;
+  document.getElementById('cmp-mb-wrap')?.classList.toggle('hidden', preset !== 'target_mb');
+  updateCompressEstimate();
+}
+
+function schedulePreviewFetch(immediate = false) {
+  clearTimeout(previewTimer);
+  const raw = (document.getElementById('url')?.value || '').trim();
+  if (!/^https?:\/\//i.test(raw)) {
+    currentPreview = null;
+    lastPreviewUrl = '';
+    updateCompressEstimate();
+    return;
+  }
+  if (raw === lastPreviewUrl && currentPreview) return;
+  previewTimer = setTimeout(() => fetchPreview(raw), immediate ? 0 : 480);
+}
+
+async function fetchPreview(urlVal) {
+  lastPreviewUrl = urlVal;
+  const titleEl = document.getElementById('preview-title');
+  const metaEl = document.getElementById('preview-meta');
+  const thumbEl = document.getElementById('preview-thumb');
+  if (titleEl) titleEl.textContent = 'Video bilgisi alınıyor...';
+  if (metaEl) metaEl.textContent = 'Süre ve çözünürlük okunuyor...';
+  try {
+    const info = await callTauri('fetch_video_info', { url: urlVal });
+    if ((document.getElementById('url')?.value || '').trim() !== urlVal) return;
+    currentPreview = info;
+    if (titleEl) titleEl.textContent = info.title || 'Başlıksız Video';
+    const parts = [];
+    if (info.uploader) parts.push(info.uploader);
+    if (info.duration) parts.push(formatDuration(info.duration));
+    if (info.width && info.height) parts.push(`${Math.min(info.width, info.height)}p`);
+    if (info.fps && info.fps > 1) parts.push(`${Math.round(info.fps)} FPS`);
+    if (metaEl) metaEl.textContent = parts.join(' • ') || info.platform || 'Hazır';
+    if (thumbEl && info.thumbnail) {
+      thumbEl.innerHTML = '';
+      const img = document.createElement('img');
+      img.src = info.thumbnail;
+      img.alt = '';
+      img.style.cssText = 'width:100%;height:100%;object-fit:cover;display:block;';
+      thumbEl.appendChild(img);
+    }
+    updateCompressEstimate();
+  } catch (e) {
+    if ((document.getElementById('url')?.value || '').trim() !== urlVal) return;
+    currentPreview = null;
+    if (titleEl) titleEl.textContent = 'Önizleme alınamadı';
+    if (metaEl) metaEl.textContent = String(e).slice(0, 120);
+    updateCompressEstimate();
+  }
+}
+function formatBytes(bytes) {
+  const n = Number(bytes || 0);
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+  if (n < 1024 * 1024 * 1024) return `${(n / (1024 * 1024)).toFixed(1)} MB`;
+  return `${(n / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+}
+function extractFilePathFromMsg(msg) {
+  const s = String(msg || '');
+  const m = s.match(/([A-Za-z]:\\[^\r\n"']+\.(?:mp4|mkv|webm|mov))/i);
+  return m ? m[1] : null;
+}
+async function cancelCompress() {
+  if (!activeCompressJobId) return;
+  const btn = document.getElementById('cmp-cancel-btn');
+  if (btn) btn.disabled = true;
+  try { await callTauri('cancel_compression', { jobId: activeCompressJobId }); } catch {}
+}
+
+if (window.__TAURI__?.event?.listen) {
+  window.__TAURI__.event.listen('progress', (ev) => {
+    const p = ev.payload || {};
+    const pct = Math.max(0, Math.min(100, Number(p.percent || 0)));
+    if (p.kind === 'download') {
+      document.getElementById('queue-empty').classList.add('hidden');
+      document.getElementById('dl-prog').classList.remove('hidden');
+      document.getElementById('dl-stage').textContent = p.stage || 'İndiriliyor...';
+      const parts = [`%${pct.toFixed(0)}`];
+      if (p.speed && p.speed !== '-') parts.push(p.speed);
+      if (p.eta && p.eta !== '-') parts.push(`${p.eta} kaldı`);
+      const meta = document.getElementById('dl-meta');
+      meta.className = 'queue-meta'; meta.textContent = parts.join(', ');
+      const fill = document.getElementById('dl-fill');
+      fill.className = 'progress-fill'; fill.style.width = `${pct}%`;
+    } else if (p.kind === 'compress') {
+      document.getElementById('queue-empty').classList.add('hidden');
+      document.getElementById('dl-prog').classList.remove('hidden');
+      document.getElementById('dl-stage').textContent = p.stage || `Sıkıştırılıyor (%${pct.toFixed(0)})`;
+      const meta = document.getElementById('dl-meta');
+      meta.className = 'queue-meta'; meta.textContent = `Sıkıştırılıyor %${pct.toFixed(0)}`;
+      const fill = document.getElementById('dl-fill');
+      fill.className = 'progress-fill'; fill.style.width = `${pct}%`;
+      const cbtn = document.getElementById('cmp-cancel-btn');
+      if (cbtn && activeCompressJobId) { cbtn.classList.remove('hidden'); cbtn.disabled = false; }
+    } else if (p.kind === 'install') {
+      document.getElementById('inst-prog').classList.remove('hidden');
+      document.getElementById('inst-stage').textContent = p.stage || 'Hazırlanıyor...';
+      document.getElementById('inst-pct').textContent = `${pct.toFixed(0)}%`;
+      document.getElementById('inst-fill').style.width = `${pct}%`;
+    } else if (p.kind === 'update') {
+      document.getElementById('upd-prog').classList.remove('hidden');
+      document.getElementById('upd-stage').textContent = p.stage || 'İndiriliyor...';
+      document.getElementById('upd-pct').textContent = `${pct.toFixed(0)}%`;
+      document.getElementById('upd-fill').style.width = `${pct}%`;
+    }
+  });
+}
+
+(async () => {
+  initThemeUI();
+  toggleCompressOpts();
+  document.getElementById('url')?.addEventListener('input', () => schedulePreviewFetch(false));
+  document.getElementById('quality')?.addEventListener('change', updateCompressEstimate);
+  document.getElementById('fps')?.addEventListener('change', updateCompressEstimate);
+  try {
+    const v = await callTauri('get_app_version');
+    document.getElementById('ver-label').textContent = `v${v}`;
+  } catch {}
+  refreshTools();
+  checkUpdate(false);
+})();
+
+let lastAutostart = false;
+let lastAutostartMin = true;
+
+function bdvInvoke(cmd, args) {
+  if (typeof callTauri === 'function') return callTauri(cmd, args);
+  if (window.__TAURI__?.core?.invoke) return window.__TAURI__.core.invoke(cmd, args);
+  return Promise.reject(new Error('Tauri API bulunamadı.'));
+}
+
+function syncAutostartSubUI() {
+  const elAuto = document.getElementById('opt-autostart');
+  const elMin = document.getElementById('opt-autostart-min');
+  if (!elAuto || !elMin) return;
+  elMin.disabled = !elAuto.checked;
+  if (elMin.parentElement) elMin.parentElement.style.opacity = elAuto.checked ? '0.95' : '0.45';
+}
+
+async function loadAppSettings() {
+  const elTray = document.getElementById('opt-close-to-tray');
+  const elAuto = document.getElementById('opt-autostart');
+  const elMin = document.getElementById('opt-autostart-min');
+  const st = document.getElementById('tray-status');
+  if (!elTray) return;
+  try {
+    const cfg = await bdvInvoke('get_app_settings');
+    elTray.checked = cfg?.close_to_tray !== false;
+    lastAutostart = Boolean(cfg?.autostart);
+    lastAutostartMin = cfg?.autostart_minimized !== false;
+    if (elAuto) elAuto.checked = lastAutostart;
+    if (elMin) elMin.checked = lastAutostartMin;
+    syncAutostartSubUI();
+    syncButtonStyleUI(cfg?.button_style || 'classic');
+    if (cfg && cfg.ext_setup_done === false && typeof window.__extWizAutoChecked === 'undefined') {
+      window.__extWizAutoChecked = true;
+      setTimeout(() => openExtWizard(true), 220);
+    }
+    if (st) {
+      st.className = 'status';
+      const trayTxt = elTray.checked ? "X'e basınca sistem tepsisine gizlenir" : "X'e basınca tamamen kapanır";
+      const autoTxt = lastAutostart
+        ? (lastAutostartMin ? "başlangıçta tepside gizli açılır." : "başlangıçta pencereyle açılır.")
+        : "başlangıçta otomatik açılmaz.";
+      st.textContent = `${trayTxt}; ${autoTxt}`;
+    }
+  } catch (e) {
+    if (st) { st.className = 'status err'; st.textContent = 'Ayar okunamadı: ' + e; }
+  }
+}
+
+async function saveCloseToTray() {
+  const el = document.getElementById('opt-close-to-tray');
+  const st = document.getElementById('tray-status');
+  if (!el) return;
+  const enabled = Boolean(el.checked);
+  el.disabled = true;
+  try {
+    const updated = await bdvInvoke('set_close_to_tray', { enabled });
+    el.checked = updated?.close_to_tray !== false;
+    if (st) {
+      st.className = 'status ok';
+      st.textContent = el.checked
+        ? "Kaydedildi: X'e basınca sistem tepsisine küçültülecek."
+        : "Kaydedildi: X'e basınca uygulama tamamen kapanacak.";
+    }
+  } catch (e) {
+    el.checked = !enabled;
+    if (st) { st.className = 'status err'; st.textContent = 'Kaydedilemedi: ' + e; }
+  }
+  el.disabled = false;
+}
+
+async function saveAutostart() {
+  const elAuto = document.getElementById('opt-autostart');
+  const elMin = document.getElementById('opt-autostart-min');
+  const st = document.getElementById('tray-status');
+  if (!elAuto || !elMin) return;
+  const enabled = Boolean(elAuto.checked);
+  const minimized = Boolean(elMin.checked);
+  elAuto.disabled = true;
+  elMin.disabled = true;
+  try {
+    const updated = await bdvInvoke('set_autostart', { enabled, minimized });
+    lastAutostart = Boolean(updated?.autostart);
+    lastAutostartMin = updated?.autostart_minimized !== false;
+    elAuto.checked = lastAutostart;
+    elMin.checked = lastAutostartMin;
+    if (st) {
+      st.className = 'status ok';
+      st.textContent = lastAutostart
+        ? (lastAutostartMin
+            ? "Kaydedildi: Windows açıldığında sistem tepsisinde gizli başlayacak."
+            : "Kaydedildi: Windows açıldığında pencere açık başlayacak.")
+        : "Kaydedildi: Windows başlangıçta otomatik açma kapatıldı.";
+    }
+  } catch (e) {
+    elAuto.checked = lastAutostart;
+    elMin.checked = lastAutostartMin;
+    if (st) { st.className = 'status err'; st.textContent = 'Başlangıç ayarı kaydedilemedi: ' + e; }
+  }
+  elAuto.disabled = false;
+  syncAutostartSubUI();
+}
+
+async function hideToTray() {
+  try { await bdvInvoke('hide_to_tray'); } catch (e) { alert(String(e)); }
+}
+
+async function quitApp() {
+  try { await bdvInvoke('quit_app'); } catch (e) { alert(String(e)); }
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', loadAppSettings);
+} else {
+  setTimeout(loadAppSettings, 0);
+}
+
+function openTab(id) {
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === id));
+  document.querySelectorAll('.page').forEach(p => p.classList.toggle('active', p.id === 'tab-' + id));
+  if (id === 'settings') { loadAppSettings(); refreshTools(); refreshLogs(); }
+}
+
+function setMode(m) {
+  mode = m;
+  document.getElementById('m-video').classList.toggle('active', m === 'video');
+  document.getElementById('m-audio').classList.toggle('active', m === 'audio');
+  document.getElementById('m-gif').classList.toggle('active', m === 'gif');
+  document.getElementById('quality-wrap').classList.toggle('hidden', m !== 'video');
+  document.getElementById('fps-wrap').classList.toggle('hidden', m !== 'video');
+  document.getElementById('audio-wrap').classList.toggle('hidden', m !== 'audio');
+  document.getElementById('gif-wrap').classList.toggle('hidden', m !== 'gif');
+  document.getElementById('opts-grid').classList.toggle('compact', m !== 'video');
+  document.getElementById('compress-box').classList.toggle('hidden', m !== 'video');
+  toggleCompressOpts();
+}
+
+const LIB_GRADS = [
+  'linear-gradient(135deg, #3c2b54 0%, #2a2240 100%)',
+  'linear-gradient(135deg, #1d4239 0%, #16302b 100%)',
+  'linear-gradient(135deg, #4b3522 0%, #342419 100%)',
+  'linear-gradient(135deg, #253b59 0%, #1b2c43 100%)',
+  'linear-gradient(135deg, #4e2731 0%, #351b23 100%)',
+  'linear-gradient(135deg, #314223 0%, #222f1a 100%)',
+];
+
+let libItems = [];
+let libFilter = 'all';
+let libQuery = '';
+let libLoading = false;
+let libThumbMem = new Map();
+let libMetaQueue = [];
+let libMetaInFlight = 0;
+let libMetaQueuedKeys = new Set();
+let libRefreshTimer = null;
+let libArmedPath = '';
+let libArmedTimer = null;
+
+function libInvoke(cmd, args) {
+  if (typeof invoke === 'function') return invoke(cmd, args);
+  if (window.__TAURI__?.core?.invoke) return window.__TAURI__.core.invoke(cmd, args);
+  if (window.__TAURI__?.invoke) return window.__TAURI__.invoke(cmd, args);
+  return Promise.reject(new Error('Tauri köprüsü bulunamadı.'));
+}
+
+function libHash(str) {
+  let h = 0;
+  for (let i = 0; i < str.length; i++) {
+    h = ((h << 5) - h + str.charCodeAt(i)) | 0;
+  }
+  return Math.abs(h);
+}
+
+function libKindLabel(kind) {
+  if (kind === 'video') return 'Video';
+  if (kind === 'audio') return 'Ses';
+  if (kind === 'gif') return 'GIF';
+  return 'Dosya';
+}
+
+function libFormatBytes(bytes) {
+  const b = Number(bytes || 0);
+  if (b < 1024 * 1024) return `${Math.max(1, Math.round(b / 1024))} KB`;
+  const mb = b / (1024 * 1024);
+  if (mb >= 1024) return `${(mb / 1024).toFixed(1).replace('.', ',')} GB`;
+  return `${mb >= 10 ? Math.round(mb) : mb.toFixed(1).replace('.', ',')} MB`;
+}
+
+function libFormatRelDate(mtimeSec) {
+  if (!mtimeSec) return '';
+  const now = new Date();
+  const d = new Date(mtimeSec * 1000);
+  const startNow = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const startD = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  const diffDays = Math.round((startNow - startD) / 86400000);
+  if (diffDays <= 0) return 'bugün';
+  if (diffDays === 1) return 'dün';
+  if (diffDays < 7) return `${diffDays} gün önce`;
+  if (diffDays < 14) return 'geçen hafta';
+  if (diffDays < 30) return `${Math.floor(diffDays / 7)} hafta önce`;
+  if (diffDays < 365) return `${Math.floor(diffDays / 30)} ay önce`;
+  return `${Math.floor(diffDays / 365)} yıl önce`;
+}
+
+function libFormatDuration(sec) {
+  const s = Math.round(Number(sec || 0));
+  if (s <= 0) return '';
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const rem = s % 60;
+  if (h > 0) return `${h}:${String(m).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
+  return `${m}:${String(rem).padStart(2, '0')}`;
+}
+
+function libSetStatus(msg, isErr) {
+  const el = document.getElementById('lib-status');
+  if (!el) return;
+  if (!msg) {
+    el.textContent = '';
+    el.classList.add('hidden');
+    return;
+  }
+  el.textContent = msg;
+  el.style.color = isErr ? 'var(--err)' : 'var(--muted)';
+  el.classList.remove('hidden');
+}
+
+function setLibFilter(kind) {
+  libFilter = kind;
+  document.querySelectorAll('.lib-pill').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.kind === kind);
+  });
+  renderLibrary();
+}
+
+function onLibSearchInput(val) {
+  libQuery = String(val || '').trim().toLocaleLowerCase('tr-TR');
+  renderLibrary();
+}
+
+function libThumbKey(item) {
+  return `${item.path}|${item.size_bytes}|${item.mtime_sec}`;
+}
+
+function libApplyCardMeta(item, dataUrl, durationSec) {
+  const cards = document.querySelectorAll('.lib-card');
+  cards.forEach((card) => {
+    if (card.dataset.path !== item.path) return;
+    const durEl = card.querySelector('.lib-badge-dur');
+    if (durEl) {
+      const txt = libFormatDuration(durationSec);
+      durEl.textContent = txt;
+      durEl.classList.toggle('hidden', !txt);
+    }
+    if (dataUrl) {
+      const thumb = card.querySelector('.lib-thumb');
+      if (thumb && !thumb.querySelector('.lib-thumb-img')) {
+        if (item.kind === 'audio') {
+          const blur = document.createElement('img');
+          blur.className = 'lib-thumb-blur';
+          blur.alt = '';
+          blur.src = dataUrl;
+          thumb.prepend(blur);
+        }
+        const img = document.createElement('img');
+        img.className = item.kind === 'audio' ? 'lib-thumb-img lib-contain' : 'lib-thumb-img';
+        img.alt = '';
+        img.src = dataUrl;
+        thumb.insertBefore(img, thumb.querySelector('.lib-thumb-scrim'));
+      }
+    }
+  });
+}
+
+function libPumpMetaQueue() {
+  while (libMetaInFlight < 3 && libMetaQueue.length > 0) {
+    const item = libMetaQueue.shift();
+    const key = libThumbKey(item);
+    libMetaInFlight += 1;
+    libInvoke('get_library_item_meta', { path: item.path })
+      .then((res) => {
+        if (!res) return;
+        item.probed = true;
+        item.duration_sec = Number(res.duration_sec || 0);
+        item.has_thumb = Boolean(res.has_thumb && res.thumb_data_url);
+        libThumbMem.set(key, {
+          duration_sec: item.duration_sec,
+          thumb_data_url: res.thumb_data_url || '',
+        });
+        libApplyCardMeta(item, res.thumb_data_url || '', item.duration_sec);
+      })
+      .catch(() => {})
+      .finally(() => {
+        libMetaInFlight -= 1;
+        libMetaQueuedKeys.delete(key);
+        libPumpMetaQueue();
+      });
+  }
+}
+
+function libQueueMeta(item) {
+  const key = libThumbKey(item);
+  if (libThumbMem.has(key) || libMetaQueuedKeys.has(key)) return;
+  if (item.probed && !item.has_thumb) return;
+  libMetaQueuedKeys.add(key);
+  libMetaQueue.push(item);
+  libPumpMetaQueue();
+}
+
+function renderLibrary() {
+  const grid = document.getElementById('lib-grid');
+  const empty = document.getElementById('lib-empty');
+  const countEl = document.getElementById('lib-count');
+  if (!grid || !empty || !countEl) return;
+
+  const filtered = libItems.filter((it) => {
+    if (libFilter !== 'all' && it.kind !== libFilter) return false;
+    if (libQuery) {
+      const hay = `${it.title} ${it.file_name}`.toLocaleLowerCase('tr-TR');
+      if (!hay.includes(libQuery)) return false;
+    }
+    return true;
+  });
+
+  grid.innerHTML = '';
+  const total = libItems.length;
+  countEl.textContent = (libFilter === 'all' && !libQuery)
+    ? `${total} dosya`
+    : `${filtered.length} / ${total} dosya`;
+
+  if (filtered.length === 0) {
+    empty.textContent = total === 0
+      ? 'Şipşak ile indirilmiş henüz bir dosya yok.'
+      : 'Arama veya filtreye uyan dosya bulunamadı.';
+    empty.classList.remove('hidden');
+    return;
+  }
+  empty.classList.add('hidden');
+
+  filtered.forEach((item) => {
+    const key = libThumbKey(item);
+    const cached = libThumbMem.get(key);
+    const durSec = cached ? cached.duration_sec : item.duration_sec;
+    const dataUrl = cached ? cached.thumb_data_url : '';
+
+    const card = document.createElement('div');
+    card.className = 'lib-card';
+    card.dataset.path = item.path;
+
+    const thumb = document.createElement('div');
+    thumb.className = 'lib-thumb';
+    thumb.style.background = LIB_GRADS[libHash(item.file_name) % LIB_GRADS.length];
+    thumb.title = 'Oynat';
+    thumb.addEventListener('click', () => {
+      libInvoke('open_media_file', { path: item.path }).catch((err) => libSetStatus(String(err), true));
+    });
+
+    if (dataUrl) {
+      if (item.kind === 'audio') {
+        const blur = document.createElement('img');
+        blur.className = 'lib-thumb-blur';
+        blur.alt = '';
+        blur.src = dataUrl;
+        thumb.appendChild(blur);
+      }
+      const img = document.createElement('img');
+      img.className = item.kind === 'audio' ? 'lib-thumb-img lib-contain' : 'lib-thumb-img';
+      img.alt = '';
+      img.src = dataUrl;
+      thumb.appendChild(img);
+    }
+
+    const scrim = document.createElement('div');
+    scrim.className = 'lib-thumb-scrim';
+    thumb.appendChild(scrim);
+
+    const kindBadge = document.createElement('span');
+    kindBadge.className = 'lib-badge-kind';
+    kindBadge.textContent = libKindLabel(item.kind);
+    thumb.appendChild(kindBadge);
+
+    const durBadge = document.createElement('span');
+    const durTxt = libFormatDuration(durSec);
+    durBadge.className = durTxt ? 'lib-badge-dur' : 'lib-badge-dur hidden';
+    durBadge.textContent = durTxt;
+    thumb.appendChild(durBadge);
+
+    const body = document.createElement('div');
+    body.className = 'lib-body';
+
+    const titleEl = document.createElement('div');
+    titleEl.className = 'lib-title';
+    titleEl.textContent = item.title;
+    titleEl.title = item.file_name;
+
+    const metaEl = document.createElement('div');
+    metaEl.className = 'lib-meta';
+    const rel = libFormatRelDate(item.mtime_sec);
+    metaEl.textContent = rel ? `${libFormatBytes(item.size_bytes)}, ${rel}` : libFormatBytes(item.size_bytes);
+
+    const actions = document.createElement('div');
+    actions.className = 'lib-actions';
+
+    const playBtn = document.createElement('button');
+    playBtn.type = 'button';
+    playBtn.className = 'lib-act';
+    playBtn.textContent = '▶ Oynat';
+    playBtn.addEventListener('click', () => {
+      libInvoke('open_media_file', { path: item.path }).catch((err) => libSetStatus(String(err), true));
+    });
+
+    const folderBtn = document.createElement('button');
+    folderBtn.type = 'button';
+    folderBtn.className = 'lib-act';
+    folderBtn.textContent = 'Klasör';
+    folderBtn.addEventListener('click', () => {
+      libInvoke('reveal_media_file', { path: item.path }).catch((err) => libSetStatus(String(err), true));
+    });
+
+    const delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'lib-act lib-act-del';
+    const isArmed = libArmedPath === item.path;
+    delBtn.textContent = isArmed ? 'Emin misin?' : 'Sil';
+    delBtn.title = 'Dosyayı Çöp Kutusu\'na taşı';
+    if (isArmed) delBtn.classList.add('armed');
+    delBtn.addEventListener('click', () => {
+      if (libArmedPath !== item.path) {
+        libArmedPath = item.path;
+        clearTimeout(libArmedTimer);
+        renderLibrary();
+        libArmedTimer = setTimeout(() => {
+          libArmedPath = '';
+          renderLibrary();
+        }, 3500);
+        return;
+      }
+      clearTimeout(libArmedTimer);
+      libArmedPath = '';
+      delBtn.disabled = true;
+      libInvoke('delete_media_file', { path: item.path })
+        .then(() => {
+          libThumbMem.delete(key);
+          libItems = libItems.filter((x) => x.path !== item.path);
+          libSetStatus('', false);
+          renderLibrary();
+        })
+        .catch((err) => {
+          delBtn.disabled = false;
+          libSetStatus(String(err), true);
+        });
+    });
+
+    actions.appendChild(playBtn);
+    actions.appendChild(folderBtn);
+    actions.appendChild(delBtn);
+
+    body.appendChild(titleEl);
+    body.appendChild(metaEl);
+    body.appendChild(actions);
+
+    card.appendChild(thumb);
+    card.appendChild(body);
+    grid.appendChild(card);
+
+    if (!cached && (!item.probed || item.has_thumb)) {
+      libQueueMeta(item);
+    }
+  });
+}
+
+async function loadLibrary(force) {
+  if (libLoading) return;
+  libLoading = true;
+  if (force) libSetStatus('', false);
+  try {
+    const res = await libInvoke('list_library');
+    libItems = Array.isArray(res?.items) ? res.items : [];
+    renderLibrary();
+  } catch (err) {
+    libSetStatus(`Kütüphane okunamadı: ${err}`, true);
+  } finally {
+    libLoading = false;
+  }
+}
+
+function scheduleLibraryRefresh() {
+  clearTimeout(libRefreshTimer);
+  libRefreshTimer = setTimeout(() => loadLibrary(true), 250);
+}
+
+function addHistoryItem(_label, _metaText) {
+  scheduleLibraryRefresh();
+}
+
+(function initLibraryWatch() {
+  const histTab = document.getElementById('tab-history');
+  if (histTab) {
+    let wasActive = histTab.classList.contains('active');
+    new MutationObserver(() => {
+      const nowActive = histTab.classList.contains('active');
+      if (nowActive && !wasActive) loadLibrary(false);
+      wasActive = nowActive;
+    }).observe(histTab, { attributes: true, attributeFilter: ['class'] });
+  }
+  setTimeout(() => loadLibrary(false), 180);
+})();
+
+async function pasteUrl() {
+  try {
+    const t = await navigator.clipboard.readText();
+    if (t) {
+      document.getElementById('url').value = t.trim();
+      schedulePreviewFetch(true);
+    }
+  } catch { document.getElementById('url').focus(); }
+}
+
+let updateRestartBusy = false;
+
+function applyUpdateStatus(r) {
+  if (!r) return;
+  const st = document.getElementById('upd-status');
+  const notes = document.getElementById('upd-notes');
+  const doBtn = document.getElementById('do-upd-btn');
+  const sideBtn = document.getElementById('side-upd-restart-btn');
+  const sideInfo = document.getElementById('side-upd-info');
+  const badge = document.getElementById('upd-badge');
+  const prog = document.getElementById('upd-prog');
+  const stage = document.getElementById('upd-stage');
+  const pctEl = document.getElementById('upd-pct');
+  const fill = document.getElementById('upd-fill');
+
+  const phase = r.phase || 'idle';
+  const cur = r.current || '';
+  const latest = r.latest || '';
+  const pct = Math.max(0, Math.min(100, Number(r.progress || 0)));
+
+  if (r.notes && r.notes.trim()) {
+    notes.textContent = r.notes;
+    notes.classList.remove('hidden');
+  }
+
+  if (phase === 'checking') {
+    st.className = 'status';
+    st.textContent = 'Güncellemeler kontrol ediliyor...';
+    doBtn.classList.add('hidden');
+    sideBtn?.classList.add('hidden');
+    badge.classList.add('hidden');
+    if (sideInfo) sideInfo.classList.add('hidden');
+  } else if (phase === 'downloading') {
+    st.className = 'status';
+    st.textContent = `Yeni sürüm (v${latest}) arka planda indiriliyor...`;
+    prog.classList.remove('hidden');
+    stage.textContent = `v${latest} arka planda indiriliyor...`;
+    pctEl.textContent = `${pct.toFixed(0)}%`;
+    fill.style.width = `${pct}%`;
+    doBtn.classList.add('hidden');
+    sideBtn?.classList.add('hidden');
+    badge.classList.remove('hidden');
+    if (sideInfo) {
+      sideInfo.textContent = `v${latest} indiriliyor (%${pct.toFixed(0)})...`;
+      sideInfo.style.color = 'var(--muted)';
+      sideInfo.classList.remove('hidden');
+    }
+  } else if (phase === 'ready') {
+    st.className = 'status ok';
+    st.textContent = `v${latest} indirildi ve kuruluma hazır. (Mevcut: v${cur})`;
+    prog.classList.add('hidden');
+    doBtn.classList.remove('hidden');
+    doBtn.disabled = updateRestartBusy;
+    sideBtn?.classList.remove('hidden');
+    if (sideBtn) sideBtn.disabled = updateRestartBusy;
+    badge.classList.remove('hidden');
+    if (sideInfo && !updateRestartBusy) sideInfo.classList.add('hidden');
+  } else if (phase === 'up_to_date') {
+    st.className = 'status ok';
+    st.textContent = `Uygulama güncel (v${cur}).`;
+    prog.classList.add('hidden');
+    doBtn.classList.add('hidden');
+    sideBtn?.classList.add('hidden');
+    badge.classList.add('hidden');
+    if (sideInfo) sideInfo.classList.add('hidden');
+  } else if (phase === 'unsupported') {
+    st.className = 'status';
+    st.textContent = r.error || 'Yerinde güncelleme yalnızca Velopack kurulumunda çalışır.';
+    prog.classList.add('hidden');
+    doBtn.classList.add('hidden');
+    sideBtn?.classList.add('hidden');
+    badge.classList.add('hidden');
+    if (sideInfo) sideInfo.classList.add('hidden');
+  } else if (phase === 'error') {
+    st.className = 'status err';
+    st.textContent = r.error || 'Güncelleme kontrol edilemedi.';
+    prog.classList.add('hidden');
+    doBtn.classList.add('hidden');
+    sideBtn?.classList.add('hidden');
+    badge.classList.add('hidden');
+    if (sideInfo) sideInfo.classList.add('hidden');
+  }
+}
+
+async function checkUpdate(manual) {
+  const st = document.getElementById('upd-status');
+  if (manual) {
+    st.className = 'status';
+    st.textContent = 'Kontrol ediliyor...';
+    try {
+      const r = await callTauri('check_for_update');
+      applyUpdateStatus(r);
+    } catch (e) {
+      st.className = 'status err';
+      st.textContent = String(e);
+    }
+  } else {
+    try {
+      const r = await callTauri('get_update_status');
+      applyUpdateStatus(r);
+    } catch {}
+  }
+}
+
+async function restartAndUpdate() {
+  if (updateRestartBusy) return;
+  updateRestartBusy = true;
+  const btn = document.getElementById('do-upd-btn');
+  const sideBtn = document.getElementById('side-upd-restart-btn');
+  const st = document.getElementById('upd-status');
+  const sideInfo = document.getElementById('side-upd-info');
+  if (btn) btn.disabled = true;
+  if (sideBtn) sideBtn.disabled = true;
+  try {
+    const msg = await callTauri('apply_update_and_restart');
+    if (st) { st.className = 'status ok'; st.textContent = String(msg); }
+    if (sideInfo) {
+      sideInfo.textContent = String(msg);
+      sideInfo.style.color = 'var(--ok)';
+      sideInfo.classList.remove('hidden');
+    }
+  } catch (e) {
+    updateRestartBusy = false;
+    const errText = String(e);
+    if (st) { st.className = 'status err'; st.textContent = errText; }
+    if (sideInfo) {
+      sideInfo.textContent = errText;
+      sideInfo.style.color = 'var(--err)';
+      sideInfo.classList.remove('hidden');
+    }
+    if (btn) btn.disabled = false;
+    if (sideBtn) sideBtn.disabled = false;
+  }
+}
+
+async function doUpdate() {
+  return restartAndUpdate();
+}
+
+(function initUpdateStatusListener() {
+  if (window.__TAURI__?.event?.listen) {
+    window.__TAURI__.event.listen('update-status', (ev) => applyUpdateStatus(ev.payload));
+  }
+  setTimeout(() => {
+    callTauri('get_update_status').then(applyUpdateStatus).catch(() => {});
+  }, 400);
+})();
+
+async function downloadLocal() {
+  const urlVal = document.getElementById('url').value.trim();
+  const btn = document.getElementById('dl-btn');
+  const st = document.getElementById('local-status');
+  const meta = document.getElementById('dl-meta');
+  const fill = document.getElementById('dl-fill');
+  const cbtn = document.getElementById('cmp-cancel-btn');
+
+  const wantCompress = mode === 'video' && Boolean(document.getElementById('cmp-enabled')?.checked);
+  const preset = document.getElementById('cmp-preset')?.value || 'crf28';
+  const codec = document.getElementById('cmp-codec')?.value || 'h264';
+  const targetMb = Number(document.getElementById('cmp-target-mb')?.value || 50);
+
+  btn.disabled = true;
+  btn.textContent = 'İndiriliyor...';
+  cbtn?.classList.add('hidden');
+  activeCompressJobId = null;
+  st.className = 'status'; st.textContent = '';
+
+  document.getElementById('queue-empty').classList.add('hidden');
+  document.getElementById('dl-prog').classList.remove('hidden');
+  document.getElementById('dl-stage').textContent = currentPreview?.title || urlVal || 'Başlatılıyor...';
+  meta.className = 'queue-meta'; meta.textContent = '%0';
+  fill.className = 'progress-fill'; fill.style.width = '0%';
+
+  try {
+    const q = mode === 'gif' ? document.getElementById('gif-quality').value : document.getElementById('quality').value;
+    const finalMsg = await callTauri('download_local', {
+      url: urlVal,
+      format: mode,
+      quality: q,
+      fps: document.getElementById('fps').value,
+      bitrate: document.getElementById('bitrate').value,
+      compressEnabled: wantCompress,
+      compressPreset: preset,
+      compressTargetMb: targetMb,
+      compressCodec: codec,
+      title: currentPreview?.title || null,
+      thumbnail: currentPreview?.thumbnail || null
+    });
+
+    meta.className = 'queue-meta done'; meta.textContent = 'Tamamlandı';
+    fill.className = 'progress-fill done'; fill.style.width = '100%';
+    st.className = 'status ok'; st.textContent = finalMsg;
+    addHistoryItem(currentPreview?.title || urlVal || 'İndirme', finalMsg);
+  } catch (e) {
+    meta.className = 'queue-meta err'; meta.textContent = 'Hata';
+    fill.className = 'progress-fill err';
+    st.className = 'status err'; st.textContent = String(e);
+  }
+  activeCompressJobId = null;
+  cbtn?.classList.add('hidden');
+  btn.disabled = false;
+  btn.textContent = 'İndir';
+}
+
+async function refreshTools() {
+  const st = document.getElementById('tool-status');
+  try { const res = await callTauri('check_local_tools'); st.textContent = res; st.className = res.startsWith('Hazır') ? 'status ok' : 'status'; }
+  catch (e) { st.textContent = 'Kontrol hatası: ' + e; st.className = 'status err'; }
+}
+async function installYtdlp() {
+  const btn = document.getElementById('install-btn'), st = document.getElementById('tool-status');
+  const includeDeno = Boolean(document.getElementById('opt-deno')?.checked);
+  btn.disabled = true; st.className = 'status'; st.textContent = 'Arka planda indiriliyor (CMD açılmaz)...';
+  try { st.textContent = await callTauri('install_local_ytdlp', { includeDeno }); st.className = 'status ok'; }
+  catch (e) { st.className = 'status err'; st.textContent = String(e); }
+  btn.disabled = false;
+}
+async function updateYtdlp() {
+  const btn = document.getElementById('update-btn'), st = document.getElementById('tool-status');
+  btn.disabled = true; st.className = 'status'; st.textContent = 'yt-dlp güncelleniyor...';
+  try { st.textContent = await callTauri('update_local_ytdlp'); st.className = 'status ok'; refreshTools(); }
+  catch (e) { st.className = 'status err'; st.textContent = String(e); }
+  btn.disabled = false;
+}
+async function refreshLogs() {
+  const box = document.getElementById('log-box'); if (!box) return;
+  try { box.textContent = await callTauri('get_logs'); box.scrollTop = box.scrollHeight; } catch (e) { box.textContent = String(e); }
+}
+async function openLogFile() { try { await callTauri('open_log_file'); } catch (e) { alert(String(e)); } }
+async function clearLogs() { try { await callTauri('clear_logs'); refreshLogs(); } catch (e) { alert(String(e)); } }
+async function openDownloads() { try { await callTauri('open_downloads'); } catch (e) { alert(String(e)); } }
+function syncButtonStyleUI(style) {
+  const norm = style === 'sliding' ? 'sliding' : 'classic';
+  const rClassic = document.getElementById('opt-btn-style-classic');
+  const rSliding = document.getElementById('opt-btn-style-sliding');
+  const lClassic = document.getElementById('btn-style-classic-lbl');
+  const lSliding = document.getElementById('btn-style-sliding-lbl');
+  if (rClassic) rClassic.checked = norm === 'classic';
+  if (rSliding) rSliding.checked = norm === 'sliding';
+  if (lClassic) lClassic.classList.toggle('active', norm === 'classic');
+  if (lSliding) lSliding.classList.toggle('active', norm === 'sliding');
+}
+
+async function saveButtonStyle(style) {
+  const norm = style === 'sliding' ? 'sliding' : 'classic';
+  const st = document.getElementById('btn-style-status');
+  syncButtonStyleUI(norm);
+  try {
+    const updated = await bdvInvoke('set_button_style', { style: norm });
+    const active = updated?.button_style === 'sliding' ? 'sliding' : 'classic';
+    syncButtonStyleUI(active);
+    if (st) {
+      st.className = 'status ok';
+      st.textContent = active === 'sliding'
+        ? 'Kaydedildi: Kayan stil açık tarayıcı sekmelerine sayfa yenilemeden uygulanıyor.'
+        : 'Kaydedildi: Klasik stil açık tarayıcı sekmelerine sayfa yenilemeden uygulanıyor.';
+    }
+  } catch (e) {
+    if (st) { st.className = 'status err'; st.textContent = 'Kaydedilemedi: ' + String(e); }
+  }
+}
+
+async function setupExt() {
+  const st = document.getElementById('ext-status');
+  try { st.className = 'status ok'; st.textContent = await callTauri('prepare_extension'); }
+  catch (e) { st.className = 'status err'; st.textContent = String(e); }
+}
+</script>
+
+<div id="extw-backdrop" class="extw-backdrop" role="dialog" aria-modal="true" aria-labelledby="extw-title">
+  <div class="extw-card">
+    <div class="extw-head">
+      <div>
+        <div id="extw-title" class="extw-title">Şipşak Tarayıcı Eklentisi Kurulumu</div>
+        <div class="extw-sub">Videoların üzerinde tek tıkla indirme ve sıkıştırma butonu için 3 kısa adımda eklentiyi tarayıcına ekle.</div>
+      </div>
+      <button type="button" class="extw-close" aria-label="Kapat" onclick="extwFinish(false)">×</button>
+    </div>
+
+    <div>
+      <div class="extw-section-lbl">1. Tarayıcını Seç (Yeşil nokta: kurulu)</div>
+      <div id="extw-browsers" class="extw-browsers"></div>
+    </div>
+
+    <div class="extw-step">
+      <div class="extw-step-num">1</div>
+      <div class="extw-step-body">
+        <div class="extw-step-title">Eklenti klasörünü hazırla ve yolunu kopyala</div>
+        <div class="extw-path-row">
+          <input id="extw-path-input" class="extw-path-input" type="text" readonly value="Hazırlanıyor..." />
+          <button type="button" id="extw-copy-path-btn" class="extw-btn extw-btn-primary" onclick="extwPreparePath(true, false)">Hazırla ve Yolu Kopyala</button>
+          <button type="button" class="extw-btn" onclick="extwOpenFolder()">Klasörü Aç</button>
+        </div>
+        <div id="extw-path-msg" class="extw-msg"></div>
+      </div>
+    </div>
+
+    <div class="extw-step">
+      <div class="extw-step-num">2</div>
+      <div class="extw-step-body">
+        <div class="extw-step-title" id="extw-open-title">Tarayıcının eklenti sayfasını aç</div>
+        <div class="extw-path-row">
+          <input id="extw-url-input" class="extw-path-input" type="text" readonly value="chrome://extensions" />
+          <button type="button" id="extw-open-browser-btn" class="extw-btn extw-btn-primary" onclick="extwOpenBrowser()">Chrome'da Aç</button>
+          <button type="button" class="extw-btn" onclick="extwCopyUrl()">Adresi Kopyala</button>
+        </div>
+        <div id="extw-url-msg" class="extw-msg">Ana buton panodaki klasör yolunu silmez.</div>
+      </div>
+    </div>
+
+    <div class="extw-step">
+      <div class="extw-step-num">3</div>
+      <div class="extw-step-body">
+        <div class="extw-step-title" id="extw-step3-title">Geliştirici Modu'nu aç ve klasör yolunu yapıştır</div>
+        <div id="extw-step3-desc" class="extw-step-desc"></div>
+        <div class="extw-path-row">
+          <button type="button" class="extw-btn" onclick="extwPreparePath(true, false)">Klasör Yolunu Tekrar Kopyala</button>
+        </div>
+        <div id="extw-ff-warn" class="extw-warn" style="display:none;">
+          <b>Firefox Notu:</b> Geçici olarak yüklenen eklentiler Firefox kapatılıp açıldığında otomatik kaldırılır; kalıcı kullanım için eklentinin Mozilla tarafından imzalanmış olması gerekir.
+        </div>
+      </div>
+    </div>
+
+    <div class="extw-foot">
+      <label class="extw-check">
+        <input type="checkbox" id="extw-dont-show" />
+        <span>Bir daha otomatik gösterme</span>
+      </label>
+      <div class="extw-foot-btns">
+        <button type="button" class="extw-btn" onclick="extwFinish(false)">Şimdi Değil</button>
+        <button type="button" class="extw-btn extw-btn-ok" onclick="extwFinish(true)">Kurulumu Tamamladım</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const EXTW_BROWSERS = [
+  {
+    id: 'chrome',
+    name: 'Chrome',
+    url: 'chrome://extensions',
+    openText: "Chrome'da Aç",
+    devText: 'Sağ üst köşedeki <b>Geliştirici modu</b> anahtarını aç → sol üstten <b>Paketlenmemiş öğe yükle</b> butonuna tıkla.',
+    pasteText: 'Açılan klasör seçme penceresinin üst adres çubuğuna tıkla (<span class="extw-kbd">Alt+D</span>), <span class="extw-kbd">Ctrl+V</span> ile yolu yapıştırıp <span class="extw-kbd">Enter</span> → <b>Klasör Seç</b> de.'
+  },
+  {
+    id: 'edge',
+    name: 'Edge',
+    url: 'edge://extensions',
+    openText: "Edge'de Aç",
+    devText: 'Sol menüdeki (veya üstteki) <b>Geliştirici modu</b> anahtarını aç → <b>Paketlenmemiş öğeyi yükle</b> butonuna tıkla.',
+    pasteText: 'Açılan pencerenin adres çubuğuna <span class="extw-kbd">Alt+D</span> → <span class="extw-kbd">Ctrl+V</span> → <span class="extw-kbd">Enter</span> → <b>Klasör Seç</b> de.'
+  },
+  {
+    id: 'opera',
+    name: 'Opera',
+    url: 'opera://extensions',
+    openText: "Opera'da Aç",
+    devText: 'Sağ üstteki <b>Geliştirici modu</b> anahtarını aç → sol üstten <b>Paketlenmemiş uzantı yükle</b> butonuna tıkla.',
+    pasteText: 'Açılan pencerenin adres çubuğuna <span class="extw-kbd">Alt+D</span> → <span class="extw-kbd">Ctrl+V</span> → <span class="extw-kbd">Enter</span> → <b>Klasör Seç</b> de.'
+  },
+  {
+    id: 'operagx',
+    name: 'Opera GX',
+    url: 'opera://extensions',
+    openText: "Opera GX'te Aç",
+    devText: 'Sağ üstteki <b>Geliştirici modu</b> anahtarını aç → sol üstten <b>Paketlenmemiş uzantı yükle</b> butonuna tıkla.',
+    pasteText: 'Açılan pencerenin adres çubuğuna <span class="extw-kbd">Alt+D</span> → <span class="extw-kbd">Ctrl+V</span> → <span class="extw-kbd">Enter</span> → <b>Klasör Seç</b> de.'
+  },
+  {
+    id: 'brave',
+    name: 'Brave',
+    url: 'brave://extensions',
+    openText: "Brave'de Aç",
+    devText: 'Sağ üstteki <b>Geliştirici modu</b> anahtarını aç → <b>Paketlenmemiş yükle</b> butonuna tıkla.',
+    pasteText: 'Açılan pencerenin adres çubuğuna <span class="extw-kbd">Alt+D</span> → <span class="extw-kbd">Ctrl+V</span> → <span class="extw-kbd">Enter</span> → <b>Klasör Seç</b> de.'
+  },
+  {
+    id: 'vivaldi',
+    name: 'Vivaldi',
+    url: 'vivaldi://extensions',
+    openText: "Vivaldi'de Aç",
+    devText: 'Sağ üstteki <b>Geliştirici modu</b> anahtarını aç → <b>Paketlenmemiş uzantı yükle</b> butonuna tıkla.',
+    pasteText: 'Açılan pencerenin adres çubuğuna <span class="extw-kbd">Alt+D</span> → <span class="extw-kbd">Ctrl+V</span> → <span class="extw-kbd">Enter</span> → <b>Klasör Seç</b> de.'
+  },
+  {
+    id: 'firefox',
+    name: 'Firefox',
+    url: 'about:debugging#/runtime/this-firefox',
+    openText: "Firefox'ta Aç",
+    devText: 'Sol menüden <b>Bu Firefox</b> bölümüne gir → <b>Geçici Eklenti Yükle...</b> butonuna tıkla.',
+    pasteText: 'Açılan dosya penceresinin adres çubuğuna <span class="extw-kbd">Alt+D</span> → <span class="extw-kbd">Ctrl+V</span> → <span class="extw-kbd">Enter</span> yap ve klasörün içindeki <b>manifest.json</b> dosyasını seç.'
+  }
+];
+
+let extwSelected = 'chrome';
+let extwInstalled = new Set();
+let extwLastPath = '';
+
+function extwInvoke(cmd, args) {
+  if (typeof callTauri === 'function') return callTauri(cmd, args);
+  if (typeof bdvInvoke === 'function') return bdvInvoke(cmd, args);
+  return window.__TAURI__.core.invoke(cmd, args);
+}
+
+function extwGetBrowser() {
+  return EXTW_BROWSERS.find((b) => b.id === extwSelected) || EXTW_BROWSERS[0];
+}
+
+function extwRenderChips() {
+  const wrap = document.getElementById('extw-browsers');
+  if (!wrap) return;
+  wrap.innerHTML = '';
+  EXTW_BROWSERS.forEach((b) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'extw-chip' + (b.id === extwSelected ? ' active' : '') + (extwInstalled.has(b.id) ? ' installed' : '');
+    const dot = document.createElement('span');
+    dot.className = 'extw-chip-dot';
+    const txt = document.createElement('span');
+    txt.textContent = b.name;
+    btn.appendChild(dot);
+    btn.appendChild(txt);
+    btn.title = extwInstalled.has(b.id) ? `${b.name} (bilgisayarda bulundu)` : b.name;
+    btn.addEventListener('click', () => extwSelectBrowser(b.id));
+    wrap.appendChild(btn);
+  });
+}
+
+function extwRenderTexts() {
+  const b = extwGetBrowser();
+  const urlInp = document.getElementById('extw-url-input');
+  const openBtn = document.getElementById('extw-open-browser-btn');
+  const openTitle = document.getElementById('extw-open-title');
+  const step3Title = document.getElementById('extw-step3-title');
+  const step3Desc = document.getElementById('extw-step3-desc');
+  const ffWarn = document.getElementById('extw-ff-warn');
+  if (urlInp) urlInp.value = b.url;
+  if (openBtn) openBtn.textContent = b.openText;
+  if (openTitle) openTitle.textContent = `${b.name} eklenti sayfasını aç`;
+  if (step3Title) step3Title.textContent = b.id === 'firefox'
+    ? 'Geçici Eklenti olarak manifest.json dosyasını seç'
+    : 'Geliştirici Modu\'nu aç ve klasör yolunu yapıştır';
+  if (step3Desc) step3Desc.innerHTML = `${b.devText}<br />${b.pasteText}`;
+  if (ffWarn) ffWarn.style.display = b.id === 'firefox' ? 'block' : 'none';
+}
+
+function extwSelectBrowser(id) {
+  extwSelected = id;
+  extwRenderChips();
+  extwRenderTexts();
+  const urlMsg = document.getElementById('extw-url-msg');
+  if (urlMsg) { urlMsg.className = 'extw-msg'; urlMsg.textContent = 'Ana buton panodaki klasör yolunu silmez.'; }
+  extwPreparePath(false, false);
+}
+
+async function extwPreparePath(copyPath, openExplorer) {
+  const inp = document.getElementById('extw-path-input');
+  const msg = document.getElementById('extw-path-msg');
+  try {
+    const path = await extwInvoke('extract_extension_only', {
+      browser: extwSelected,
+      openExplorer: Boolean(openExplorer),
+      copyPath: Boolean(copyPath)
+    });
+    extwLastPath = path;
+    if (inp) inp.value = path;
+    if (msg) {
+      if (copyPath) {
+        msg.className = 'extw-msg ok';
+        msg.textContent = 'Eklenti hazırlandı ve klasör yolu panoya kopyalandı (Ctrl+V ile yapıştırabilirsin).';
+      } else {
+        msg.className = 'extw-msg';
+        msg.textContent = 'Eklenti dosyaları hazır. Yolu kopyalamak için "Hazırla ve Yolu Kopyala"ya tıkla.';
+      }
+    }
+  } catch (e) {
+    if (msg) { msg.className = 'extw-msg err'; msg.textContent = 'Hata: ' + String(e); }
+  }
+}
+
+async function extwOpenFolder() {
+  if (!extwLastPath) await extwPreparePath(false, true);
+  else {
+    try { await extwInvoke('open_folder', { path: extwLastPath }); }
+    catch (e) {
+      const msg = document.getElementById('extw-path-msg');
+      if (msg) { msg.className = 'extw-msg err'; msg.textContent = String(e); }
+    }
+  }
+}
+
+async function extwOpenBrowser() {
+  const msg = document.getElementById('extw-url-msg');
+  try {
+    const res = await extwInvoke('open_browser_extensions', { browser: extwSelected });
+    if (msg) {
+      msg.className = res?.launched ? 'extw-msg ok' : 'extw-msg err';
+      msg.textContent = res?.message || '';
+    }
+  } catch (e) {
+    if (msg) { msg.className = 'extw-msg err'; msg.textContent = String(e); }
+  }
+}
+
+async function extwCopyUrl() {
+  const b = extwGetBrowser();
+  const msg = document.getElementById('extw-url-msg');
+  try {
+    await extwInvoke('copy_to_clipboard', { text: b.url });
+    if (msg) {
+      msg.className = 'extw-msg ok';
+      msg.textContent = `"${b.url}" panoya kopyalandı. Adres çubuğuna yapıştırıp Enter'a bas (sonra 3. adımdaki butonla klasör yolunu tekrar kopyala).`;
+    }
+  } catch (e) {
+    if (msg) { msg.className = 'extw-msg err'; msg.textContent = 'Kopyalanamadı: ' + String(e); }
+  }
+}
+
+async function openExtWizard(isAuto) {
+  const bd = document.getElementById('extw-backdrop');
+  if (!bd) return;
+  const cb = document.getElementById('extw-dont-show');
+  if (cb) cb.checked = false;
+  bd.classList.add('open');
+
+  try {
+    const found = await extwInvoke('detect_installed_browsers');
+    extwInstalled = new Set(Array.isArray(found) ? found : []);
+    if (isAuto && extwInstalled.size > 0 && !extwInstalled.has(extwSelected)) {
+      extwSelected = Array.from(extwInstalled)[0];
+    }
+  } catch {}
+  extwRenderChips();
+  extwRenderTexts();
+  extwPreparePath(false, false);
+}
+
+async function extwFinish(markDone) {
+  const bd = document.getElementById('extw-backdrop');
+  const cb = document.getElementById('extw-dont-show');
+  if (bd) bd.classList.remove('open');
+  if (markDone || cb?.checked) {
+    try { await extwInvoke('set_ext_setup_done', { done: true }); } catch {}
+  }
+}
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    const bd = document.getElementById('extw-backdrop');
+    if (bd && bd.classList.contains('open')) extwFinish(false);
+  }
+});
+</script>
+</body>
+</html>
