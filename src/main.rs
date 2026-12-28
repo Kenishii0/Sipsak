@@ -13,11 +13,13 @@ use std::sync::mpsc::{self, SyncSender};
 use std::sync::{Arc, Condvar, Mutex};
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+mod gpu_encode;
+
 use tauri::{AppHandle, Emitter, Manager, State, WindowEvent};
 
 
 const CREATE_NO_WINDOW: u32 = 0x08000000;
-const CURRENT_VERSION: &str = "1.12.40";
+const CURRENT_VERSION: &str = "1.12.41";
 const GITHUB_REPO: &str = "Kenishii0/Sipsak";
 const BRIDGE_ADDR: &str = "127.0.0.1:45820";
 const MAX_FINISHED_QUEUE_ITEMS: usize = 60;
@@ -1170,76 +1172,100 @@ fn transcode_or_trim_video(
     let bak = parent.join(format!("{}_orig_bak", stem));
     let has_trim = trim_start.is_some() || trim_end.is_some();
 
-    let stage_text = if has_trim && !copy_video {
-        "Kırpılıyor ve H.264'e çevriliyor..."
-    } else if has_trim {
-        "Video kırpılıyor..."
-    } else if !copy_video {
-        "H.264'e çevriliyor..."
-    } else if has_audio && !copy_audio {
-        "Ses AAC'ye çevriliyor..."
-    } else {
-        "MP4 kapsayıcıya alınıyor..."
-    };
-
-    update_job_progress(app, bridge, queue, job_id, stage_text, 97.0, "-", "-", true);
-
-    let mut cmd = silent_cmd(ffmpeg_path);
-    cmd.arg("-y");
-    if let Some(st) = trim_start {
-        cmd.args(["-ss", &format_ffmpeg_secs(st)]);
-    }
-    cmd.arg("-i").arg(input_path);
-    if let Some(en) = trim_end {
-        let dur = match trim_start {
-            Some(st) => (en - st).max(0.1),
-            None => en.max(0.1),
-        };
-        cmd.args(["-t", &format_ffmpeg_secs(dur)]);
-    }
-
-    cmd.args(["-map", "0:v:0", "-map", "0:a:0?"]);
-    if has_subs {
-        cmd.args(["-map", "0:s?"]);
-    }
-
     let do_copy_video = copy_video && !has_trim;
     let do_copy_audio = copy_audio && !has_trim;
-
-    if do_copy_video {
-        cmd.args(["-c:v", "copy"]);
+    let primary_backend = if do_copy_video {
+        gpu_encode::GpuBackend::Cpu
     } else {
-        cmd.args([
-            "-c:v",
-            "libx264",
-            "-preset",
-            "veryfast",
-            "-crf",
-            "21",
-            "-pix_fmt",
-            "yuv420p",
-            "-profile:v",
-            "high",
-            "-vf",
-            "scale=trunc(iw/2)*2:trunc(ih/2)*2",
-        ]);
-    }
+        gpu_encode::detect_gpu_backend(ffmpeg_path, false)
+    };
 
-    if has_audio {
-        if do_copy_audio {
-            cmd.args(["-c:a", "copy"]);
+    let stage_text = if has_trim && !copy_video {
+        if primary_backend != gpu_encode::GpuBackend::Cpu {
+            format!("Kırpılıyor ve H.264'e çevriliyor ({})...", primary_backend.label())
         } else {
-            cmd.args(["-c:a", "aac", "-b:a", "192k"]);
+            "Kırpılıyor ve H.264'e çevriliyor...".to_string()
         }
-    }
+    } else if has_trim {
+        if primary_backend != gpu_encode::GpuBackend::Cpu {
+            format!("Video kırpılıyor ({})...", primary_backend.label())
+        } else {
+            "Video kırpılıyor...".to_string()
+        }
+    } else if !copy_video {
+        if primary_backend != gpu_encode::GpuBackend::Cpu {
+            format!("H.264'e çevriliyor ({})...", primary_backend.label())
+        } else {
+            "H.264'e çevriliyor...".to_string()
+        }
+    } else if has_audio && !copy_audio {
+        "Ses AAC'ye çevriliyor...".to_string()
+    } else {
+        "MP4 kapsayıcıya alınıyor...".to_string()
+    };
 
-    if has_subs {
-        cmd.args(["-c:s", "mov_text"]);
-    }
+    update_job_progress(app, bridge, queue, job_id, &stage_text, 97.0, "-", "-", true);
 
-    cmd.args(["-movflags", "+faststart"]).arg(&tmp_out);
+    let run_once = |backend: gpu_encode::GpuBackend| -> Result<(bool, String), String> {
+        let mut cmd = silent_cmd(ffmpeg_path);
+        cmd.arg("-y");
+        if let Some(st) = trim_start {
+            cmd.args(["-ss", &format_ffmpeg_secs(st)]);
+        }
+        cmd.arg("-i").arg(input_path);
+        if let Some(en) = trim_end {
+            let dur = match trim_start {
+                Some(st) => (en - st).max(0.1),
+                None => en.max(0.1),
+            };
+            cmd.args(["-t", &format_ffmpeg_secs(dur)]);
+        }
 
-    let (ok, err_raw) = match run_ffmpeg_cancellable(cmd, queue, job_id) {
+        cmd.args(["-map", "0:v:0", "-map", "0:a:0?"]);
+        if has_subs {
+            cmd.args(["-map", "0:s?"]);
+        }
+
+        if do_copy_video {
+            cmd.args(["-c:v", "copy"]);
+        } else if backend == gpu_encode::GpuBackend::Cpu {
+            cmd.args([
+                "-c:v",
+                "libx264",
+                "-preset",
+                "veryfast",
+                "-crf",
+                "21",
+                "-pix_fmt",
+                "yuv420p",
+                "-profile:v",
+                "high",
+                "-vf",
+                "scale=trunc(iw/2)*2:trunc(ih/2)*2",
+            ]);
+        } else {
+            let enc_args = gpu_encode::build_video_encoder_args(backend, false, 21, None);
+            cmd.args(&enc_args);
+            cmd.args(["-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2"]);
+        }
+
+        if has_audio {
+            if do_copy_audio {
+                cmd.args(["-c:a", "copy"]);
+            } else {
+                cmd.args(["-c:a", "aac", "-b:a", "192k"]);
+            }
+        }
+
+        if has_subs {
+            cmd.args(["-c:s", "mov_text"]);
+        }
+
+        cmd.args(["-movflags", "+faststart"]).arg(&tmp_out);
+        run_ffmpeg_cancellable(cmd, queue, job_id)
+    };
+
+    let (mut ok, mut err_raw) = match run_once(primary_backend) {
         Ok(res) => res,
         Err(e) => {
             let _ = fs::remove_file(&tmp_out);
@@ -1247,7 +1273,40 @@ fn transcode_or_trim_video(
         }
     };
 
-    let ok_size = tmp_out.metadata().map(|m| m.len() > 0).unwrap_or(false);
+    let mut ok_size = tmp_out.metadata().map(|m| m.len() > 0).unwrap_or(false);
+    if (!ok || !ok_size) && !do_copy_video && primary_backend != gpu_encode::GpuBackend::Cpu {
+        let _ = fs::remove_file(&tmp_out);
+        append_log(
+            "WARN",
+            &format!(
+                "[transcode] {} başarısız oldu, CPU'ya düşülüyor: {}",
+                primary_backend.label(),
+                tail_utf8(&err_raw, 180)
+            ),
+        );
+        update_job_progress(
+            app,
+            bridge,
+            queue,
+            job_id,
+            "GPU başarısız, CPU ile H.264'e çevriliyor...",
+            97.0,
+            "-",
+            "-",
+            true,
+        );
+        let fallback_res = match run_once(gpu_encode::GpuBackend::Cpu) {
+            Ok(res) => res,
+            Err(e) => {
+                let _ = fs::remove_file(&tmp_out);
+                return Err(e);
+            }
+        };
+        ok = fallback_res.0;
+        err_raw = fallback_res.1;
+        ok_size = tmp_out.metadata().map(|m| m.len() > 0).unwrap_or(false);
+    }
+
     if !ok || !ok_size {
         let _ = fs::remove_file(&tmp_out);
         let err_tail = tail_utf8(&err_raw, 300);
@@ -1640,6 +1699,8 @@ fn compress_video_after_download(
     if use_h265 {
         adj_notes.push("H.265".to_string());
     }
+    let gpu_backend = gpu_encode::detect_gpu_backend(&ffmpeg_path, use_h265);
+    let mut used_backend = gpu_backend;
 
     if preset_norm == "target_mb" {
         let target_bytes = (mb_norm as u64).saturating_mul(1024 * 1024);
@@ -1681,195 +1742,306 @@ fn compress_video_after_download(
         if let Some(fc) = fps_cap {
             adj_notes.push(format!("{}fps", fc));
         }
-        if enc_preset == "slow" {
-            adj_notes.push("kalite modu".to_string());
-        }
         append_log(
             "INFO",
             &format!(
-                "[cmp] hedef={}MB dur={:.1}s {}x{}@{:.1}fps -> {}k video / {}k audio codec={} scale={:?} fps={:?} preset={} eff_bpp={:.3}",
+                "[cmp] hedef={}MB dur={:.1}s {}x{}@{:.1}fps -> {}k video / {}k audio codec={} backend={} scale={:?} fps={:?} preset={} eff_bpp={:.3}",
                 mb_norm, dur, probed_meta.width, probed_meta.height, probed_meta.fps,
-                video_kbps, audio_kbps, codec_norm, scale_cap, fps_cap, enc_preset, eff_bpp
+                video_kbps, audio_kbps, codec_norm, gpu_backend.label(), scale_cap, fps_cap, enc_preset, eff_bpp
             ),
         );
 
-        let pass_prefix = std::env::temp_dir().join(format!("sipsak_pass_{}_{}", job_id, ts));
-        let pass_log_str = pass_prefix.to_string_lossy().to_string();
-        let cleanup_pass = || {
-            let _ = fs::remove_file(format!("{}-0.log", pass_log_str));
-            let _ = fs::remove_file(format!("{}-0.log.mbtree", pass_log_str));
-            let _ = fs::remove_file(format!("{}.log", pass_log_str));
-            let _ = fs::remove_file(format!("{}.log.cutree", pass_log_str));
-        };
-
         let codec_label = if use_h265 { "H.265" } else { "H.264" };
-        update_job_progress(
-            app,
-            bridge,
-            queue,
-            job_id,
-            &format!("Sıkıştırılıyor ({} MB {} • 1/2)...", mb_norm, codec_label),
-            98.0,
-            "-",
-            "-",
-            true,
-        );
-        let mut p1 = silent_cmd(&ffmpeg_path);
-        p1.arg("-y").arg("-i").arg(input_path).args(["-map", "0:v:0"]);
-        if use_h265 {
-            let x265_p1 = format!("pass=1:stats={}:log-level=error", pass_log_str.replace('\\', "/").replace(':', "\\:"));
-            p1.args([
-                "-c:v", "libx265",
-                "-preset", enc_preset,
-                "-b:v", &format!("{}k", video_kbps),
-                "-maxrate", &format!("{}k", maxrate_kbps),
-                "-bufsize", &format!("{}k", bufsize_kbps),
-                "-x265-params", &x265_p1,
-                "-pix_fmt", "yuv420p",
-                "-vf", &vf_filter,
-            ]);
-        } else {
-            p1.args([
-                "-c:v", "libx264",
-                "-preset", enc_preset,
-                "-b:v", &format!("{}k", video_kbps),
-                "-maxrate", &format!("{}k", maxrate_kbps),
-                "-bufsize", &format!("{}k", bufsize_kbps),
-                "-pix_fmt", "yuv420p",
-                "-vf", &vf_filter,
-                "-pass", "1",
-                "-passlogfile", &pass_log_str,
-            ]);
-        }
-        if let Some(fc) = fps_cap {
-            p1.args(["-r", &fc.to_string()]);
-        }
-        p1.args(["-an", "-f", "null", "NUL"]);
-        let (ok1, err1) = match run_ffmpeg_cancellable(p1, queue, job_id) {
-            Ok(r) => r,
-            Err(e) => {
-                cleanup_pass();
-                return Err(e);
-            }
-        };
-        if !ok1 {
-            cleanup_pass();
-            return Err(format!("1. geçiş hatası: {}", tail_utf8(&err1, 240)));
-        }
+        let run_cpu_2pass = || -> Result<(), String> {
+            let pass_prefix = std::env::temp_dir().join(format!("sipsak_pass_{}_{}", job_id, ts));
+            let pass_log_str = pass_prefix.to_string_lossy().to_string();
+            let cleanup_pass = || {
+                let _ = fs::remove_file(format!("{}-0.log", pass_log_str));
+                let _ = fs::remove_file(format!("{}-0.log.mbtree", pass_log_str));
+                let _ = fs::remove_file(format!("{}.log", pass_log_str));
+                let _ = fs::remove_file(format!("{}.log.cutree", pass_log_str));
+            };
 
-        update_job_progress(
-            app,
-            bridge,
-            queue,
-            job_id,
-            &format!("Sıkıştırılıyor ({} MB {} • 2/2)...", mb_norm, codec_label),
-            99.0,
-            "-",
-            "-",
-            true,
-        );
-        let mut p2 = silent_cmd(&ffmpeg_path);
-        p2.arg("-y").arg("-i").arg(input_path).args(["-map", "0:v:0", "-map", "0:a:0?"]);
-        if use_h265 {
-            let x265_p2 = format!("pass=2:stats={}:log-level=error", pass_log_str.replace('\\', "/").replace(':', "\\:"));
-            p2.args([
-                "-c:v", "libx265",
-                "-tag:v", "hvc1",
-                "-preset", enc_preset,
-                "-b:v", &format!("{}k", video_kbps),
-                "-maxrate", &format!("{}k", maxrate_kbps),
-                "-bufsize", &format!("{}k", bufsize_kbps),
-                "-x265-params", &x265_p2,
-                "-pix_fmt", "yuv420p",
-                "-vf", &vf_filter,
-            ]);
-        } else {
-            p2.args([
-                "-c:v", "libx264",
-                "-preset", enc_preset,
-                "-b:v", &format!("{}k", video_kbps),
-                "-maxrate", &format!("{}k", maxrate_kbps),
-                "-bufsize", &format!("{}k", bufsize_kbps),
-                "-pix_fmt", "yuv420p",
-                "-vf", &vf_filter,
-                "-pass", "2",
-                "-passlogfile", &pass_log_str,
-            ]);
-        }
-        if let Some(fc) = fps_cap {
-            p2.args(["-r", &fc.to_string()]);
-        }
-        if has_audio {
-            p2.args(["-c:a", "aac", "-b:a", &format!("{}k", audio_kbps)]);
-        }
-        p2.args(["-movflags", "+faststart"]).arg(&tmp_out);
-        let (ok2, err2) = match run_ffmpeg_cancellable(p2, queue, job_id) {
-            Ok(r) => r,
-            Err(e) => {
-                cleanup_pass();
-                let _ = fs::remove_file(&tmp_out);
-                return Err(e);
+            update_job_progress(
+                app,
+                bridge,
+                queue,
+                job_id,
+                &format!("Sıkıştırılıyor ({} MB {} • CPU 1/2)...", mb_norm, codec_label),
+                98.0,
+                "-",
+                "-",
+                true,
+            );
+            let mut p1 = silent_cmd(&ffmpeg_path);
+            p1.arg("-y").arg("-i").arg(input_path).args(["-map", "0:v:0"]);
+            if use_h265 {
+                let x265_p1 = format!("pass=1:stats={}:log-level=error", pass_log_str.replace('\\', "/").replace(':', "\\:"));
+                p1.args([
+                    "-c:v", "libx265",
+                    "-preset", enc_preset,
+                    "-b:v", &format!("{}k", video_kbps),
+                    "-maxrate", &format!("{}k", maxrate_kbps),
+                    "-bufsize", &format!("{}k", bufsize_kbps),
+                    "-x265-params", &x265_p1,
+                    "-pix_fmt", "yuv420p",
+                    "-vf", &vf_filter,
+                ]);
+            } else {
+                p1.args([
+                    "-c:v", "libx264",
+                    "-preset", enc_preset,
+                    "-b:v", &format!("{}k", video_kbps),
+                    "-maxrate", &format!("{}k", maxrate_kbps),
+                    "-bufsize", &format!("{}k", bufsize_kbps),
+                    "-pix_fmt", "yuv420p",
+                    "-vf", &vf_filter,
+                    "-pass", "1",
+                    "-passlogfile", &pass_log_str,
+                ]);
             }
+            if let Some(fc) = fps_cap {
+                p1.args(["-r", &fc.to_string()]);
+            }
+            p1.args(["-an", "-f", "null", "NUL"]);
+            let (ok1, err1) = match run_ffmpeg_cancellable(p1, queue, job_id) {
+                Ok(r) => r,
+                Err(e) => {
+                    cleanup_pass();
+                    return Err(e);
+                }
+            };
+            if !ok1 {
+                cleanup_pass();
+                return Err(format!("1. geçiş hatası: {}", tail_utf8(&err1, 240)));
+            }
+
+            update_job_progress(
+                app,
+                bridge,
+                queue,
+                job_id,
+                &format!("Sıkıştırılıyor ({} MB {} • CPU 2/2)...", mb_norm, codec_label),
+                99.0,
+                "-",
+                "-",
+                true,
+            );
+            let mut p2 = silent_cmd(&ffmpeg_path);
+            p2.arg("-y").arg("-i").arg(input_path).args(["-map", "0:v:0", "-map", "0:a:0?"]);
+            if use_h265 {
+                let x265_p2 = format!("pass=2:stats={}:log-level=error", pass_log_str.replace('\\', "/").replace(':', "\\:"));
+                p2.args([
+                    "-c:v", "libx265",
+                    "-tag:v", "hvc1",
+                    "-preset", enc_preset,
+                    "-b:v", &format!("{}k", video_kbps),
+                    "-maxrate", &format!("{}k", maxrate_kbps),
+                    "-bufsize", &format!("{}k", bufsize_kbps),
+                    "-x265-params", &x265_p2,
+                    "-pix_fmt", "yuv420p",
+                    "-vf", &vf_filter,
+                ]);
+            } else {
+                p2.args([
+                    "-c:v", "libx264",
+                    "-preset", enc_preset,
+                    "-b:v", &format!("{}k", video_kbps),
+                    "-maxrate", &format!("{}k", maxrate_kbps),
+                    "-bufsize", &format!("{}k", bufsize_kbps),
+                    "-pix_fmt", "yuv420p",
+                    "-vf", &vf_filter,
+                    "-pass", "2",
+                    "-passlogfile", &pass_log_str,
+                ]);
+            }
+            if let Some(fc) = fps_cap {
+                p2.args(["-r", &fc.to_string()]);
+            }
+            if has_audio {
+                p2.args(["-c:a", "aac", "-b:a", &format!("{}k", audio_kbps)]);
+            }
+            p2.args(["-movflags", "+faststart"]).arg(&tmp_out);
+            let (ok2, err2) = match run_ffmpeg_cancellable(p2, queue, job_id) {
+                Ok(r) => r,
+                Err(e) => {
+                    cleanup_pass();
+                    let _ = fs::remove_file(&tmp_out);
+                    return Err(e);
+                }
+            };
+            cleanup_pass();
+            if !ok2 || !tmp_out.exists() {
+                let _ = fs::remove_file(&tmp_out);
+                return Err(format!("2. geçiş hatası: {}", tail_utf8(&err2, 240)));
+            }
+            Ok(())
         };
-        cleanup_pass();
-        if !ok2 || !tmp_out.exists() {
-            let _ = fs::remove_file(&tmp_out);
-            return Err(format!("2. geçiş hatası: {}", tail_utf8(&err2, 240)));
+
+        if gpu_backend != gpu_encode::GpuBackend::Cpu {
+            update_job_progress(
+                app,
+                bridge,
+                queue,
+                job_id,
+                &format!("Sıkıştırılıyor ({} MB {} • {})...", mb_norm, codec_label, gpu_backend.label()),
+                98.0,
+                "-",
+                "-",
+                true,
+            );
+            let mut gcmd = silent_cmd(&ffmpeg_path);
+            gcmd.arg("-y").arg("-i").arg(input_path).args(["-map", "0:v:0", "-map", "0:a:0?"]);
+            let enc_args = gpu_encode::build_video_encoder_args(gpu_backend, use_h265, 28, Some(video_kbps));
+            gcmd.args(&enc_args);
+            gcmd.args(["-vf", &vf_filter]);
+            if let Some(fc) = fps_cap {
+                gcmd.args(["-r", &fc.to_string()]);
+            }
+            if has_audio {
+                gcmd.args(["-c:a", "aac", "-b:a", &format!("{}k", audio_kbps)]);
+            }
+            gcmd.args(["-movflags", "+faststart"]).arg(&tmp_out);
+            let (gok, gerr) = match run_ffmpeg_cancellable(gcmd, queue, job_id) {
+                Ok(r) => r,
+                Err(e) => {
+                    let _ = fs::remove_file(&tmp_out);
+                    return Err(e);
+                }
+            };
+            let gok_size = tmp_out.metadata().map(|m| m.len() > 0).unwrap_or(false);
+            if !gok || !gok_size {
+                let _ = fs::remove_file(&tmp_out);
+                append_log(
+                    "WARN",
+                    &format!(
+                        "[cmp] {} başarısız oldu, CPU 2 geçişe düşülüyor: {}",
+                        gpu_backend.label(),
+                        tail_utf8(&gerr, 180)
+                    ),
+                );
+                used_backend = gpu_encode::GpuBackend::Cpu;
+                run_cpu_2pass()?;
+                if enc_preset == "slow" {
+                    adj_notes.push("kalite modu".to_string());
+                }
+            }
+        } else {
+            used_backend = gpu_encode::GpuBackend::Cpu;
+            run_cpu_2pass()?;
+            if enc_preset == "slow" {
+                adj_notes.push("kalite modu".to_string());
+            }
         }
     } else {
-        let crf = match preset_norm.as_str() {
-            "crf23" => "23",
-            "crf32" => "32",
-            _ => "28",
+        let (crf, crf_num): (&str, u8) = match preset_norm.as_str() {
+            "crf23" => ("23", 23),
+            "crf32" => ("32", 32),
+            _ => ("28", 28),
         };
         let codec_label = if use_h265 { "H.265" } else { "H.264" };
-        update_job_progress(
-            app,
-            bridge,
-            queue,
-            job_id,
-            &format!("Video sıkıştırılıyor ({} CRF {})...", codec_label, crf),
-            98.0,
-            "-",
-            "-",
-            true,
+        append_log(
+            "INFO",
+            &format!("[cmp] crf={} codec={} backend={}", crf, codec_norm, gpu_backend.label()),
         );
-        let mut cmd = silent_cmd(&ffmpeg_path);
-        cmd.arg("-y").arg("-i").arg(input_path).args(["-map", "0:v:0", "-map", "0:a:0?"]);
-        if use_h265 {
-            cmd.args([
-                "-c:v", "libx265",
-                "-tag:v", "hvc1",
-                "-preset", "medium",
-                "-crf", crf,
-                "-x265-params", "log-level=error",
-                "-pix_fmt", "yuv420p",
-                "-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2",
-            ]);
-        } else {
-            cmd.args([
-                "-c:v", "libx264",
-                "-preset", "medium",
-                "-crf", crf,
-                "-pix_fmt", "yuv420p",
-                "-profile:v", "high",
-                "-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2",
-            ]);
-        }
-        if has_audio {
-            cmd.args(["-c:a", "aac", "-b:a", "128k"]);
-        }
-        cmd.args(["-movflags", "+faststart"]).arg(&tmp_out);
-        let (ok, err_raw) = match run_ffmpeg_cancellable(cmd, queue, job_id) {
-            Ok(r) => r,
-            Err(e) => {
-                let _ = fs::remove_file(&tmp_out);
-                return Err(e);
+        let run_cpu_crf = || -> Result<(), String> {
+            update_job_progress(
+                app,
+                bridge,
+                queue,
+                job_id,
+                &format!("Video sıkıştırılıyor ({} CRF {} • CPU)...", codec_label, crf),
+                98.0,
+                "-",
+                "-",
+                true,
+            );
+            let mut cmd = silent_cmd(&ffmpeg_path);
+            cmd.arg("-y").arg("-i").arg(input_path).args(["-map", "0:v:0", "-map", "0:a:0?"]);
+            if use_h265 {
+                cmd.args([
+                    "-c:v", "libx265",
+                    "-tag:v", "hvc1",
+                    "-preset", "medium",
+                    "-crf", crf,
+                    "-x265-params", "log-level=error",
+                    "-pix_fmt", "yuv420p",
+                    "-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2",
+                ]);
+            } else {
+                cmd.args([
+                    "-c:v", "libx264",
+                    "-preset", "medium",
+                    "-crf", crf,
+                    "-pix_fmt", "yuv420p",
+                    "-profile:v", "high",
+                    "-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2",
+                ]);
             }
+            if has_audio {
+                cmd.args(["-c:a", "aac", "-b:a", "128k"]);
+            }
+            cmd.args(["-movflags", "+faststart"]).arg(&tmp_out);
+            let (ok, err_raw) = match run_ffmpeg_cancellable(cmd, queue, job_id) {
+                Ok(r) => r,
+                Err(e) => {
+                    let _ = fs::remove_file(&tmp_out);
+                    return Err(e);
+                }
+            };
+            if !ok || !tmp_out.exists() {
+                let _ = fs::remove_file(&tmp_out);
+                return Err(format!("Sıkıştırma hatası: {}", tail_utf8(&err_raw, 240)));
+            }
+            Ok(())
         };
-        if !ok || !tmp_out.exists() {
-            let _ = fs::remove_file(&tmp_out);
-            return Err(format!("Sıkıştırma hatası: {}", tail_utf8(&err_raw, 240)));
+
+        if gpu_backend != gpu_encode::GpuBackend::Cpu {
+            let cq_val = crf_num.saturating_add(2).min(51);
+            update_job_progress(
+                app,
+                bridge,
+                queue,
+                job_id,
+                &format!("Video sıkıştırılıyor ({} CQ {} • {})...", codec_label, cq_val, gpu_backend.label()),
+                98.0,
+                "-",
+                "-",
+                true,
+            );
+            let mut gcmd = silent_cmd(&ffmpeg_path);
+            gcmd.arg("-y").arg("-i").arg(input_path).args(["-map", "0:v:0", "-map", "0:a:0?"]);
+            let enc_args = gpu_encode::build_video_encoder_args(gpu_backend, use_h265, crf_num, None);
+            gcmd.args(&enc_args);
+            gcmd.args(["-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2"]);
+            if has_audio {
+                gcmd.args(["-c:a", "aac", "-b:a", "128k"]);
+            }
+            gcmd.args(["-movflags", "+faststart"]).arg(&tmp_out);
+            let (gok, gerr) = match run_ffmpeg_cancellable(gcmd, queue, job_id) {
+                Ok(r) => r,
+                Err(e) => {
+                    let _ = fs::remove_file(&tmp_out);
+                    return Err(e);
+                }
+            };
+            let gok_size = tmp_out.metadata().map(|m| m.len() > 0).unwrap_or(false);
+            if !gok || !gok_size {
+                let _ = fs::remove_file(&tmp_out);
+                append_log(
+                    "WARN",
+                    &format!(
+                        "[cmp] {} başarısız oldu, CPU CRF'e düşülüyor: {}",
+                        gpu_backend.label(),
+                        tail_utf8(&gerr, 180)
+                    ),
+                );
+                used_backend = gpu_encode::GpuBackend::Cpu;
+                run_cpu_crf()?;
+            }
+        } else {
+            used_backend = gpu_encode::GpuBackend::Cpu;
+            run_cpu_crf()?;
         }
     }
 
@@ -1898,6 +2070,7 @@ fn compress_video_after_download(
                 let _ = fs::remove_file(input_path);
             }
             let _ = fs::remove_file(&bak);
+            adj_notes.push(used_backend.label().to_string());
             let adj_suffix = if adj_notes.is_empty() {
                 String::new()
             } else {

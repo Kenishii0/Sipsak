@@ -196,5 +196,9 @@ pub fn build_video_encoder_args(
         }
     }
 
+    if is_hevc {
+        push(&mut args, &["-tag:v", "hvc1"]);
+    }
+
     args
 }
