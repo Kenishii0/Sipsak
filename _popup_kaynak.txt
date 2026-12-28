@@ -1,0 +1,906 @@
+===== extension\manifest.json =====
+{
+  "manifest_version": 3,
+  "name": "Şipşak",
+  "version": "1.5.0",
+  "description": "YouTube, TikTok, Instagram, X, Reddit, Pornhub, Rule34 ve tüm video sitelerinde temaya uyumlu İndir butonu ve animasyonlu ilerleme çubuğu.",
+  "icons": {
+    "32": "icon32.png",
+    "128": "icon128.png"
+  },
+  "permissions": ["activeTab", "storage"],
+  "host_permissions": [
+    "http://127.0.0.1:45820/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "Şipşak",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "32": "icon32.png",
+      "128": "icon128.png"
+    }
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "exclude_matches": [
+        "*://127.0.0.1/*",
+        "*://localhost/*"
+      ],
+      "css": ["content.css"],
+      "js": ["content.js"],
+      "all_frames": true,
+      "run_at": "document_idle"
+    }
+  ]
+}
+
+===== extension\popup.html =====
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8" />
+<title>Şipşak</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+  body {
+    width: 340px;
+    background: #0a0a0b;
+    color: #f4f4f5;
+    padding: 15px;
+    -webkit-font-smoothing: antialiased;
+  }
+  .head {
+    display: flex; align-items: center; justify-content: space-between;
+    padding-bottom: 11px; margin-bottom: 11px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  }
+  .brand { display: flex; align-items: center; gap: 9px; }
+  .logo {
+    width: 28px; height: 28px; border-radius: 8px;
+    background: transparent;
+    display: flex; align-items: center; justify-content: center;
+    overflow: hidden;
+    flex-shrink: 0;
+    filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.42));
+  }
+  .logo img {
+    width: 100%; height: 100%;
+    object-fit: contain;
+    display: block;
+  }
+  .title { font-size: 14px; font-weight: 700; color: #fafafa; }
+  .pill {
+    font-size: 10.5px; font-weight: 600; padding: 3px 9px; border-radius: 999px;
+    background: #18181b; color: #a1a1aa; border: 1px solid rgba(255, 255, 255, 0.1);
+  }
+  .pill.on { background: rgba(255, 255, 255, 0.1); color: #ffffff; border-color: rgba(255, 255, 255, 0.22); }
+  .pill.on::before { content: "● "; color: #4ade80; font-size: 9px; }
+  .pill.off { background: rgba(239, 68, 68, 0.12); color: #fca5a5; border-color: rgba(239, 68, 68, 0.28); }
+
+  label.fld { display: block; font-size: 11px; color: #a1a1aa; margin-bottom: 5px; font-weight: 600; }
+  input[type="text"], input[type="number"], select {
+    width: 100%; padding: 9px 11px; border-radius: 9px;
+    border: 1px solid rgba(255, 255, 255, 0.11);
+    background: #141416; color: #fafafa; font-size: 12px;
+    margin-bottom: 10px; outline: none;
+  }
+  input[type="text"]:focus, input[type="number"]:focus, select:focus {
+    border-color: rgba(255, 255, 255, 0.45); background: #18181b;
+  }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+  .cmp-box {
+    margin-bottom: 10px;
+    padding: 7px 9px;
+    border-radius: 9px;
+    background: #141416;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+  .cmp-box .tg-row {
+    background: transparent;
+    border: none;
+    padding: 0;
+  }
+  .cmp-opts {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .cmp-opts select {
+    margin-bottom: 0;
+    padding: 6px 9px;
+    font-size: 11.5px;
+    background: #18181b;
+  }
+  .cmp-mb {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    color: #a1a1aa;
+  }
+  .cmp-mb input[type="number"] {
+    width: 78px;
+    margin-bottom: 0;
+    padding: 5px 8px;
+    font-size: 11.5px;
+    background: #18181b;
+  }
+
+  .btn {
+    width: 100%; padding: 10px; border-radius: 9px;
+    border: 1px solid #ffffff;
+    font-size: 12.5px; font-weight: 700;
+    background: #ffffff; color: #09090b;
+    cursor: pointer; margin-bottom: 6px;
+    transition: background 0.15s ease, transform 0.1s ease;
+  }
+  .btn:hover { background: #e4e4e7; border-color: #e4e4e7; }
+  .btn:active { transform: scale(0.985); }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+  .prog {
+    margin-top: 8px; background: #141416;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 9px; padding: 9px 10px; display: none;
+  }
+  .prog-head { display: flex; justify-content: space-between; font-size: 11px; margin-bottom: 6px; color: #e4e4e7; }
+  .track { width: 100%; height: 6px; border-radius: 999px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
+  .fill { height: 100%; width: 0%; background: #ffffff; border-radius: 999px; transition: width 0.22s ease; }
+  .prog-meta { display: flex; justify-content: space-between; font-size: 10.5px; color: #a1a1aa; margin-top: 6px; }
+
+  .msg { margin-top: 7px; font-size: 11.5px; color: #a1a1aa; line-height: 1.4; min-height: 14px; }
+  .msg.ok { color: #86efac; }
+  .msg.err { color: #fca5a5; }
+
+  details.cfg {
+    margin-top: 10px;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    padding-top: 9px;
+  }
+  details.cfg summary {
+    cursor: pointer;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: #d4d4d8;
+    list-style: none;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    user-select: none;
+  }
+  details.cfg summary::after { content: "▾"; opacity: 0.7; }
+  details.cfg[open] summary::after { content: "▴"; }
+  .cfg-body { margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }
+  .cfg-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 11px; color: #a1a1aa; }
+  .cfg-row input[type="range"] { flex: 1; accent-color: #ffffff; cursor: pointer; }
+  .cfg-row input[type="color"] { width: 34px; height: 22px; border: 1px solid rgba(255,255,255,0.2); border-radius: 5px; background: transparent; cursor: pointer; padding: 0; }
+  .chips { display: flex; gap: 5px; align-items: center; }
+  .chip {
+    width: 18px; height: 18px; border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.28); cursor: pointer; padding: 0;
+  }
+  .mini-btn {
+    padding: 5px 10px; font-size: 11px; border-radius: 7px;
+    background: #18181b; border: 1px solid rgba(255,255,255,0.14);
+    color: #e4e4e7; cursor: pointer;
+  }
+  .mini-btn:hover { background: #27272a; }
+  .mini-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+  .tg-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px 8px;
+    border-radius: 8px;
+    background: #141416;
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    font-size: 11.5px;
+    color: #e4e4e7;
+    cursor: pointer;
+    user-select: none;
+  }
+  .tg-row.master {
+    background: #1b1b20;
+    border-color: rgba(255, 255, 255, 0.14);
+    font-weight: 700;
+  }
+  .tg-sub { display: flex; flex-direction: column; gap: 7px; transition: opacity 0.15s ease; }
+  .tg-sub.dim { opacity: 0.42; }
+  .tg-sep { height: 1px; background: rgba(255, 255, 255, 0.07); margin: 1px 0; }
+  .tg-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .tg-grid .tg-row { font-size: 11px; padding: 5px 7px; }
+  .sw {
+    position: relative;
+    width: 30px;
+    height: 17px;
+    flex-shrink: 0;
+  }
+  .sw input {
+    opacity: 0;
+    width: 0;
+    height: 0;
+    position: absolute;
+  }
+  .sw-track {
+    position: absolute;
+    inset: 0;
+    border-radius: 999px;
+    background: #3f3f46;
+    transition: background 0.15s ease;
+  }
+  .sw-track::after {
+    content: "";
+    position: absolute;
+    width: 13px;
+    height: 13px;
+    left: 2px;
+    top: 2px;
+    border-radius: 50%;
+    background: #fafafa;
+    transition: transform 0.15s ease;
+  }
+  .sw input:checked + .sw-track { background: #22c55e; }
+  .sw input:checked + .sw-track::after { transform: translateX(13px); }
+  .sw input:disabled + .sw-track { cursor: not-allowed; }
+</style>
+</head>
+<body>
+  <div class="head">
+    <div class="brand">
+      <div class="logo"><img src="icon128.png" alt="Şipşak" /></div>
+      <span class="title">Şipşak</span>
+    </div>
+    <span id="conn-pill" class="pill">Kontrol...</span>
+  </div>
+
+  <label class="fld" for="url">Video / GIF Linki</label>
+  <input id="url" type="text" placeholder="https://..." />
+
+  <div class="row">
+    <div>
+      <label class="fld" for="format">Format</label>
+      <select id="format">
+        <option value="video" selected>Video (MP4)</option>
+        <option value="audio">Ses (MP3)</option>
+        <option value="gif">GIF</option>
+      </select>
+    </div>
+    <div>
+      <label class="fld" for="quality">Kalite / Bitrate</label>
+      <select id="quality">
+        <option value="best">En İyi</option>
+        <option value="2160">4K (2160p)</option>
+        <option value="1080" selected>1080p (Önerilen)</option>
+        <option value="720">720p</option>
+        <option value="480">480p</option>
+      </select>
+    </div>
+  </div>
+
+  <div id="p-cmp-box" class="cmp-box">
+    <label class="tg-row">
+      <span>Sıkıştır (H.264)</span>
+      <span class="sw"><input id="p-cmp-enabled" type="checkbox" /><span class="sw-track"></span></span>
+    </label>
+    <div id="p-cmp-opts" class="cmp-opts" style="display:none;">
+      <select id="p-cmp-preset">
+        <option value="crf23">Hafif (CRF 23)</option>
+        <option value="crf28" selected>Orta (CRF 28)</option>
+        <option value="crf32">Güçlü (CRF 32)</option>
+        <option value="target_mb">Hedef boyut (MB)</option>
+      </select>
+      <div id="p-cmp-mb-wrap" class="cmp-mb" style="display:none;">
+        <span>Hedef:</span>
+        <input id="p-cmp-mb" type="number" min="2" max="10240" step="1" value="50" inputmode="numeric" />
+        <span>MB</span>
+      </div>
+    </div>
+  </div>
+
+  <button id="dl-btn" class="btn" disabled>Bilgisayara İndir</button>
+
+  <div id="prog" class="prog">
+    <div class="prog-head">
+      <span id="p-stage">İndiriliyor...</span>
+      <span id="p-pct">0%</span>
+    </div>
+    <div class="track"><div id="p-fill" class="fill"></div></div>
+    <div class="prog-meta">
+      <span id="p-speed">Hız: -</span>
+      <span id="p-eta">Kalan: -</span>
+    </div>
+  </div>
+
+  <div id="msg" class="msg"></div>
+
+  <details class="cfg">
+    <summary>İndirme Butonları</summary>
+    <div class="cfg-body">
+      <label class="tg-row master">
+        <span>Tüm indirme butonları</span>
+        <span class="sw"><input id="b-enabled" type="checkbox" checked /><span class="sw-track"></span></span>
+      </label>
+
+      <div id="b-sub-group" class="tg-sub">
+        <label class="tg-row">
+          <span>Diğer siteler (genel HTML5 video)</span>
+          <span class="sw"><input id="b-html5" type="checkbox" checked /><span class="sw-track"></span></span>
+        </label>
+
+        <div class="tg-sep"></div>
+
+        <div class="tg-grid">
+          <label class="tg-row">
+            <span>YouTube</span>
+            <span class="sw"><input id="b-site-youtube" type="checkbox" checked /><span class="sw-track"></span></span>
+          </label>
+          <label class="tg-row">
+            <span>Instagram</span>
+            <span class="sw"><input id="b-site-instagram" type="checkbox" checked /><span class="sw-track"></span></span>
+          </label>
+          <label class="tg-row">
+            <span>X (Twitter)</span>
+            <span class="sw"><input id="b-site-x" type="checkbox" checked /><span class="sw-track"></span></span>
+          </label>
+          <label class="tg-row">
+            <span>Reddit</span>
+            <span class="sw"><input id="b-site-reddit" type="checkbox" checked /><span class="sw-track"></span></span>
+          </label>
+          <label class="tg-row">
+            <span>TikTok</span>
+            <span class="sw"><input id="b-site-tiktok" type="checkbox" checked /><span class="sw-track"></span></span>
+          </label>
+          <label class="tg-row">
+            <span>Pornhub</span>
+            <span class="sw"><input id="b-site-pornhub" type="checkbox" checked /><span class="sw-track"></span></span>
+          </label>
+          <label class="tg-row">
+            <span>Rule34</span>
+            <span class="sw"><input id="b-site-rule34" type="checkbox" checked /><span class="sw-track"></span></span>
+          </label>
+          <label class="tg-row">
+            <span>Spotify</span>
+            <span class="sw"><input id="b-site-spotify" type="checkbox" checked /><span class="sw-track"></span></span>
+          </label>
+          <label class="tg-row">
+            <span>Apple Music</span>
+            <span class="sw"><input id="b-site-apple_music" type="checkbox" checked /><span class="sw-track"></span></span>
+          </label>
+        </div>
+
+        <div class="cfg-row" style="justify-content:flex-end;">
+          <button id="b-reset" type="button" class="mini-btn">Tümünü Aç</button>
+        </div>
+      </div>
+    </div>
+  </details>
+
+  <details class="cfg">
+    <summary>Görünüm &amp; Blur Ayarları</summary>
+    <div class="cfg-body">
+      <div class="cfg-row">
+        <span>Blur</span>
+        <input id="c-blur" type="range" min="0" max="20" value="10" />
+        <span id="c-blur-v" style="width:32px;text-align:right;">10px</span>
+      </div>
+      <div class="cfg-row">
+        <span>Opaklık</span>
+        <input id="c-op" type="range" min="40" max="100" value="86" />
+        <span id="c-op-v" style="width:32px;text-align:right;">86%</span>
+      </div>
+      <div class="cfg-row">
+        <span>Renk</span>
+        <div class="chips">
+          <button class="chip" data-bg="" title="Siteye Uyumlu" style="background:linear-gradient(135deg,#272727 50%,#e4e4e7 50%);"></button>
+          <button class="chip" data-bg="#09090b" title="Siyah" style="background:#09090b;"></button>
+          <button class="chip" data-bg="#ffffff" title="Beyaz" style="background:#ffffff;"></button>
+          <button class="chip" data-bg="#7c3aed" title="Mor" style="background:#7c3aed;"></button>
+          <button class="chip" data-bg="#ea580c" title="Turuncu" style="background:#ea580c;"></button>
+          <input id="c-bg" type="color" value="#272727" />
+        </div>
+      </div>
+      <div class="cfg-row">
+        <span>Yazı</span>
+        <select id="c-fg" style="width:auto;margin:0;padding:4px 8px;font-size:11px;">
+          <option value="auto">Otomatik</option>
+          <option value="white">Beyaz</option>
+          <option value="black">Siyah</option>
+        </select>
+        <button id="c-reset" type="button" class="mini-btn">Sıfırla</button>
+      </div>
+    </div>
+  </details>
+
+  <script src="popup.js"></script>
+</body>
+</html>
+
+===== extension\popup.js =====
+const connPill = document.getElementById("conn-pill");
+const urlInput = document.getElementById("url");
+const formatSel = document.getElementById("format");
+const qualitySel = document.getElementById("quality");
+const dlBtn = document.getElementById("dl-btn");
+const msgEl = document.getElementById("msg");
+const progEl = document.getElementById("prog");
+const pStage = document.getElementById("p-stage");
+const pPct = document.getElementById("p-pct");
+const pFill = document.getElementById("p-fill");
+const pSpeed = document.getElementById("p-speed");
+const pEta = document.getElementById("p-eta");
+
+const pCmpBox = document.getElementById("p-cmp-box");
+const pCmpEnabled = document.getElementById("p-cmp-enabled");
+const pCmpOpts = document.getElementById("p-cmp-opts");
+const pCmpPreset = document.getElementById("p-cmp-preset");
+const pCmpMbWrap = document.getElementById("p-cmp-mb-wrap");
+const pCmpMb = document.getElementById("p-cmp-mb");
+
+let pollTimer = null;
+let reconnectTimer = null;
+let isOnline = false;
+
+function setMsg(text, kind = "") {
+  msgEl.className = "msg " + kind;
+  msgEl.textContent = text;
+}
+
+function parsePct(val) {
+  const n = parseFloat(String(val ?? 0).replace(",", ".").replace("%", ""));
+  if (!Number.isFinite(n)) return 0;
+  return Math.max(0, Math.min(100, n));
+}
+
+function isValidHttpUrl(raw) {
+  try {
+    const u = new URL(raw);
+    return u.protocol === "http:" || u.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
+function clampTargetMb(val) {
+  const n = Math.round(Number(val));
+  if (!Number.isFinite(n) || n < 2) return 50;
+  return Math.min(10240, n);
+}
+
+let popupCmp = { enabled: false, preset: "crf28", target_mb: 50 };
+
+function normalizePopupCmp(raw) {
+  const src = raw && typeof raw === "object" ? raw : {};
+  const allowed = new Set(["crf23", "crf28", "crf32", "target_mb"]);
+  return {
+    enabled: Boolean(src.enabled),
+    preset: allowed.has(src.preset) ? src.preset : "crf28",
+    target_mb: clampTargetMb(src.target_mb),
+  };
+}
+
+function syncCmpUI() {
+  const isVideo = formatSel.value === "video";
+  pCmpBox.style.display = isVideo ? "flex" : "none";
+  pCmpEnabled.checked = popupCmp.enabled;
+  pCmpPreset.value = popupCmp.preset;
+  if (document.activeElement !== pCmpMb) {
+    pCmpMb.value = String(popupCmp.target_mb);
+  }
+  pCmpOpts.style.display = isVideo && popupCmp.enabled ? "flex" : "none";
+  pCmpMbWrap.style.display = isVideo && popupCmp.enabled && popupCmp.preset === "target_mb" ? "flex" : "none";
+}
+
+function savePopupCmp() {
+  chrome.storage.local.set({ bdv_popup_cmp: popupCmp });
+}
+
+chrome.storage.local.get(["bdv_popup_cmp"], (r) => {
+  if (chrome.runtime.lastError) return;
+  popupCmp = normalizePopupCmp(r?.bdv_popup_cmp);
+  syncCmpUI();
+});
+
+pCmpEnabled.addEventListener("change", () => {
+  popupCmp.enabled = pCmpEnabled.checked;
+  syncCmpUI();
+  savePopupCmp();
+});
+
+pCmpPreset.addEventListener("change", () => {
+  popupCmp.preset = pCmpPreset.value;
+  syncCmpUI();
+  savePopupCmp();
+});
+
+pCmpMb.addEventListener("input", () => {
+  const v = Math.round(Number(pCmpMb.value));
+  if (Number.isFinite(v) && v >= 2) {
+    popupCmp.target_mb = Math.min(10240, v);
+    savePopupCmp();
+  }
+});
+
+function normalizePopupMbInput() {
+  popupCmp.target_mb = clampTargetMb(pCmpMb.value);
+  pCmpMb.value = String(popupCmp.target_mb);
+  savePopupCmp();
+}
+pCmpMb.addEventListener("change", normalizePopupMbInput);
+pCmpMb.addEventListener("blur", normalizePopupMbInput);
+
+function fillQualityOptions() {
+  if (formatSel.value === "audio") {
+    qualitySel.innerHTML =
+      '<option value="320K" selected>320 kbps</option>' +
+      '<option value="192K">192 kbps</option>' +
+      '<option value="128K">128 kbps</option>';
+  } else if (formatSel.value === "gif") {
+    qualitySel.innerHTML =
+      '<option value="best" selected>Orijinal</option>' +
+      '<option value="720">720p</option>' +
+      '<option value="480">480p (Küçük)</option>';
+  } else {
+    qualitySel.innerHTML =
+      '<option value="best">En İyi</option>' +
+      '<option value="2160">4K (2160p)</option>' +
+      '<option value="1080" selected>1080p (Önerilen)</option>' +
+      '<option value="720">720p</option>' +
+      '<option value="480">480p</option>';
+  }
+  syncCmpUI();
+}
+
+formatSel.addEventListener("change", fillQualityOptions);
+
+chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+  if (chrome.runtime.lastError) return;
+  const u = tabs?.[0]?.url || "";
+  if (isValidHttpUrl(u)) urlInput.value = u;
+});
+
+function getStatusSnapshot() {
+  return new Promise((resolve) => {
+    chrome.runtime.sendMessage({ type: "STATUS" }, (res) => {
+      if (chrome.runtime.lastError || !res?.online || !res.data) {
+        resolve(null);
+        return;
+      }
+      resolve({
+        last_ok: Boolean(res.data.last_ok),
+        last_msg: res.data.last_msg || "",
+        last_error: res.data.last_error || "",
+        job_id: res.data.job_id ?? null,
+      });
+    });
+  });
+}
+
+function stopReconnectLoop() {
+  clearInterval(reconnectTimer);
+  reconnectTimer = null;
+}
+
+function startReconnectLoop() {
+  if (reconnectTimer) return;
+  reconnectTimer = setInterval(checkConn, 3000);
+}
+
+function checkConn() {
+  chrome.runtime.sendMessage({ type: "PING" }, (res) => {
+    if (!chrome.runtime.lastError && res?.online) {
+      const wasOffline = !isOnline;
+      isOnline = true;
+      stopReconnectLoop();
+      connPill.className = "pill on";
+      connPill.textContent = `Bağlı v${res.data?.version || ""}`.trim();
+      dlBtn.disabled = false;
+      if (wasOffline && msgEl.textContent === "Şipşak masaüstü uygulaması kapalı.") {
+        setMsg("");
+      }
+      pollStatusOnce();
+    } else {
+      isOnline = false;
+      connPill.className = "pill off";
+      connPill.textContent = "Kapalı";
+      dlBtn.disabled = true;
+      setMsg("Şipşak masaüstü uygulaması kapalı.", "err");
+      startReconnectLoop();
+    }
+  });
+}
+
+function renderStatus(s) {
+  if (!s) return;
+  const pct = parsePct(s.percent);
+  if (s.active || pct > 0) {
+    progEl.style.display = "block";
+    pStage.textContent = s.stage || "İşleniyor...";
+    pPct.textContent = `${pct.toFixed(0)}%`;
+    pFill.style.width = `${pct}%`;
+    pSpeed.textContent = `Hız: ${s.speed || "-"}`;
+    pEta.textContent = `Kalan: ${s.eta || "-"}`;
+  }
+}
+
+function pollStatusOnce() {
+  chrome.runtime.sendMessage({ type: "STATUS" }, (res) => {
+    if (!chrome.runtime.lastError && res?.online && res.data?.active) {
+      renderStatus(res.data);
+      pollStatus(null, true);
+    }
+  });
+}
+
+function pollStatus(baseline = null, initiallyActive = false) {
+  clearInterval(pollTimer);
+  let sawActive = Boolean(initiallyActive);
+  let ticks = 0;
+  let offlineHits = 0;
+
+  pollTimer = setInterval(() => {
+    ticks += 1;
+    if (ticks > 3600) {
+      clearInterval(pollTimer);
+      setMsg("Takip süresi doldu. Masaüstü uygulamasından kontrol et.", "err");
+      return;
+    }
+    chrome.runtime.sendMessage({ type: "STATUS" }, (res) => {
+      if (chrome.runtime.lastError || !res?.online || !res.data) {
+        offlineHits += 1;
+        if (offlineHits >= 5) {
+          clearInterval(pollTimer);
+          isOnline = false;
+          connPill.className = "pill off";
+          connPill.textContent = "Kapalı";
+          dlBtn.disabled = true;
+          setMsg("Uygulama bağlantısı kesildi.", "err");
+          startReconnectLoop();
+        }
+        return;
+      }
+      offlineHits = 0;
+      const s = res.data;
+      if (s.active) {
+        sawActive = true;
+        renderStatus(s);
+        return;
+      }
+
+      const jobChanged = baseline && s.job_id != null && s.job_id !== baseline.job_id;
+      const msgChanged = baseline && Boolean(s.last_msg) && s.last_msg !== baseline.last_msg;
+      const errChanged = baseline && Boolean(s.last_error) && s.last_error !== baseline.last_error;
+      const okFlipped = baseline && Boolean(s.last_ok) && !baseline.last_ok;
+      const errFlipped = baseline && Boolean(s.last_error) && !baseline.last_error;
+      const hasNewOutcome = sawActive || jobChanged || msgChanged || errChanged || okFlipped || errFlipped || (!baseline && ticks >= 12);
+
+      if (hasNewOutcome && s.last_ok) {
+        renderStatus({ ...s, percent: 100 });
+        clearInterval(pollTimer);
+        setMsg(s.last_msg || "İndirme tamamlandı!", "ok");
+      } else if (hasNewOutcome && s.last_error) {
+        clearInterval(pollTimer);
+        setMsg(s.last_error, "err");
+      } else if (!sawActive && ticks >= 20) {
+        clearInterval(pollTimer);
+        setMsg("İstek kuyruğa alınmış olabilir. Masaüstü uygulamasını kontrol et.");
+      }
+    });
+  }, 600);
+}
+
+dlBtn.addEventListener("click", async () => {
+  const url = urlInput.value.trim();
+  if (!url || !isValidHttpUrl(url)) {
+    setMsg("Lütfen geçerli bir http/https video linki gir.", "err");
+    return;
+  }
+  if (!isOnline) {
+    setMsg("Şipşak masaüstü uygulaması kapalı.", "err");
+    checkConn();
+    return;
+  }
+
+  const isVideo = formatSel.value === "video";
+  const isAudio = formatSel.value === "audio";
+  if (isVideo) normalizePopupMbInput();
+
+  dlBtn.disabled = true;
+  setMsg("Gönderiliyor...");
+
+  const baseline = await getStatusSnapshot();
+  const payload = {
+    url,
+    format: formatSel.value,
+    quality: isAudio ? "best" : qualitySel.value,
+    fps: "best",
+    bitrate: isAudio ? qualitySel.value : "320K",
+    compress_enabled: isVideo && popupCmp.enabled,
+    compress_preset: isVideo ? popupCmp.preset : "crf28",
+    compress_target_mb: isVideo ? popupCmp.target_mb : 50,
+    source: "popup",
+  };
+
+  chrome.runtime.sendMessage({ type: "DOWNLOAD", payload }, (res) => {
+    dlBtn.disabled = !isOnline;
+    if (chrome.runtime.lastError) {
+      setMsg("Eklenti yanıt vermedi. Sayfayı veya eklentiyi yenile.", "err");
+      return;
+    }
+    if (res?.ok) {
+      setMsg(payload.compress_enabled ? "İndirme + sıkıştırma başlatıldı!" : "İndirme başlatıldı!", "ok");
+      pollStatus(baseline, false);
+    } else if (res?.timeout) {
+      setMsg(res.error || "İstek zaman aşımına uğradı; durum kontrol ediliyor...");
+      pollStatus(baseline, false);
+    } else {
+      if (res?.offline) checkConn();
+      setMsg(res?.error || "İndirme başlatılamadı.", "err");
+    }
+  });
+});
+
+checkConn();
+
+const SITE_KEYS = ["instagram", "x", "reddit", "rule34", "pornhub", "youtube", "tiktok", "spotify", "apple_music"];
+
+function normalizeBtnCfg(raw) {
+  const src = raw && typeof raw === "object" ? raw : {};
+  const srcSites = src.sites && typeof src.sites === "object" ? src.sites : {};
+  const sites = {};
+  for (const k of SITE_KEYS) {
+    sites[k] = srcSites[k] !== false;
+  }
+  return {
+    enabled: src.enabled !== false,
+    html5: src.html5 !== false,
+    sites,
+  };
+}
+
+const bEnabled = document.getElementById("b-enabled");
+const bHtml5 = document.getElementById("b-html5");
+const bSubGroup = document.getElementById("b-sub-group");
+const bReset = document.getElementById("b-reset");
+const bSiteInputs = {};
+for (const k of SITE_KEYS) {
+  bSiteInputs[k] = document.getElementById(`b-site-${k}`);
+}
+
+let btnCfg = normalizeBtnCfg(null);
+
+function syncBtnCfgUI() {
+  bEnabled.checked = btnCfg.enabled;
+  bHtml5.checked = btnCfg.html5;
+  bHtml5.disabled = !btnCfg.enabled;
+  bSubGroup.classList.toggle("dim", !btnCfg.enabled);
+  bReset.disabled = !btnCfg.enabled;
+  for (const k of SITE_KEYS) {
+    if (bSiteInputs[k]) {
+      bSiteInputs[k].checked = btnCfg.sites[k];
+      bSiteInputs[k].disabled = !btnCfg.enabled;
+    }
+  }
+}
+
+function saveBtnCfg() {
+  chrome.storage.local.set({ bdv_btn_cfg: btnCfg });
+}
+
+chrome.storage.local.get(["bdv_btn_cfg"], (r) => {
+  if (chrome.runtime.lastError) return;
+  btnCfg = normalizeBtnCfg(r?.bdv_btn_cfg);
+  syncBtnCfgUI();
+});
+
+bEnabled.addEventListener("change", () => {
+  btnCfg.enabled = bEnabled.checked;
+  syncBtnCfgUI();
+  saveBtnCfg();
+});
+
+bHtml5.addEventListener("change", () => {
+  btnCfg.html5 = bHtml5.checked;
+  saveBtnCfg();
+});
+
+for (const k of SITE_KEYS) {
+  if (bSiteInputs[k]) {
+    bSiteInputs[k].addEventListener("change", () => {
+      btnCfg.sites[k] = bSiteInputs[k].checked;
+      saveBtnCfg();
+    });
+  }
+}
+
+bReset.addEventListener("click", () => {
+  btnCfg = normalizeBtnCfg(null);
+  syncBtnCfgUI();
+  saveBtnCfg();
+});
+
+const cBlur = document.getElementById("c-blur");
+const cBlurV = document.getElementById("c-blur-v");
+const cOp = document.getElementById("c-op");
+const cOpV = document.getElementById("c-op-v");
+const cBg = document.getElementById("c-bg");
+const cFg = document.getElementById("c-fg");
+const cReset = document.getElementById("c-reset");
+
+let uiCfg = { blur: 10, opacity: 86, bg: "", fg: "auto" };
+
+function syncCfgInputs() {
+  cBlur.value = uiCfg.blur;
+  cBlurV.textContent = `${uiCfg.blur}px`;
+  cOp.value = uiCfg.opacity;
+  cOpV.textContent = `${uiCfg.opacity}%`;
+  if (uiCfg.bg) cBg.value = uiCfg.bg;
+  cFg.value = uiCfg.fg || "auto";
+}
+
+function saveCfg() {
+  chrome.storage.local.set({ bdv_ui_cfg: uiCfg });
+}
+
+chrome.storage.local.get(["bdv_ui_cfg"], (r) => {
+  if (chrome.runtime.lastError) return;
+  if (r?.bdv_ui_cfg) uiCfg = { ...uiCfg, ...r.bdv_ui_cfg };
+  syncCfgInputs();
+});
+
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area !== "local") return;
+  if (changes.bdv_btn_cfg) {
+    btnCfg = normalizeBtnCfg(changes.bdv_btn_cfg.newValue);
+    syncBtnCfgUI();
+  }
+  if (changes.bdv_ui_cfg?.newValue) {
+    uiCfg = { ...uiCfg, ...changes.bdv_ui_cfg.newValue };
+    syncCfgInputs();
+  }
+  if (changes.bdv_popup_cmp) {
+    popupCmp = normalizePopupCmp(changes.bdv_popup_cmp.newValue);
+    syncCmpUI();
+  }
+});
+
+cBlur.addEventListener("input", () => {
+  uiCfg.blur = Number(cBlur.value);
+  cBlurV.textContent = `${uiCfg.blur}px`;
+  saveCfg();
+});
+cOp.addEventListener("input", () => {
+  uiCfg.opacity = Number(cOp.value);
+  cOpV.textContent = `${uiCfg.opacity}%`;
+  saveCfg();
+});
+cBg.addEventListener("input", () => {
+  uiCfg.bg = cBg.value;
+  saveCfg();
+});
+document.querySelectorAll(".chip[data-bg]").forEach((ch) => {
+  ch.addEventListener("click", () => {
+    uiCfg.bg = ch.dataset.bg;
+    if (uiCfg.bg) cBg.value = uiCfg.bg;
+    saveCfg();
+  });
+});
+cFg.addEventListener("change", () => {
+  uiCfg.fg = cFg.value;
+  saveCfg();
+});
+cReset.addEventListener("click", () => {
+  uiCfg = { blur: 10, opacity: 86, bg: "", fg: "auto" };
+  syncCfgInputs();
+  saveCfg();
+});
+

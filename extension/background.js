@@ -30,6 +30,41 @@ function syncButtonStyleStorage(style) {
   } catch {}
 }
 
+const ALLOWED_THEME_PRESETS = new Set([
+  "acik", "koyu", "lacivert", "siyah", "mavi", "mor", "yesil", "turuncu", "ozel"
+]);
+
+function normalizeHexColor(raw, fallback) {
+  const s = String(raw || "").trim();
+  const hex = s.startsWith("#") ? s.slice(1) : s;
+  return /^[0-9a-fA-F]{6}$/.test(hex) ? `#${hex.toUpperCase()}` : fallback;
+}
+
+function normalizeThemeCfg(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  const presetRaw = String(raw.preset || "").trim().toLowerCase();
+  const preset = ALLOWED_THEME_PRESETS.has(presetRaw) ? presetRaw : "acik";
+  return {
+    preset,
+    bg: normalizeHexColor(raw.bg, "#FFFFFF"),
+    panel: normalizeHexColor(raw.panel, "#FFFFFF"),
+    accent: normalizeHexColor(raw.accent, "#0F7B6C"),
+  };
+}
+
+let _lastSyncedThemeKey = null;
+function syncThemeCfgStorage(raw) {
+  const norm = normalizeThemeCfg(raw);
+  if (!norm) return null;
+  const key = `${norm.preset}|${norm.bg}|${norm.panel}|${norm.accent}`;
+  if (_lastSyncedThemeKey === key) return norm;
+  _lastSyncedThemeKey = key;
+  try {
+    chrome.storage.local.set({ bdv_theme_cfg: norm });
+  } catch {}
+  return norm;
+}
+
 function isAbortErr(err) {
   return err?.name === "AbortError";
 }
@@ -50,7 +85,11 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
         if (r.ok && r.data && typeof r.data === "object") {
           const st = r.data.button_style === "sliding" ? "sliding" : "classic";
           syncButtonStyleStorage(st);
-          sendResponse({ online: true, data: { ...r.data, button_style: st } });
+          const normTheme = syncThemeCfgStorage(r.data.theme_cfg);
+          const payload = normTheme
+            ? { ...r.data, button_style: st, theme_cfg: normTheme }
+            : { ...r.data, button_style: st };
+          sendResponse({ online: true, data: payload });
         } else {
           sendResponse({ online: false });
         }
@@ -82,10 +121,17 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   if (msg.type === "STATUS") {
     fetchJson(`${LOCAL_API}/api/status`, {}, 3000)
       .then((r) => {
-        if (r.ok && r.data && typeof r.data === "object" && r.data.button_style) {
-          syncButtonStyleStorage(r.data.button_style);
+        let data = r.data && typeof r.data === "object" ? r.data : null;
+        if (r.ok && data) {
+          if (data.button_style) {
+            syncButtonStyleStorage(data.button_style);
+          }
+          const normTheme = syncThemeCfgStorage(data.theme_cfg);
+          if (normTheme) {
+            data = { ...data, theme_cfg: normTheme };
+          }
         }
-        sendResponse({ online: r.ok, data: r.data && typeof r.data === "object" ? r.data : null });
+        sendResponse({ online: r.ok, data });
       })
       .catch((err) => sendResponse({ online: false, timeout: isAbortErr(err) }));
     return true;
@@ -122,7 +168,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
             ok: false,
             offline: false,
             timeout: true,
-            error: "İstek zaman aşımına uğradı; indirme başlamış olabilir.",
+            error: "stek zaman aşımına uğradı; indirme başlamış olabilir.",
           });
         } else {
           sendResponse({

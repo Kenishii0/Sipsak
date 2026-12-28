@@ -1286,10 +1286,38 @@ function applyThemeCfg(cfg) {
     b.classList.toggle('active', b.dataset.preset === cfg.preset);
   });
 }
-function saveThemeCfg(cfg) { localStorage.setItem(THEME_KEY, JSON.stringify(cfg)); applyThemeCfg(cfg); }
+let _themeSyncTimer = null;
+function sendThemeToBackend(cfg) {
+  if (!cfg || !cfg.bg || !cfg.panel || !cfg.accent) return;
+  callTauri('set_theme_cfg', {
+    preset: String(cfg.preset || 'ozel'),
+    bg: String(cfg.bg),
+    panel: String(cfg.panel),
+    accent: String(cfg.accent)
+  }).catch(() => {});
+}
+function syncThemeToBackend(cfg, immediate) {
+  if (_themeSyncTimer) {
+    clearTimeout(_themeSyncTimer);
+    _themeSyncTimer = null;
+  }
+  if (immediate) {
+    sendThemeToBackend(cfg);
+    return;
+  }
+  _themeSyncTimer = setTimeout(() => {
+    _themeSyncTimer = null;
+    sendThemeToBackend(cfg);
+  }, 120);
+}
+function saveThemeCfg(cfg, immediate) {
+  localStorage.setItem(THEME_KEY, JSON.stringify(cfg));
+  applyThemeCfg(cfg);
+  syncThemeToBackend(cfg, Boolean(immediate));
+}
 function selectPreset(key) {
   const p = THEME_PRESETS[key];
-  if (p) saveThemeCfg({ preset: key, bg: p.bg, panel: p.panel, accent: p.accent });
+  if (p) saveThemeCfg({ preset: key, bg: p.bg, panel: p.panel, accent: p.accent }, true);
 }
 function resetThemeCfg() { selectPreset('acik'); }
 function initThemeUI() {
@@ -1319,7 +1347,9 @@ function initThemeUI() {
   if (pa) pa.addEventListener('input', (e) => saveThemeCfg(Object.assign({}, loadThemeCfg(), { preset: 'ozel', accent: e.target.value })));
   if (pb) pb.addEventListener('input', (e) => saveThemeCfg(Object.assign({}, loadThemeCfg(), { preset: 'ozel', bg: e.target.value })));
   if (pp) pp.addEventListener('input', (e) => saveThemeCfg(Object.assign({}, loadThemeCfg(), { preset: 'ozel', panel: e.target.value })));
-  applyThemeCfg(loadThemeCfg());
+  const initialTheme = loadThemeCfg();
+  applyThemeCfg(initialTheme);
+  syncThemeToBackend(initialTheme, true);
 }
 
 /* --- Format & Sikistirma Tahmini --- */

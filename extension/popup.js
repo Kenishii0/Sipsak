@@ -1,3 +1,106 @@
+/* --- Masaustu Uygulama Tema Senkronizasyonu --- */
+const THEME_PRESETS = {
+  acik:     { bg: "#FFFFFF", toolbar: "#EEF0F3", side: "#F6F7F9", panel: "#FFFFFF", alt: "#F7F8FA", border: "#CFD4DA", borderSub: "#E3E7EB", activeNav: "#E4E8ED", track: "#E3E7EB", text: "#1A1E24", muted: "#5B6470", accent: "#0F7B6C", ok: "#0F7B6C" },
+  koyu:     { bg: "#16191E", toolbar: "#1E2229", side: "#1A1E24", panel: "#1D2128", alt: "#22272F", border: "#343B46", borderSub: "#272D36", activeNav: "#28303B", track: "#2D3440", text: "#E6EAF0", muted: "#9AA4B2", accent: "#23A593", ok: "#34D399" },
+  lacivert: { bg: "#131826", toolbar: "#181F31", side: "#161C2C", panel: "#1A2133", alt: "#20283D", border: "#303A55", borderSub: "#242D45", activeNav: "#26304A", track: "#2A344E", text: "#EEF1F8", muted: "#A9B1C6", accent: "#7AA7FF", ok: "#5FD3A3" },
+  siyah:    { bg: "#0A0B0E", toolbar: "#121419", side: "#0F1116", panel: "#14161C", alt: "#191C24", border: "#272B36", borderSub: "#1E212B", activeNav: "#1F232D", track: "#232732", text: "#F4F6FB", muted: "#9AA3B2", accent: "#E5E7EB", ok: "#5FD3A3" },
+  mavi:     { bg: "#0D1A2D", toolbar: "#11223B", side: "#101F36", panel: "#132642", alt: "#172E4E", border: "#23406B", borderSub: "#1B3357", activeNav: "#1B355C", track: "#1E3A64", text: "#EDF4FF", muted: "#9DB8E0", accent: "#3B82F6", ok: "#4ADE80" },
+  mor:      { bg: "#161026", toolbar: "#1D1531", side: "#1A132C", panel: "#211838", alt: "#281E42", border: "#3B2B63", borderSub: "#2D204C", activeNav: "#2F2250", track: "#352759", text: "#F6F2FF", muted: "#B9AAD9", accent: "#A855F7", ok: "#5FD3A3" },
+  yesil:    { bg: "#0B1D18", toolbar: "#0F2620", side: "#0E221C", panel: "#122C24", alt: "#16352C", border: "#214D40", borderSub: "#193C32", activeNav: "#193D32", track: "#1E463A", text: "#EBFDF6", muted: "#95C9B8", accent: "#22C55E", ok: "#6EE7B7" },
+  turuncu:  { bg: "#1F1410", toolbar: "#281A14", side: "#241712", panel: "#2C1D17", alt: "#34221B", border: "#4D3228", borderSub: "#3B261E", activeNav: "#3D271F", track: "#442C23", text: "#FFF5EF", muted: "#D6B2A3", accent: "#F97316", ok: "#5FD3A3" }
+};
+
+function hexToRgb(hex) {
+  const c = String(hex || "").replace("#", "");
+  if (!/^[0-9a-fA-F]{6}$/.test(c)) return { r: 255, g: 255, b: 255 };
+  return { r: parseInt(c.slice(0, 2), 16), g: parseInt(c.slice(2, 4), 16), b: parseInt(c.slice(4, 6), 16) };
+}
+function rgbToHex(r, g, b) {
+  const cl = (n) => Math.max(0, Math.min(255, Math.round(n)));
+  return "#" + [cl(r), cl(g), cl(b)].map((v) => v.toString(16).padStart(2, "0")).join("");
+}
+function mixHex(a, b, t) {
+  const ca = hexToRgb(a), cb = hexToRgb(b);
+  return rgbToHex(ca.r + (cb.r - ca.r) * t, ca.g + (cb.g - ca.g) * t, ca.b + (cb.b - ca.b) * t);
+}
+function luminance(hex) {
+  const c = hexToRgb(hex);
+  const toLin = (v) => { const s = v / 255; return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4); };
+  return 0.2126 * toLin(c.r) + 0.7152 * toLin(c.g) + 0.0722 * toLin(c.b);
+}
+function readableTextOn(hex) { return luminance(hex) > 0.36 ? "#11161D" : "#FFFFFF"; }
+
+function applyThemeCfg(raw) {
+  if (!raw || typeof raw !== "object" || !raw.bg || !raw.panel || !raw.accent) return;
+  const cfg = {
+    preset: String(raw.preset || "acik").toLowerCase(),
+    bg: String(raw.bg),
+    panel: String(raw.panel),
+    accent: String(raw.accent),
+  };
+  const preset = THEME_PRESETS[cfg.preset];
+  const isExact = preset
+    && preset.bg.toLowerCase() === cfg.bg.toLowerCase()
+    && preset.panel.toLowerCase() === cfg.panel.toLowerCase()
+    && preset.accent.toLowerCase() === cfg.accent.toLowerCase();
+  const isLight = luminance(cfg.bg) > 0.45;
+  const text = isExact ? preset.text : (isLight ? "#1A1E24" : "#E6EAF0");
+  const muted = isExact ? preset.muted : (isLight ? "#5B6470" : mixHex(text, cfg.bg, 0.34));
+  const toolbar = isExact ? preset.toolbar : (isLight ? mixHex(cfg.bg, "#111827", 0.07) : mixHex(cfg.panel, "#FFFFFF", 0.04));
+  const side = isExact ? preset.side : (isLight ? mixHex(cfg.bg, "#111827", 0.035) : mixHex(cfg.bg, "#FFFFFF", 0.025));
+  const alt = isExact ? preset.alt : (isLight ? mixHex(cfg.bg, "#111827", 0.03) : mixHex(cfg.panel, "#FFFFFF", 0.05));
+  const border = isExact ? preset.border : (isLight ? mixHex(cfg.bg, "#111827", 0.19) : mixHex(cfg.panel, "#FFFFFF", 0.15));
+  const borderSub = isExact ? preset.borderSub : (isLight ? mixHex(cfg.bg, "#111827", 0.11) : mixHex(cfg.panel, "#FFFFFF", 0.08));
+  const activeNav = isExact ? preset.activeNav : (isLight ? mixHex(cfg.bg, "#111827", 0.11) : mixHex(cfg.panel, "#FFFFFF", 0.09));
+  const track = isExact ? preset.track : (isLight ? "#E3E7EB" : mixHex(cfg.panel, "#FFFFFF", 0.12));
+  const accentFg = readableTextOn(cfg.accent);
+  const accentHover = luminance(cfg.accent) > 0.48 ? mixHex(cfg.accent, "#000000", 0.12) : mixHex(cfg.accent, "#000000", 0.16);
+  const ac = hexToRgb(cfg.accent);
+  const ok = isExact ? preset.ok : (isLight ? "#0F7B6C" : "#34D399");
+  const err = isLight ? "#B91C1C" : "#F87171";
+  const warn = isLight ? "#9A5B00" : "#FBBF24";
+  const chevColor = muted.replace("#", "%23");
+
+  const r = document.documentElement.style;
+  r.setProperty("color-scheme", isLight ? "light" : "dark");
+  r.setProperty("--bg", cfg.bg);
+  r.setProperty("--toolbar", toolbar);
+  r.setProperty("--side", side);
+  r.setProperty("--panel", cfg.panel);
+  r.setProperty("--surface-alt", alt);
+  r.setProperty("--input", isLight ? "#FFFFFF" : mixHex(cfg.bg, "#000000", 0.12));
+  r.setProperty("--border", border);
+  r.setProperty("--border-subtle", borderSub);
+  r.setProperty("--active-nav", activeNav);
+  r.setProperty("--track", track);
+  r.setProperty("--text", text);
+  r.setProperty("--muted", muted);
+  r.setProperty("--accent", cfg.accent);
+  r.setProperty("--accent-hover", accentHover);
+  r.setProperty("--accent-fg", accentFg);
+  r.setProperty("--accent-soft", `rgba(${ac.r}, ${ac.g}, ${ac.b}, ${isLight ? "0.12" : "0.18"})`);
+  r.setProperty("--ok", ok);
+  r.setProperty("--err", err);
+  r.setProperty("--err-soft", isLight ? "rgba(185, 28, 28, 0.10)" : "rgba(248, 113, 113, 0.14)");
+  r.setProperty("--warn", warn);
+  r.setProperty("--warn-soft", isLight ? "rgba(154, 91, 0, 0.12)" : "rgba(251, 191, 36, 0.14)");
+  r.setProperty("--select-chevron", `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.25L6 7.75L9.5 4.25' fill='none' stroke='${chevColor}' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")`);
+}
+
+function syncThemeFromDesktop() {
+  chrome.runtime.sendMessage({ type: "SETTINGS" }, (res) => {
+    if (!chrome.runtime.lastError && res?.online && res.data?.theme_cfg) {
+      applyThemeCfg(res.data.theme_cfg);
+    }
+  });
+}
+
+chrome.storage.local.get(["bdv_theme_cfg"], (r) => {
+  if (chrome.runtime.lastError) return;
+  if (r?.bdv_theme_cfg) applyThemeCfg(r.bdv_theme_cfg);
+});
+
+/* --- Popup Ana Mantigi --- */
 const connPill = document.getElementById("conn-pill");
 const urlInput = document.getElementById("url");
 const formatSel = document.getElementById("format");
@@ -123,7 +226,7 @@ function fillQualityOptions() {
       '<option value="480">480p (Küçük)</option>';
   } else {
     qualitySel.innerHTML =
-      '<option value="best">En İyi</option>' +
+      '<option value="best">En yi</option>' +
       '<option value="2160">4K (2160p)</option>' +
       '<option value="1080" selected>1080p (Önerilen)</option>' +
       '<option value="720">720p</option>' +
@@ -147,6 +250,7 @@ function getStatusSnapshot() {
         resolve(null);
         return;
       }
+      if (res.data.theme_cfg) applyThemeCfg(res.data.theme_cfg);
       resolve({
         last_ok: Boolean(res.data.last_ok),
         last_msg: res.data.last_msg || "",
@@ -179,6 +283,7 @@ function checkConn() {
       if (wasOffline && msgEl.textContent === "Şipşak masaüstü uygulaması kapalı.") {
         setMsg("");
       }
+      syncThemeFromDesktop();
       pollStatusOnce();
     } else {
       isOnline = false;
@@ -193,10 +298,11 @@ function checkConn() {
 
 function renderStatus(s) {
   if (!s) return;
+  if (s.theme_cfg) applyThemeCfg(s.theme_cfg);
   const pct = parsePct(s.percent);
   if (s.active || pct > 0) {
     progEl.style.display = "block";
-    pStage.textContent = s.stage || "İşleniyor...";
+    pStage.textContent = s.stage || "şleniyor...";
     pPct.textContent = `${pct.toFixed(0)}%`;
     pFill.style.width = `${pct}%`;
     pSpeed.textContent = `Hız: ${s.speed || "-"}`;
@@ -206,9 +312,12 @@ function renderStatus(s) {
 
 function pollStatusOnce() {
   chrome.runtime.sendMessage({ type: "STATUS" }, (res) => {
-    if (!chrome.runtime.lastError && res?.online && res.data?.active) {
-      renderStatus(res.data);
-      pollStatus(null, true);
+    if (!chrome.runtime.lastError && res?.online && res.data) {
+      if (res.data.theme_cfg) applyThemeCfg(res.data.theme_cfg);
+      if (res.data.active) {
+        renderStatus(res.data);
+        pollStatus(null, true);
+      }
     }
   });
 }
@@ -242,6 +351,7 @@ function pollStatus(baseline = null, initiallyActive = false) {
       }
       offlineHits = 0;
       const s = res.data;
+      if (s.theme_cfg) applyThemeCfg(s.theme_cfg);
       if (s.active) {
         sawActive = true;
         renderStatus(s);
@@ -258,13 +368,13 @@ function pollStatus(baseline = null, initiallyActive = false) {
       if (hasNewOutcome && s.last_ok) {
         renderStatus({ ...s, percent: 100 });
         clearInterval(pollTimer);
-        setMsg(s.last_msg || "İndirme tamamlandı!", "ok");
+        setMsg(s.last_msg || "ndirme tamamlandı!", "ok");
       } else if (hasNewOutcome && s.last_error) {
         clearInterval(pollTimer);
         setMsg(s.last_error, "err");
       } else if (!sawActive && ticks >= 20) {
         clearInterval(pollTimer);
-        setMsg("İstek kuyruğa alınmış olabilir. Masaüstü uygulamasını kontrol et.");
+        setMsg("stek kuyruğa alınmış olabilir. Masaüstü uygulamasını kontrol et.");
       }
     });
   }, 600);
@@ -309,14 +419,14 @@ dlBtn.addEventListener("click", async () => {
       return;
     }
     if (res?.ok) {
-      setMsg(payload.compress_enabled ? "İndirme + sıkıştırma başlatıldı!" : "İndirme başlatıldı!", "ok");
+      setMsg(payload.compress_enabled ? "ndirme + sıkıştırma başlatıldı!" : "ndirme başlatıldı!", "ok");
       pollStatus(baseline, false);
     } else if (res?.timeout) {
-      setMsg(res.error || "İstek zaman aşımına uğradı; durum kontrol ediliyor...");
+      setMsg(res.error || "stek zaman aşımına uğradı; durum kontrol ediliyor...");
       pollStatus(baseline, false);
     } else {
       if (res?.offline) checkConn();
-      setMsg(res?.error || "İndirme başlatılamadı.", "err");
+      setMsg(res?.error || "ndirme başlatılamadı.", "err");
     }
   });
 });
@@ -431,6 +541,9 @@ chrome.storage.local.get(["bdv_ui_cfg"], (r) => {
 
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== "local") return;
+  if (changes.bdv_theme_cfg?.newValue) {
+    applyThemeCfg(changes.bdv_theme_cfg.newValue);
+  }
   if (changes.bdv_btn_cfg) {
     btnCfg = normalizeBtnCfg(changes.bdv_btn_cfg.newValue);
     syncBtnCfgUI();

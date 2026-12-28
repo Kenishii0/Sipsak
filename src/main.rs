@@ -19,7 +19,7 @@ use tauri::{AppHandle, Emitter, Manager, State, WindowEvent};
 
 
 const CREATE_NO_WINDOW: u32 = 0x08000000;
-const CURRENT_VERSION: &str = "1.12.42";
+const CURRENT_VERSION: &str = "1.12.43";
 const GITHUB_REPO: &str = "Kenishii0/Sipsak";
 const BRIDGE_ADDR: &str = "127.0.0.1:45820";
 const MAX_FINISHED_QUEUE_ITEMS: usize = 60;
@@ -32,6 +32,11 @@ const EXT_POPUP_HTML: &str = include_str!("../extension/popup.html");
 const EXT_POPUP_JS: &str = include_str!("../extension/popup.js");
 const EXT_ICON_32: &[u8] = include_bytes!("../icons/32x32.png");
 const EXT_ICON_128: &[u8] = include_bytes!("../icons/128x128.png");
+const EXT_FONT_CSS: &[u8] = include_bytes!("../extension/fonts/ibm-plex-sans.css");
+const EXT_FONT_400_LATIN_EXT: &[u8] = include_bytes!("../extension/fonts/ibm-plex-sans-400-latin-ext.woff2");
+const EXT_FONT_400_LATIN: &[u8] = include_bytes!("../extension/fonts/ibm-plex-sans-400-latin.woff2");
+const EXT_FONT_600_LATIN_EXT: &[u8] = include_bytes!("../extension/fonts/ibm-plex-sans-600-latin-ext.woff2");
+const EXT_FONT_600_LATIN: &[u8] = include_bytes!("../extension/fonts/ibm-plex-sans-600-latin.woff2");
 
 #[derive(Serialize, Clone)]
 struct ProgressPayload {
@@ -445,6 +450,61 @@ const AUTOSTART_REG_NAME: &str = "Sipsak";
 const LEGACY_AUTOSTART_REG_NAME: &str = "BazenDeVideo";
 
 #[derive(Serialize, Deserialize, Clone)]
+struct ThemeCfg {
+    #[serde(default = "default_theme_preset")]
+    preset: String,
+    #[serde(default = "default_theme_bg")]
+    bg: String,
+    #[serde(default = "default_theme_panel")]
+    panel: String,
+    #[serde(default = "default_theme_accent")]
+    accent: String,
+}
+
+fn default_theme_preset() -> String { "acik".to_string() }
+fn default_theme_bg() -> String { "#FFFFFF".to_string() }
+fn default_theme_panel() -> String { "#FFFFFF".to_string() }
+fn default_theme_accent() -> String { "#0F7B6C".to_string() }
+
+impl Default for ThemeCfg {
+    fn default() -> Self {
+        Self {
+            preset: default_theme_preset(),
+            bg: default_theme_bg(),
+            panel: default_theme_panel(),
+            accent: default_theme_accent(),
+        }
+    }
+}
+
+fn normalize_theme_preset(raw: &str) -> String {
+    let lower = raw.trim().to_ascii_lowercase();
+    match lower.as_str() {
+        "acik" | "koyu" | "lacivert" | "siyah" | "mavi" | "mor" | "yesil" | "turuncu" | "ozel" => lower,
+        _ => default_theme_preset(),
+    }
+}
+
+fn normalize_hex_color(raw: &str, fallback: &str) -> String {
+    let s = raw.trim();
+    let hex = s.strip_prefix('#').unwrap_or(s);
+    if hex.len() == 6 && hex.bytes().all(|b| b.is_ascii_hexdigit()) {
+        format!("#{}", hex.to_ascii_uppercase())
+    } else {
+        fallback.to_string()
+    }
+}
+
+fn normalize_theme_cfg(cfg: ThemeCfg) -> ThemeCfg {
+    ThemeCfg {
+        preset: normalize_theme_preset(&cfg.preset),
+        bg: normalize_hex_color(&cfg.bg, "#FFFFFF"),
+        panel: normalize_hex_color(&cfg.panel, "#FFFFFF"),
+        accent: normalize_hex_color(&cfg.accent, "#0F7B6C"),
+    }
+}
+
+#[derive(Serialize, Deserialize, Clone)]
 struct AppSettings {
     #[serde(default = "default_true")]
     close_to_tray: bool,
@@ -456,6 +516,8 @@ struct AppSettings {
     ext_setup_done: bool,
     #[serde(default = "default_button_style")]
     button_style: String,
+    #[serde(default)]
+    theme_cfg: ThemeCfg,
 }
 
 fn default_true() -> bool {
@@ -482,6 +544,7 @@ impl Default for AppSettings {
             autostart_minimized: true,
             ext_setup_done: false,
             button_style: default_button_style(),
+            theme_cfg: ThemeCfg::default(),
         }
     }
 }
@@ -4446,6 +4509,24 @@ fn probe_video_qualities(raw_url: &str) -> Result<serde_json::Value, String> {
 }
 
 #[tauri::command]
+fn set_theme_cfg(
+    settings: State<'_, SharedAppSettings>,
+    preset: String,
+    bg: String,
+    panel: String,
+    accent: String,
+) -> Result<AppSettings, String> {
+    let norm = normalize_theme_cfg(ThemeCfg { preset, bg, panel, accent });
+    let updated = {
+        let mut g = settings.lock().map_err(|_| "Ayar kilidi alınamadı.".to_string())?;
+        g.theme_cfg = norm;
+        save_app_settings(&g)?;
+        g.clone()
+    };
+    Ok(updated)
+}
+
+#[tauri::command]
 fn set_button_style(
     settings: State<'_, SharedAppSettings>,
     style: String,
@@ -4539,11 +4620,14 @@ fn start_local_bridge(
                 }
 
                 if method == "GET" && path == "/api/settings" {
-                    let style_val = settings_c
+                    let (style_val, theme_val) = settings_c
                         .lock()
-                        .map(|g| normalize_button_style(&g.button_style))
-                        .unwrap_or_else(|_| default_button_style());
-                    let body = serde_json::json!({ "button_style": style_val }).to_string();
+                        .map(|g| (normalize_button_style(&g.button_style), normalize_theme_cfg(g.theme_cfg.clone())))
+                        .unwrap_or_else(|_| (default_button_style(), ThemeCfg::default()));
+                    let body = serde_json::json!({
+                        "button_style": style_val,
+                        "theme_cfg": theme_val
+                    }).to_string();
                     write_http_response(&mut stream, "200 OK", "application/json", &body);
                     return;
                 }
@@ -4563,20 +4647,25 @@ fn start_local_bridge(
                 }
 
                 if method == "GET" && path == "/api/status" {
-                    let style_val = settings_c
+                    let (style_val, theme_val) = settings_c
                         .lock()
-                        .map(|g| normalize_button_style(&g.button_style))
-                        .unwrap_or_else(|_| default_button_style());
+                        .map(|g| (normalize_button_style(&g.button_style), normalize_theme_cfg(g.theme_cfg.clone())))
+                        .unwrap_or_else(|_| (default_button_style(), ThemeCfg::default()));
+                    let theme_json = serde_json::to_value(&theme_val).unwrap_or_else(|_| serde_json::json!({}));
                     let body = status_c
                         .lock()
                         .map(|g| {
                             let mut val = serde_json::to_value(&*g).unwrap_or_else(|_| serde_json::json!({}));
                             if let Some(obj) = val.as_object_mut() {
                                 obj.insert("button_style".to_string(), serde_json::Value::String(style_val.clone()));
+                                obj.insert("theme_cfg".to_string(), theme_json.clone());
                             }
                             val.to_string()
                         })
-                        .unwrap_or_else(|_| format!(r#"{{"button_style":"{}"}}"#, style_val));
+                        .unwrap_or_else(|_| serde_json::json!({
+                            "button_style": style_val,
+                            "theme_cfg": theme_val
+                        }).to_string());
                     write_http_response(&mut stream, "200 OK", "application/json", &body);
                     return;
                 }
@@ -6964,6 +7053,7 @@ fn main() {
             prepare_extension,
             set_ext_setup_done,
             set_button_style,
+            set_theme_cfg,
             detect_installed_browsers,
             extract_extension_only,
             copy_to_clipboard,

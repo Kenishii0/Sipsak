@@ -1,0 +1,1592 @@
+===== extension\background.js =====
+const LOCAL_API = "http://127.0.0.1:45820";
+
+async function fetchJson(url, opts = {}, timeoutMs = 4000) {
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, { ...opts, signal: ctrl.signal });
+    const text = await res.text();
+    let data = null;
+    if (text) {
+      try {
+        data = JSON.parse(text);
+      } catch {
+        data = { raw: text };
+      }
+    }
+    return { ok: res.ok, status: res.status, data };
+  } finally {
+    clearTimeout(t);
+  }
+}
+
+let _lastSyncedButtonStyle = null;
+function syncButtonStyleStorage(style) {
+  const norm = style === "sliding" ? "sliding" : "classic";
+  if (_lastSyncedButtonStyle === norm) return;
+  _lastSyncedButtonStyle = norm;
+  try {
+    chrome.storage.local.set({ bdv_button_style: norm });
+  } catch {}
+}
+
+function isAbortErr(err) {
+  return err?.name === "AbortError";
+}
+
+chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+  if (!msg || !msg.type) return false;
+
+  if (msg.type === "PING") {
+    fetchJson(`${LOCAL_API}/ping`, {}, 2500)
+      .then((r) => sendResponse({ online: r.ok, data: r.data && typeof r.data === "object" ? r.data : {} }))
+      .catch((err) => sendResponse({ online: false, timeout: isAbortErr(err) }));
+    return true;
+  }
+
+  if (msg.type === "SETTINGS") {
+    fetchJson(`${LOCAL_API}/api/settings`, {}, 3000)
+      .then((r) => {
+        if (r.ok && r.data && typeof r.data === "object") {
+          const st = r.data.button_style === "sliding" ? "sliding" : "classic";
+          syncButtonStyleStorage(st);
+          sendResponse({ online: true, data: { ...r.data, button_style: st } });
+        } else {
+          sendResponse({ online: false });
+        }
+      })
+      .catch((err) => sendResponse({ online: false, timeout: isAbortErr(err) }));
+    return true;
+  }
+
+  if (msg.type === "QUALITIES") {
+    const encoded = encodeURIComponent(String(msg.url || ""));
+    fetchJson(`${LOCAL_API}/api/qualities?url=${encoded}`, {}, 25000)
+      .then((r) => {
+        if (r.ok && r.data?.ok) {
+          sendResponse({ ok: true, data: r.data });
+        } else {
+          sendResponse({ ok: false, error: r.data?.error || `HTTP ${r.status}` });
+        }
+      })
+      .catch((err) => {
+        if (isAbortErr(err)) {
+          sendResponse({ ok: false, timeout: true, error: "Kalite sorgusu zaman aşımına uğradı." });
+        } else {
+          sendResponse({ ok: false, offline: true });
+        }
+      });
+    return true;
+  }
+
+  if (msg.type === "STATUS") {
+    fetchJson(`${LOCAL_API}/api/status`, {}, 3000)
+      .then((r) => {
+        if (r.ok && r.data && typeof r.data === "object" && r.data.button_style) {
+          syncButtonStyleStorage(r.data.button_style);
+        }
+        sendResponse({ online: r.ok, data: r.data && typeof r.data === "object" ? r.data : null });
+      })
+      .catch((err) => sendResponse({ online: false, timeout: isAbortErr(err) }));
+    return true;
+  }
+
+  if (msg.type === "DOWNLOAD") {
+    if (!msg.payload || typeof msg.payload !== "object") {
+      sendResponse({ ok: false, offline: false, error: "Geçersiz indirme isteği." });
+      return false;
+    }
+    fetchJson(
+      `${LOCAL_API}/api/download`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(msg.payload),
+      },
+      15000
+    )
+      .then((r) => {
+        if (r.ok && r.data?.ok !== false) {
+          sendResponse({ ok: true, data: r.data });
+        } else {
+          sendResponse({
+            ok: false,
+            offline: false,
+            error: r.data?.error || r.data?.raw || `HTTP ${r.status}`,
+          });
+        }
+      })
+      .catch((err) => {
+        if (isAbortErr(err)) {
+          sendResponse({
+            ok: false,
+            offline: false,
+            timeout: true,
+            error: "İstek zaman aşımına uğradı; indirme başlamış olabilir.",
+          });
+        } else {
+          sendResponse({
+            ok: false,
+            offline: true,
+            error: "Şipşak masaüstü uygulaması kapalı.",
+          });
+        }
+      });
+    return true;
+  }
+
+  return false;
+});
+
+===== ui\fonts\ibm-plex-sans.css =====
+/* latin-ext */
+@font-face {
+  font-family: 'IBM Plex Sans';
+  font-style: normal;
+  font-weight: 400;
+  font-stretch: 100%;
+  font-display: swap;
+  src: url(./ibm-plex-sans-400-latin-ext.woff2) format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+/* latin */
+@font-face {
+  font-family: 'IBM Plex Sans';
+  font-style: normal;
+  font-weight: 400;
+  font-stretch: 100%;
+  font-display: swap;
+  src: url(./ibm-plex-sans-400-latin.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* latin-ext */
+@font-face {
+  font-family: 'IBM Plex Sans';
+  font-style: normal;
+  font-weight: 600;
+  font-stretch: 100%;
+  font-display: swap;
+  src: url(./ibm-plex-sans-600-latin-ext.woff2) format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+/* latin */
+@font-face {
+  font-family: 'IBM Plex Sans';
+  font-style: normal;
+  font-weight: 600;
+  font-stretch: 100%;
+  font-display: swap;
+  src: url(./ibm-plex-sans-600-latin.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+
+===== ui\fonts BOYUTLAR =====
+ibm-plex-sans-400-latin-ext.woff2: 30964 byte
+ibm-plex-sans-400-latin.woff2: 45712 byte
+ibm-plex-sans-600-latin-ext.woff2: 30964 byte
+ibm-plex-sans-600-latin.woff2: 45712 byte
+ibm-plex-sans.css: 1647 byte
+
+===== ui\index.html (1-45) =====
+1: <!DOCTYPE html>
+2: <html lang="tr">
+3: <head>
+4: <meta charset="UTF-8" />
+5: <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+6: <title>Şipşak</title>
+7: <link rel="stylesheet" href="./fonts/ibm-plex-sans.css" />
+8: <style>
+9:   :root {
+10:     color-scheme: light;
+11:     --bg: #FFFFFF;
+12:     --toolbar: #EEF0F3;
+13:     --side: #F6F7F9;
+14:     --panel: #FFFFFF;
+15:     --surface-alt: #F7F8FA;
+16:     --input: #FFFFFF;
+17:     --border: #CFD4DA;
+18:     --border-subtle: #E3E7EB;
+19:     --active-nav: #E4E8ED;
+20:     --track: #E3E7EB;
+21:     --text: #1A1E24;
+22:     --muted: #5B6470;
+23:     --accent: #0F7B6C;
+24:     --accent-hover: #0C665A;
+25:     --accent-fg: #FFFFFF;
+26:     --accent-soft: rgba(15, 123, 108, 0.12);
+27:     --ok: #0F7B6C;
+28:     --err: #B91C1C;
+29:     --err-soft: rgba(185, 28, 28, 0.1);
+30:     --warn: #9A5B00;
+31:     --warn-soft: rgba(154, 91, 0, 0.12);
+32:     --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.25L6 7.75L9.5 4.25' fill='none' stroke='%235B6470' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+33:     --radius: 3px;
+34:     --font: 'IBM Plex Sans', 'Segoe UI', system-ui, -apple-system, sans-serif;
+35:   }
+36: 
+37:   * { box-sizing: border-box; }
+38:   html, body {
+39:     margin: 0;
+40:     padding: 0;
+41:     height: 100%;
+42:     overflow: hidden;
+43:     background: var(--bg);
+44:     color: var(--text);
+45:     font-family: var(--font);
+
+===== ui\index.html (1150-1340) =====
+1150:       </div>
+1151:     </div>
+1152: 
+1153:     <div class="extw-foot">
+1154:       <label class="extw-check">
+1155:         <input type="checkbox" id="extw-dont-show" />
+1156:         <span>Bir daha otomatik gösterme</span>
+1157:       </label>
+1158:       <div class="extw-foot-btns">
+1159:         <button type="button" class="extw-btn" onclick="extwFinish(false)">Şimdi Değil</button>
+1160:         <button type="button" class="extw-btn extw-btn-ok" onclick="extwFinish(true)">Kurulumu Tamamladım</button>
+1161:       </div>
+1162:     </div>
+1163:   </div>
+1164: </div>
+1165: <script>
+1166: async function callTauri(cmd, args) {
+1167:   const fn = (window.__TAURI__ && window.__TAURI__.core && window.__TAURI__.core.invoke)
+1168:     || (window.__TAURI__ && window.__TAURI__.invoke);
+1169:   if (!fn) throw new Error('Tauri invoke API erişilemiyor.');
+1170:   return fn(cmd, args || {});
+1171: }
+1172: 
+1173: const QUEUE_EVENT = 'queue_update';
+1174: const ENQUEUE_CAMEL = false;
+1175: 
+1176: let mode = 'video';
+1177: let currentPreview = null;
+1178: let previewTimer = null;
+1179: let lastPreviewUrl = '';
+1180: let lastRecommendedMb = null;
+1181: let queueItems = [];
+1182: let queuePaused = false;
+1183: let prevDoneIds = new Set();
+1184: let queueInitDone = false;
+1185: let lastAutostart = false;
+1186: let lastAutostartMin = true;
+1187: let updateRestartBusy = false;
+1188: 
+1189: /* --- Tema & Renkler --- */
+1190: const THEME_KEY = 'bdv_theme_cfg_v2';
+1191: const THEME_PRESETS = {
+1192:   acik:     { name: 'Açık',     bg: '#FFFFFF', toolbar: '#EEF0F3', side: '#F6F7F9', panel: '#FFFFFF', alt: '#F7F8FA', border: '#CFD4DA', borderSub: '#E3E7EB', activeNav: '#E4E8ED', track: '#E3E7EB', text: '#1A1E24', muted: '#5B6470', accent: '#0F7B6C', ok: '#0F7B6C' },
+1193:   koyu:     { name: 'Koyu',     bg: '#16191E', toolbar: '#1E2229', side: '#1A1E24', panel: '#1D2128', alt: '#22272F', border: '#343B46', borderSub: '#272D36', activeNav: '#28303B', track: '#2D3440', text: '#E6EAF0', muted: '#9AA4B2', accent: '#23A593', ok: '#34D399' },
+1194:   lacivert: { name: 'Lacivert', bg: '#131826', toolbar: '#181F31', side: '#161C2C', panel: '#1A2133', alt: '#20283D', border: '#303A55', borderSub: '#242D45', activeNav: '#26304A', track: '#2A344E', text: '#EEF1F8', muted: '#A9B1C6', accent: '#7AA7FF', ok: '#5FD3A3' },
+1195:   siyah:    { name: 'Siyah',    bg: '#0A0B0E', toolbar: '#121419', side: '#0F1116', panel: '#14161C', alt: '#191C24', border: '#272B36', borderSub: '#1E212B', activeNav: '#1F232D', track: '#232732', text: '#F4F6FB', muted: '#9AA3B2', accent: '#E5E7EB', ok: '#5FD3A3' },
+1196:   mavi:     { name: 'Mavi',     bg: '#0D1A2D', toolbar: '#11223B', side: '#101F36', panel: '#132642', alt: '#172E4E', border: '#23406B', borderSub: '#1B3357', activeNav: '#1B355C', track: '#1E3A64', text: '#EDF4FF', muted: '#9DB8E0', accent: '#3B82F6', ok: '#4ADE80' },
+1197:   mor:      { name: 'Mor',      bg: '#161026', toolbar: '#1D1531', side: '#1A132C', panel: '#211838', alt: '#281E42', border: '#3B2B63', borderSub: '#2D204C', activeNav: '#2F2250', track: '#352759', text: '#F6F2FF', muted: '#B9AAD9', accent: '#A855F7', ok: '#5FD3A3' },
+1198:   yesil:    { name: 'Yeşil',    bg: '#0B1D18', toolbar: '#0F2620', side: '#0E221C', panel: '#122C24', alt: '#16352C', border: '#214D40', borderSub: '#193C32', activeNav: '#193D32', track: '#1E463A', text: '#EBFDF6', muted: '#95C9B8', accent: '#22C55E', ok: '#6EE7B7' },
+1199:   turuncu:  { name: 'Turuncu',  bg: '#1F1410', toolbar: '#281A14', side: '#241712', panel: '#2C1D17', alt: '#34221B', border: '#4D3228', borderSub: '#3B261E', activeNav: '#3D271F', track: '#442C23', text: '#FFF5EF', muted: '#D6B2A3', accent: '#F97316', ok: '#5FD3A3' }
+1200: };
+1201: 
+1202: function hexToRgb(hex) {
+1203:   const c = String(hex || '').replace('#', '');
+1204:   if (!/^[0-9a-fA-F]{6}$/.test(c)) return { r: 255, g: 255, b: 255 };
+1205:   return { r: parseInt(c.slice(0, 2), 16), g: parseInt(c.slice(2, 4), 16), b: parseInt(c.slice(4, 6), 16) };
+1206: }
+1207: function rgbToHex(r, g, b) {
+1208:   const cl = (n) => Math.max(0, Math.min(255, Math.round(n)));
+1209:   return '#' + [cl(r), cl(g), cl(b)].map((v) => v.toString(16).padStart(2, '0')).join('');
+1210: }
+1211: function mixHex(a, b, t) {
+1212:   const ca = hexToRgb(a), cb = hexToRgb(b);
+1213:   return rgbToHex(ca.r + (cb.r - ca.r) * t, ca.g + (cb.g - ca.g) * t, ca.b + (cb.b - ca.b) * t);
+1214: }
+1215: function luminance(hex) {
+1216:   const c = hexToRgb(hex);
+1217:   const toLin = (v) => { const s = v / 255; return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4); };
+1218:   return 0.2126 * toLin(c.r) + 0.7152 * toLin(c.g) + 0.0722 * toLin(c.b);
+1219: }
+1220: function readableTextOn(hex) { return luminance(hex) > 0.36 ? '#11161D' : '#FFFFFF'; }
+1221: function loadThemeCfg() {
+1222:   try {
+1223:     const p = JSON.parse(localStorage.getItem(THEME_KEY) || '{}');
+1224:     if (p.bg && p.panel && p.accent) return p;
+1225:   } catch (e) {}
+1226:   return { preset: 'acik', bg: '#FFFFFF', panel: '#FFFFFF', accent: '#0F7B6C' };
+1227: }
+1228: function applyThemeCfg(cfg) {
+1229:   const preset = THEME_PRESETS[cfg.preset];
+1230:   const isExact = preset
+1231:     && preset.bg.toLowerCase() === cfg.bg.toLowerCase()
+1232:     && preset.panel.toLowerCase() === cfg.panel.toLowerCase()
+1233:     && preset.accent.toLowerCase() === cfg.accent.toLowerCase();
+1234:   const isLight = luminance(cfg.bg) > 0.45;
+1235:   const text = isExact ? preset.text : (isLight ? '#1A1E24' : '#E6EAF0');
+1236:   const muted = isExact ? preset.muted : (isLight ? '#5B6470' : mixHex(text, cfg.bg, 0.34));
+1237:   const toolbar = isExact ? preset.toolbar : (isLight ? mixHex(cfg.bg, '#111827', 0.07) : mixHex(cfg.panel, '#FFFFFF', 0.04));
+1238:   const side = isExact ? preset.side : (isLight ? mixHex(cfg.bg, '#111827', 0.035) : mixHex(cfg.bg, '#FFFFFF', 0.025));
+1239:   const alt = isExact ? preset.alt : (isLight ? mixHex(cfg.bg, '#111827', 0.03) : mixHex(cfg.panel, '#FFFFFF', 0.05));
+1240:   const border = isExact ? preset.border : (isLight ? mixHex(cfg.bg, '#111827', 0.19) : mixHex(cfg.panel, '#FFFFFF', 0.15));
+1241:   const borderSub = isExact ? preset.borderSub : (isLight ? mixHex(cfg.bg, '#111827', 0.11) : mixHex(cfg.panel, '#FFFFFF', 0.08));
+1242:   const activeNav = isExact ? preset.activeNav : (isLight ? mixHex(cfg.bg, '#111827', 0.11) : mixHex(cfg.panel, '#FFFFFF', 0.09));
+1243:   const track = isExact ? preset.track : (isLight ? '#E3E7EB' : mixHex(cfg.panel, '#FFFFFF', 0.12));
+1244:   const accentFg = readableTextOn(cfg.accent);
+1245:   const accentHover = luminance(cfg.accent) > 0.48 ? mixHex(cfg.accent, '#000000', 0.12) : mixHex(cfg.accent, '#000000', 0.16);
+1246:   const ac = hexToRgb(cfg.accent);
+1247:   const ok = isExact ? preset.ok : (isLight ? '#0F7B6C' : '#34D399');
+1248:   const err = isLight ? '#B91C1C' : '#F87171';
+1249:   const warn = isLight ? '#9A5B00' : '#FBBF24';
+1250:   const chevColor = muted.replace('#', '%23');
+1251: 
+1252:   const r = document.documentElement.style;
+1253:   r.setProperty('color-scheme', isLight ? 'light' : 'dark');
+1254:   r.setProperty('--bg', cfg.bg);
+1255:   r.setProperty('--toolbar', toolbar);
+1256:   r.setProperty('--side', side);
+1257:   r.setProperty('--panel', cfg.panel);
+1258:   r.setProperty('--surface-alt', alt);
+1259:   r.setProperty('--input', isLight ? '#FFFFFF' : mixHex(cfg.bg, '#000000', 0.12));
+1260:   r.setProperty('--border', border);
+1261:   r.setProperty('--border-subtle', borderSub);
+1262:   r.setProperty('--active-nav', activeNav);
+1263:   r.setProperty('--track', track);
+1264:   r.setProperty('--text', text);
+1265:   r.setProperty('--muted', muted);
+1266:   r.setProperty('--accent', cfg.accent);
+1267:   r.setProperty('--accent-hover', accentHover);
+1268:   r.setProperty('--accent-fg', accentFg);
+1269:   r.setProperty('--accent-soft', 'rgba(' + ac.r + ', ' + ac.g + ', ' + ac.b + ', ' + (isLight ? '0.12' : '0.18') + ')');
+1270:   r.setProperty('--ok', ok);
+1271:   r.setProperty('--err', err);
+1272:   r.setProperty('--err-soft', isLight ? 'rgba(185, 28, 28, 0.10)' : 'rgba(248, 113, 113, 0.14)');
+1273:   r.setProperty('--warn', warn);
+1274:   r.setProperty('--warn-soft', isLight ? 'rgba(154, 91, 0, 0.12)' : 'rgba(251, 191, 36, 0.14)');
+1275:   r.setProperty('--select-chevron', 'url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'12\' height=\'12\' viewBox=\'0 0 12 12\'%3E%3Cpath d=\'M2.5 4.25L6 7.75L9.5 4.25\' fill=\'none\' stroke=\'' + chevColor + '\' stroke-width=\'1.5\' stroke-linecap=\'round\' stroke-linejoin=\'round\'/%3E%3C/svg%3E")');
+1276: 
+1277:   if (document.getElementById('pick-accent')) {
+1278:     document.getElementById('pick-accent').value = cfg.accent.toLowerCase();
+1279:     document.getElementById('hex-accent').textContent = cfg.accent.toUpperCase();
+1280:     document.getElementById('pick-bg').value = cfg.bg.toLowerCase();
+1281:     document.getElementById('hex-bg').textContent = cfg.bg.toUpperCase();
+1282:     document.getElementById('pick-panel').value = cfg.panel.toLowerCase();
+1283:     document.getElementById('hex-panel').textContent = cfg.panel.toUpperCase();
+1284:   }
+1285:   document.querySelectorAll('.theme-chip').forEach((b) => {
+1286:     b.classList.toggle('active', b.dataset.preset === cfg.preset);
+1287:   });
+1288: }
+1289: function saveThemeCfg(cfg) { localStorage.setItem(THEME_KEY, JSON.stringify(cfg)); applyThemeCfg(cfg); }
+1290: function selectPreset(key) {
+1291:   const p = THEME_PRESETS[key];
+1292:   if (p) saveThemeCfg({ preset: key, bg: p.bg, panel: p.panel, accent: p.accent });
+1293: }
+1294: function resetThemeCfg() { selectPreset('acik'); }
+1295: function initThemeUI() {
+1296:   const grid = document.getElementById('theme-grid');
+1297:   if (grid) {
+1298:     grid.innerHTML = '';
+1299:     Object.keys(THEME_PRESETS).forEach((key) => {
+1300:       const t = THEME_PRESETS[key];
+1301:       const btn = document.createElement('button');
+1302:       btn.type = 'button';
+1303:       btn.className = 'theme-chip';
+1304:       btn.dataset.preset = key;
+1305:       btn.onclick = () => selectPreset(key);
+1306:       const dot = document.createElement('span');
+1307:       dot.className = 'theme-dot';
+1308:       dot.style.background = t.accent;
+1309:       const lbl = document.createElement('span');
+1310:       lbl.textContent = t.name;
+1311:       btn.appendChild(dot);
+1312:       btn.appendChild(lbl);
+1313:       grid.appendChild(btn);
+1314:     });
+1315:   }
+1316:   const pa = document.getElementById('pick-accent');
+1317:   const pb = document.getElementById('pick-bg');
+1318:   const pp = document.getElementById('pick-panel');
+1319:   if (pa) pa.addEventListener('input', (e) => saveThemeCfg(Object.assign({}, loadThemeCfg(), { preset: 'ozel', accent: e.target.value })));
+1320:   if (pb) pb.addEventListener('input', (e) => saveThemeCfg(Object.assign({}, loadThemeCfg(), { preset: 'ozel', bg: e.target.value })));
+1321:   if (pp) pp.addEventListener('input', (e) => saveThemeCfg(Object.assign({}, loadThemeCfg(), { preset: 'ozel', panel: e.target.value })));
+1322:   applyThemeCfg(loadThemeCfg());
+1323: }
+1324: 
+1325: /* --- Format & Sikistirma Tahmini --- */
+1326: function formatDuration(secs) {
+1327:   const s = Math.max(0, Math.round(Number(secs || 0)));
+1328:   if (!s) return '';
+1329:   const h = Math.floor(s / 3600);
+1330:   const m = Math.floor((s % 3600) / 60);
+1331:   const sec = s % 60;
+1332:   const pad = (n) => String(n).padStart(2, '0');
+1333:   return h > 0 ? (h + ':' + pad(m) + ':' + pad(sec)) : (m + ':' + pad(sec));
+1334: }
+1335: function getEffectiveVideoSpecs() {
+1336:   const qSel = (document.getElementById('quality') && document.getElementById('quality').value) || '1080';
+1337:   const fSel = (document.getElementById('fps') && document.getElementById('fps').value) || 'best';
+1338:   const pw = Number((currentPreview && currentPreview.width) || 0);
+1339:   const ph = Number((currentPreview && currentPreview.height) || 0);
+1340:   const pDur = Number((currentPreview && currentPreview.duration) || 0);
+
+===== ui\index.html AYAR IPC =====
+--- satir 979 ---
+          <label style="display:flex;align-items:center;gap:9px;cursor:pointer;font-weight:600;font-size:13.5px;">
+>             <input type="checkbox" id="opt-close-to-tray" checked onchange="saveCloseToTray()" style="width:15px;height:15px;cursor:pointer;accent-color:var(--accent, #0F7B6C);" />
+            <span>Kapatınca (X) sistem tepsisine küçült</span>
+          </label>
+          <label style="display:flex;align-items:center;gap:9px;cursor:pointer;font-weight:600;font-size:13.5px;">
+            <input type="checkbox" id="opt-autostart" onchange="saveAutostart()" style="width:15px;height:15px;cursor:pointer;accent-color:var(--accent, #0F7B6C);" />
+            <span>Windows açıldığında otomatik başlat</span>
+          </label>
+--- satir 983 ---
+          <label style="display:flex;align-items:center;gap:9px;cursor:pointer;font-weight:600;font-size:13.5px;">
+>             <input type="checkbox" id="opt-autostart" onchange="saveAutostart()" style="width:15px;height:15px;cursor:pointer;accent-color:var(--accent, #0F7B6C);" />
+            <span>Windows açıldığında otomatik başlat</span>
+          </label>
+          <label style="display:flex;align-items:center;gap:9px;cursor:pointer;font-size:13px;padding-left:24px;opacity:0.9;">
+            <input type="checkbox" id="opt-autostart-min" checked onchange="saveAutostart()" style="width:15px;height:15px;cursor:pointer;accent-color:var(--accent, #0F7B6C);" />
+            <span>Otomatik başlangıçta sistem tepsisinde gizli aç</span>
+          </label>
+--- satir 987 ---
+          <label style="display:flex;align-items:center;gap:9px;cursor:pointer;font-size:13px;padding-left:24px;opacity:0.9;">
+>             <input type="checkbox" id="opt-autostart-min" checked onchange="saveAutostart()" style="width:15px;height:15px;cursor:pointer;accent-color:var(--accent, #0F7B6C);" />
+            <span>Otomatik başlangıçta sistem tepsisinde gizli aç</span>
+          </label>
+        </div>
+        <div id="tray-status" class="status">Açıkken X'e bastığında uygulama kapanmaz, arka planda tarayıcı eklentisi için çalışmaya devam eder.</div>
+        <div class="row">
+          <button type="button" class="btn" onclick="hideToTray()">Tepsiye Gizle</button>
+--- satir 1002 ---
+          <label class="extw-chip" id="btn-style-classic-lbl">
+>             <input type="radio" name="opt-button-style" id="opt-btn-style-classic" value="classic" checked onchange="saveButtonStyle('classic')" style="accent-color:var(--accent, #0F7B6C);cursor:pointer;" />
+            <span><b>Klasik</b> — Mevcut buton ve tıklayınca detaylı menü</span>
+          </label>
+          <label class="extw-chip" id="btn-style-sliding-lbl">
+            <input type="radio" name="opt-button-style" id="opt-btn-style-sliding" value="sliding" onchange="saveButtonStyle('sliding')" style="accent-color:var(--accent, #0F7B6C);cursor:pointer;" />
+            <span><b>Kayan</b> — Üzerine gelince sola doğru 4K / 1080p / 720p / MP3 / GIF</span>
+          </label>
+--- satir 1006 ---
+          <label class="extw-chip" id="btn-style-sliding-lbl">
+>             <input type="radio" name="opt-button-style" id="opt-btn-style-sliding" value="sliding" onchange="saveButtonStyle('sliding')" style="accent-color:var(--accent, #0F7B6C);cursor:pointer;" />
+            <span><b>Kayan</b> — Üzerine gelince sola doğru 4K / 1080p / 720p / MP3 / GIF</span>
+          </label>
+        </div>
+        <div id="btn-style-status" class="status">Seçim açık tarayıcı sekmelerine sayfa yenilemeden birkaç saniye içinde uygulanır. Dar alanlarda ve video üstü butonlarda otomatik Klasik stile dönülür.</div>
+      </div>
+
+--- satir 1858 ---
+  try {
+>     const cfg = await callTauri('get_app_settings');
+    elTray.checked = cfg && cfg.close_to_tray !== false;
+    lastAutostart = Boolean(cfg && cfg.autostart);
+    lastAutostartMin = !(cfg && cfg.autostart_minimized === false);
+    if (elAuto) elAuto.checked = lastAutostart;
+    if (elMin) elMin.checked = lastAutostartMin;
+    syncAutostartSubUI();
+--- satir 1865 ---
+    syncAutostartSubUI();
+>     syncButtonStyleUI((cfg && cfg.button_style) || 'classic');
+    if (cfg && cfg.ext_setup_done === false && typeof window.__extWizAutoChecked === 'undefined') {
+      window.__extWizAutoChecked = true;
+      setTimeout(() => { if (typeof openExtWizard === 'function') openExtWizard(true); }, 220);
+    }
+    if (st) {
+      st.className = 'status';
+--- satir 1882 ---
+}
+> async function saveCloseToTray() {
+  const el = document.getElementById('opt-close-to-tray');
+  const st = document.getElementById('tray-status');
+  if (!el) return;
+  const enabled = Boolean(el.checked);
+  el.disabled = true;
+  try {
+--- satir 1898 ---
+}
+> async function saveAutostart() {
+  const elAuto = document.getElementById('opt-autostart');
+  const elMin = document.getElementById('opt-autostart-min');
+  const st = document.getElementById('tray-status');
+  if (!elAuto || !elMin) return;
+  elAuto.disabled = true; elMin.disabled = true;
+  try {
+--- satir 1921 ---
+}
+> async function saveButtonStyle(style) {
+  const norm = style === 'sliding' ? 'sliding' : 'classic';
+  const st = document.getElementById('btn-style-status');
+  syncButtonStyleUI(norm);
+  try {
+    const u = await callTauri('set_button_style', { style: norm });
+    const active = (u && u.button_style === 'sliding') ? 'sliding' : 'classic';
+--- satir 1926 ---
+  try {
+>     const u = await callTauri('set_button_style', { style: norm });
+    const active = (u && u.button_style === 'sliding') ? 'sliding' : 'classic';
+    syncButtonStyleUI(active);
+    if (st) { st.className = 'status ok'; st.textContent = active === 'sliding' ? 'Kaydedildi: Kayan stil uygulanıyor.' : 'Kaydedildi: Klasik stil uygulanıyor.'; }
+  } catch (e) {
+    if (st) { st.className = 'status err'; st.textContent = 'Kaydedilemedi: ' + String(e); }
+  }
+--- satir 1927 ---
+    const u = await callTauri('set_button_style', { style: norm });
+>     const active = (u && u.button_style === 'sliding') ? 'sliding' : 'classic';
+    syncButtonStyleUI(active);
+    if (st) { st.className = 'status ok'; st.textContent = active === 'sliding' ? 'Kaydedildi: Kayan stil uygulanıyor.' : 'Kaydedildi: Klasik stil uygulanıyor.'; }
+  } catch (e) {
+    if (st) { st.className = 'status err'; st.textContent = 'Kaydedilemedi: ' + String(e); }
+  }
+}
+
+===== src\main.rs (1-70) =====
+1: #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+2: 
+3: use serde::{Deserialize, Serialize};
+4: use std::collections::{BTreeSet, HashMap, VecDeque};
+5: use std::fs;
+6: use std::io::{BufRead, BufReader, Read, Write};
+7: use std::net::{TcpListener, TcpStream};
+8: use std::os::windows::process::CommandExt;
+9: use std::path::{Path, PathBuf};
+10: use std::process::{Command, Stdio};
+11: use std::sync::atomic::{AtomicBool, Ordering};
+12: use std::sync::mpsc::{self, SyncSender};
+13: use std::sync::{Arc, Condvar, Mutex};
+14: use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
+15: use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+16: mod gpu_encode;
+17: 
+18: use tauri::{AppHandle, Emitter, Manager, State, WindowEvent};
+19: 
+20: 
+21: const CREATE_NO_WINDOW: u32 = 0x08000000;
+22: const CURRENT_VERSION: &str = "1.12.42";
+23: const GITHUB_REPO: &str = "Kenishii0/Sipsak";
+24: const BRIDGE_ADDR: &str = "127.0.0.1:45820";
+25: const MAX_FINISHED_QUEUE_ITEMS: usize = 60;
+26: 
+27: const EXT_MANIFEST: &str = include_str!("../extension/manifest.json");
+28: const EXT_BACKGROUND: &str = include_str!("../extension/background.js");
+29: const EXT_CONTENT_CSS: &str = include_str!("../extension/content.css");
+30: const EXT_CONTENT_JS: &str = include_str!("../extension/content.js");
+31: const EXT_POPUP_HTML: &str = include_str!("../extension/popup.html");
+32: const EXT_POPUP_JS: &str = include_str!("../extension/popup.js");
+33: const EXT_ICON_32: &[u8] = include_bytes!("../icons/32x32.png");
+34: const EXT_ICON_128: &[u8] = include_bytes!("../icons/128x128.png");
+35: 
+36: #[derive(Serialize, Clone)]
+37: struct ProgressPayload {
+38:     kind: String, // "download" | "install" | "update"
+39:     stage: String,
+40:     percent: f32,
+41:     speed: String,
+42:     eta: String,
+43: }
+44: 
+45: #[derive(Serialize, Clone, Default)]
+46: struct BridgeStatus {
+47:     active: bool,
+48:     active_id: Option<u64>,
+49:     queue_len: usize,
+50:     stage: String,
+51:     percent: f32,
+52:     speed: String,
+53:     eta: String,
+54:     last_ok: bool,
+55:     last_msg: String,
+56:     last_error: String,
+57: }
+58: 
+59: type SharedBridgeStatus = Arc<Mutex<BridgeStatus>>;
+60: 
+61: #[derive(Serialize, Clone)]
+62: struct SubtitleOption {
+63:     lang: String,
+64:     name: String,
+65:     is_auto: bool,
+66: }
+67: 
+68: #[derive(Serialize, Clone)]
+69: struct VideoPreview {
+70:     url: String,
+
+===== src\main.rs (4530-4595) =====
+4530:                 if method == "OPTIONS" {
+4531:                     write_http_response(&mut stream, "204 No Content", "text/plain", "");
+4532:                     return;
+4533:                 }
+4534: 
+4535:                 if method == "GET" && path == "/ping" {
+4536:                     let body = serde_json::json!({ "ok": true, "version": CURRENT_VERSION }).to_string();
+4537:                     write_http_response(&mut stream, "200 OK", "application/json", &body);
+4538:                     return;
+4539:                 }
+4540: 
+4541:                 if method == "GET" && path == "/api/settings" {
+4542:                     let style_val = settings_c
+4543:                         .lock()
+4544:                         .map(|g| normalize_button_style(&g.button_style))
+4545:                         .unwrap_or_else(|_| default_button_style());
+4546:                     let body = serde_json::json!({ "button_style": style_val }).to_string();
+4547:                     write_http_response(&mut stream, "200 OK", "application/json", &body);
+4548:                     return;
+4549:                 }
+4550: 
+4551:                 if method == "GET" && path == "/api/qualities" {
+4552:                     let target_url = get_query_param(query_str, "url").unwrap_or_default();
+4553:                     match probe_video_qualities(&target_url) {
+4554:                         Ok(val) => {
+4555:                             write_http_response(&mut stream, "200 OK", "application/json", &val.to_string());
+4556:                         }
+4557:                         Err(e) => {
+4558:                             let body = serde_json::json!({ "ok": false, "error": e }).to_string();
+4559:                             write_http_response(&mut stream, "400 Bad Request", "application/json", &body);
+4560:                         }
+4561:                     }
+4562:                     return;
+4563:                 }
+4564: 
+4565:                 if method == "GET" && path == "/api/status" {
+4566:                     let style_val = settings_c
+4567:                         .lock()
+4568:                         .map(|g| normalize_button_style(&g.button_style))
+4569:                         .unwrap_or_else(|_| default_button_style());
+4570:                     let body = status_c
+4571:                         .lock()
+4572:                         .map(|g| {
+4573:                             let mut val = serde_json::to_value(&*g).unwrap_or_else(|_| serde_json::json!({}));
+4574:                             if let Some(obj) = val.as_object_mut() {
+4575:                                 obj.insert("button_style".to_string(), serde_json::Value::String(style_val.clone()));
+4576:                             }
+4577:                             val.to_string()
+4578:                         })
+4579:                         .unwrap_or_else(|_| format!(r#"{{"button_style":"{}"}}"#, style_val));
+4580:                     write_http_response(&mut stream, "200 OK", "application/json", &body);
+4581:                     return;
+4582:                 }
+4583: 
+4584:                 if method == "GET" && path == "/api/queue" {
+4585:                     let body = queue_c
+4586:                         .inner
+4587:                         .lock()
+4588:                         .map(|g| serde_json::to_string(&g.items).unwrap_or_else(|_| "[]".to_string()))
+4589:                         .unwrap_or_else(|_| "[]".to_string());
+4590:                     write_http_response(&mut stream, "200 OK", "application/json", &body);
+4591:                     return;
+4592:                 }
+4593: 
+4594:                 if method == "POST" && path == "/api/download" {
+4595:                     let content_length: usize = header_str
+
+===== src\main.rs AYAR/EXT =====
+--- satir 22 ---
+const CREATE_NO_WINDOW: u32 = 0x08000000;
+> const CURRENT_VERSION: &str = "1.12.42";
+const GITHUB_REPO: &str = "Kenishii0/Sipsak";
+const BRIDGE_ADDR: &str = "127.0.0.1:45820";
+const MAX_FINISHED_QUEUE_ITEMS: usize = 60;
+
+const EXT_MANIFEST: &str = include_str!("../extension/manifest.json");
+const EXT_BACKGROUND: &str = include_str!("../extension/background.js");
+const EXT_CONTENT_CSS: &str = include_str!("../extension/content.css");
+const EXT_CONTENT_JS: &str = include_str!("../extension/content.js");
+const EXT_POPUP_HTML: &str = include_str!("../extension/popup.html");
+const EXT_POPUP_JS: &str = include_str!("../extension/popup.js");
+--- satir 27 ---
+
+> const EXT_MANIFEST: &str = include_str!("../extension/manifest.json");
+const EXT_BACKGROUND: &str = include_str!("../extension/background.js");
+const EXT_CONTENT_CSS: &str = include_str!("../extension/content.css");
+const EXT_CONTENT_JS: &str = include_str!("../extension/content.js");
+const EXT_POPUP_HTML: &str = include_str!("../extension/popup.html");
+const EXT_POPUP_JS: &str = include_str!("../extension/popup.js");
+const EXT_ICON_32: &[u8] = include_bytes!("../icons/32x32.png");
+const EXT_ICON_128: &[u8] = include_bytes!("../icons/128x128.png");
+
+#[derive(Serialize, Clone)]
+struct ProgressPayload {
+--- satir 28 ---
+const EXT_MANIFEST: &str = include_str!("../extension/manifest.json");
+> const EXT_BACKGROUND: &str = include_str!("../extension/background.js");
+const EXT_CONTENT_CSS: &str = include_str!("../extension/content.css");
+const EXT_CONTENT_JS: &str = include_str!("../extension/content.js");
+const EXT_POPUP_HTML: &str = include_str!("../extension/popup.html");
+const EXT_POPUP_JS: &str = include_str!("../extension/popup.js");
+const EXT_ICON_32: &[u8] = include_bytes!("../icons/32x32.png");
+const EXT_ICON_128: &[u8] = include_bytes!("../icons/128x128.png");
+
+#[derive(Serialize, Clone)]
+struct ProgressPayload {
+    kind: String, // "download" | "install" | "update"
+--- satir 29 ---
+const EXT_BACKGROUND: &str = include_str!("../extension/background.js");
+> const EXT_CONTENT_CSS: &str = include_str!("../extension/content.css");
+const EXT_CONTENT_JS: &str = include_str!("../extension/content.js");
+const EXT_POPUP_HTML: &str = include_str!("../extension/popup.html");
+const EXT_POPUP_JS: &str = include_str!("../extension/popup.js");
+const EXT_ICON_32: &[u8] = include_bytes!("../icons/32x32.png");
+const EXT_ICON_128: &[u8] = include_bytes!("../icons/128x128.png");
+
+#[derive(Serialize, Clone)]
+struct ProgressPayload {
+    kind: String, // "download" | "install" | "update"
+    stage: String,
+--- satir 30 ---
+const EXT_CONTENT_CSS: &str = include_str!("../extension/content.css");
+> const EXT_CONTENT_JS: &str = include_str!("../extension/content.js");
+const EXT_POPUP_HTML: &str = include_str!("../extension/popup.html");
+const EXT_POPUP_JS: &str = include_str!("../extension/popup.js");
+const EXT_ICON_32: &[u8] = include_bytes!("../icons/32x32.png");
+const EXT_ICON_128: &[u8] = include_bytes!("../icons/128x128.png");
+
+#[derive(Serialize, Clone)]
+struct ProgressPayload {
+    kind: String, // "download" | "install" | "update"
+    stage: String,
+    percent: f32,
+--- satir 31 ---
+const EXT_CONTENT_JS: &str = include_str!("../extension/content.js");
+> const EXT_POPUP_HTML: &str = include_str!("../extension/popup.html");
+const EXT_POPUP_JS: &str = include_str!("../extension/popup.js");
+const EXT_ICON_32: &[u8] = include_bytes!("../icons/32x32.png");
+const EXT_ICON_128: &[u8] = include_bytes!("../icons/128x128.png");
+
+#[derive(Serialize, Clone)]
+struct ProgressPayload {
+    kind: String, // "download" | "install" | "update"
+    stage: String,
+    percent: f32,
+    speed: String,
+--- satir 32 ---
+const EXT_POPUP_HTML: &str = include_str!("../extension/popup.html");
+> const EXT_POPUP_JS: &str = include_str!("../extension/popup.js");
+const EXT_ICON_32: &[u8] = include_bytes!("../icons/32x32.png");
+const EXT_ICON_128: &[u8] = include_bytes!("../icons/128x128.png");
+
+#[derive(Serialize, Clone)]
+struct ProgressPayload {
+    kind: String, // "download" | "install" | "update"
+    stage: String,
+    percent: f32,
+    speed: String,
+    eta: String,
+--- satir 33 ---
+const EXT_POPUP_JS: &str = include_str!("../extension/popup.js");
+> const EXT_ICON_32: &[u8] = include_bytes!("../icons/32x32.png");
+const EXT_ICON_128: &[u8] = include_bytes!("../icons/128x128.png");
+
+#[derive(Serialize, Clone)]
+struct ProgressPayload {
+    kind: String, // "download" | "install" | "update"
+    stage: String,
+    percent: f32,
+    speed: String,
+    eta: String,
+}
+--- satir 34 ---
+const EXT_ICON_32: &[u8] = include_bytes!("../icons/32x32.png");
+> const EXT_ICON_128: &[u8] = include_bytes!("../icons/128x128.png");
+
+#[derive(Serialize, Clone)]
+struct ProgressPayload {
+    kind: String, // "download" | "install" | "update"
+    stage: String,
+    percent: f32,
+    speed: String,
+    eta: String,
+}
+
+--- satir 145 ---
+    paused_pids: Vec<u32>,
+>     next_id: u64,
+}
+
+impl QueueInner {
+    fn new() -> Self {
+        Self {
+            items: Vec::new(),
+            pending: VecDeque::new(),
+            jobs: HashMap::new(),
+            waiters: HashMap::new(),
+            active_id: None,
+--- satir 161 ---
+            paused_pids: Vec::new(),
+>             next_id: 1,
+        }
+    }
+}
+
+struct QueueState {
+    inner: Mutex<QueueInner>,
+    cvar: Condvar,
+}
+
+type SharedQueue = Arc<QueueState>;
+--- satir 448 ---
+#[derive(Serialize, Deserialize, Clone)]
+> struct AppSettings {
+    #[serde(default = "default_true")]
+    close_to_tray: bool,
+    #[serde(default)]
+    autostart: bool,
+    #[serde(default = "default_true")]
+    autostart_minimized: bool,
+    #[serde(default)]
+    ext_setup_done: bool,
+    #[serde(default = "default_button_style")]
+    button_style: String,
+--- satir 456 ---
+    #[serde(default)]
+>     ext_setup_done: bool,
+    #[serde(default = "default_button_style")]
+    button_style: String,
+}
+
+fn default_true() -> bool {
+    true
+}
+
+fn default_button_style() -> String {
+    "classic".to_string()
+--- satir 469 ---
+
+> fn normalize_button_style(raw: &str) -> String {
+    if raw.trim().eq_ignore_ascii_case("sliding") {
+        "sliding".to_string()
+    } else {
+        "classic".to_string()
+    }
+}
+
+impl Default for AppSettings {
+    fn default() -> Self {
+        Self {
+--- satir 483 ---
+            autostart_minimized: true,
+>             ext_setup_done: false,
+            button_style: default_button_style(),
+        }
+    }
+}
+
+type SharedAppSettings = Arc<Mutex<AppSettings>>;
+type SharedExitFlag = Arc<AtomicBool>;
+
+fn settings_file_path() -> PathBuf {
+    app_data_dir().join("settings.json")
+--- satir 496 ---
+
+> fn load_app_settings() -> AppSettings {
+    let path = settings_file_path();
+    if let Ok(raw) = fs::read_to_string(&path) {
+        if let Ok(parsed) = serde_json::from_str::<AppSettings>(&raw) {
+            return parsed;
+        }
+    }
+    AppSettings::default()
+}
+
+fn save_app_settings(cfg: &AppSettings) -> Result<(), String> {
+--- satir 506 ---
+
+> fn save_app_settings(cfg: &AppSettings) -> Result<(), String> {
+    let dir = app_data_dir();
+    fs::create_dir_all(&dir).map_err(|e| format!("Ayar klasörü oluşturulamadı: {}", e))?;
+    let raw = serde_json::to_string_pretty(cfg)
+        .map_err(|e| format!("Ayarlar serileştirilemedi: {}", e))?;
+    fs::write(settings_file_path(), raw)
+        .map_err(|e| format!("Ayar dosyası yazılamadı: {}", e))?;
+    Ok(())
+}
+
+fn apply_autostart_registry(enabled: bool, minimized: bool) -> Result<(), String> {
+--- satir 595 ---
+#[tauri::command]
+> fn get_app_settings(settings: State<'_, SharedAppSettings>) -> AppSettings {
+    settings.lock().map(|g| g.clone()).unwrap_or_default()
+}
+
+#[tauri::command]
+fn set_close_to_tray(
+    settings: State<'_, SharedAppSettings>,
+    enabled: bool,
+) -> Result<AppSettings, String> {
+    let updated = {
+        let mut g = settings
+--- satir 938 ---
+
+> fn is_audio_ext_path(path: &Path) -> bool {
+    let ext = path
+        .extension()
+        .and_then(|s| s.to_str())
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    matches!(
+        ext.as_str(),
+        "m4a" | "mp3" | "opus" | "ogg" | "aac" | "wav" | "flac"
+    )
+}
+--- satir 3622 ---
+                    if !is_subtitle_or_meta_ext(&pb) {
+>                         if is_audio_ext_path(&pb) {
+                            last_audio_dest_path = Some(pb.clone());
+                        } else {
+                            last_video_dest_path = Some(pb.clone());
+                        }
+                        last_dest_path = Some(pb);
+                    }
+                }
+            } else if let Some(rest) = line.strip_prefix("[download] ") {
+                if let Some(p) = rest.strip_suffix(" has already been downloaded") {
+                    let pb = PathBuf::from(p.trim());
+--- satir 3634 ---
+                    if !is_subtitle_or_meta_ext(&pb) {
+>                         if is_audio_ext_path(&pb) {
+                            last_audio_dest_path = Some(pb.clone());
+                        } else {
+                            last_video_dest_path = Some(pb.clone());
+                        }
+                        last_dest_path = Some(pb);
+                    }
+                }
+            }
+
+            if let Some((pct, sp, eta)) = parse_ytdlp_progress(&line) {
+--- satir 3851 ---
+
+>                 if is_audio_ext_path(downloaded_path) {
+                    let err_msg = format!(
+                        "Bu video sadece ses olarak indi (.{}). yt-dlp güncel olmayabilir veya bu linkte görüntü akışı yok.",
+                        ext
+                    );
+                    append_log(
+                        "ERROR",
+                        &format!(
+                            "[{}] (#{}) Ses uzantısı yakalandı ({}): {}",
+                            source,
+                            job_id,
+--- satir 3893 ---
+                        };
+>                         let ext_ok = ext == "mp4";
+
+                        if video_ok && audio_ok && ext_ok && !has_trim {
+                            append_log(
+                                "INFO",
+                                &format!(
+                                    "[{}] (#{}) Dosya doğrulandı: video={}/{} {}x{} ses={} altyazi={} path={}",
+                                    source,
+                                    job_id,
+                                    meta.vcodec,
+                                    meta.pix_fmt,
+--- satir 3895 ---
+
+>                         if video_ok && audio_ok && ext_ok && !has_trim {
+                            append_log(
+                                "INFO",
+                                &format!(
+                                    "[{}] (#{}) Dosya doğrulandı: video={}/{} {}x{} ses={} altyazi={} path={}",
+                                    source,
+                                    job_id,
+                                    meta.vcodec,
+                                    meta.pix_fmt,
+                                    meta.width,
+                                    meta.height,
+--- satir 3949 ---
+                                            ));
+>                                         } else if !ext_ok {
+                                            extra_notes.push("MP4 kapsayıcı".to_string());
+                                        }
+                                    }
+                                    Err(e) if e == "İptal edildi." => return Err(e),
+                                    Err(e) => {
+                                        append_log("WARN", &format!("[{}] (#{}) {}", source, job_id, e));
+                                        if has_trim {
+                                            return Err(e);
+                                        }
+                                        extra_notes.push(format!(
+--- satir 4061 ---
+            .map_err(|_| "Kuyruk kilidi alınamadı.".to_string())?;
+>         let id = q.next_id;
+        q.next_id += 1;
+
+        let item = QueueItem {
+            id,
+            url: normalize_instagram_url(raw_url),
+            title: if opts.title.trim().is_empty() {
+                raw_url.to_string()
+            } else {
+                opts.title.trim().to_string()
+            },
+--- satir 4062 ---
+        let id = q.next_id;
+>         q.next_id += 1;
+
+        let item = QueueItem {
+            id,
+            url: normalize_instagram_url(raw_url),
+            title: if opts.title.trim().is_empty() {
+                raw_url.to_string()
+            } else {
+                opts.title.trim().to_string()
+            },
+            thumbnail: opts.thumbnail.trim().to_string(),
+--- satir 4449 ---
+#[tauri::command]
+> fn set_button_style(
+    settings: State<'_, SharedAppSettings>,
+    style: String,
+) -> Result<AppSettings, String> {
+    let norm = normalize_button_style(&style);
+    let updated = {
+        let mut g = settings
+            .lock()
+            .map_err(|_| "Ayar kilidi alınamadı.".to_string())?;
+        g.button_style = norm;
+        save_app_settings(&g)?;
+--- satir 4536 ---
+                if method == "GET" && path == "/ping" {
+>                     let body = serde_json::json!({ "ok": true, "version": CURRENT_VERSION }).to_string();
+                    write_http_response(&mut stream, "200 OK", "application/json", &body);
+                    return;
+                }
+
+                if method == "GET" && path == "/api/settings" {
+                    let style_val = settings_c
+                        .lock()
+                        .map(|g| normalize_button_style(&g.button_style))
+                        .unwrap_or_else(|_| default_button_style());
+                    let body = serde_json::json!({ "button_style": style_val }).to_string();
+--- satir 5081 ---
+    use tauri::Emitter;
+>     let (next_paused, active_id, active_pid, paused_pids, snap) = {
+        let mut q = queue.inner.lock().map_err(|_| "Kuyruk kilidi alinamadi.".to_string())?;
+        let next = !q.paused;
+        q.paused = next;
+        if let Some(aid) = q.active_id {
+            if let Some(it) = q.items.iter_mut().find(|it| it.id == aid) {
+                if next {
+                    it.stage = "Duraklat?ld?".to_string();
+                    it.speed = "-".to_string();
+                } else {
+                    it.stage = "S?rd?r?l?yor...".to_string();
+--- satir 5099 ---
+
+>     if next_paused {
+        if let (Some(aid), Some(pid)) = (active_id, active_pid) {
+            if pid > 0 {
+                let suspended = suspend_process_tree(pid);
+                if let Ok(mut q) = queue.inner.lock() {
+                    if q.paused && q.active_id == Some(aid) && q.active_pid == Some(pid) {
+                        q.paused_pids = suspended;
+                    } else {
+                        drop(q);
+                        resume_process_pids(&suspended);
+                    }
+--- satir 5122 ---
+    emit_queue_snapshot(&app, &snap);
+>     let _ = app.emit("queue-paused", next_paused);
+    Ok(next_paused)
+}
+
+#[tauri::command]
+fn retry_queue_item(
+    app: AppHandle,
+    queue: State<'_, SharedQueue>,
+    bridge: State<'_, SharedBridgeStatus>,
+    id: u64,
+) -> Result<QueueItem, String> {
+--- satir 5123 ---
+    let _ = app.emit("queue-paused", next_paused);
+>     Ok(next_paused)
+}
+
+#[tauri::command]
+fn retry_queue_item(
+    app: AppHandle,
+    queue: State<'_, SharedQueue>,
+    bridge: State<'_, SharedBridgeStatus>,
+    id: u64,
+) -> Result<QueueItem, String> {
+    let opts = {
+--- satir 5160 ---
+fn get_app_version() -> String {
+>     CURRENT_VERSION.to_string()
+}
+
+#[tauri::command]
+fn check_local_tools() -> String {
+    let dir = match find_tool_dir() {
+        Some(d) => d,
+        None => return "Kurulu değil (yt-dlp ve ffmpeg eksik)".to_string(),
+    };
+    let yt = dir.join("yt-dlp.exe").exists();
+    let ff = dir.join("ffmpeg.exe").exists();
+--- satir 5241 ---
+            phase: "idle".to_string(),
+>             current: CURRENT_VERSION.to_string(),
+            latest: String::new(),
+            notes: String::new(),
+            progress: 0,
+            error: String::new(),
+            pending_asset: None,
+        }
+    }
+
+    fn to_dto(&self) -> UpdateStatus {
+        UpdateStatus {
+--- satir 5779 ---
+    browser_found: bool,
+>     ext_url: String,
+    message: String,
+}
+
+fn copy_text_to_clipboard(text: &str) -> Result<(), String> {
+    let escaped = text.replace('\'', "''");
+    let status = silent_cmd("powershell")
+        .args([
+            "-NoProfile",
+            "-WindowStyle",
+            "Hidden",
+--- satir 5783 ---
+
+> fn copy_text_to_clipboard(text: &str) -> Result<(), String> {
+    let escaped = text.replace('\'', "''");
+    let status = silent_cmd("powershell")
+        .args([
+            "-NoProfile",
+            "-WindowStyle",
+            "Hidden",
+            "-Command",
+            &format!("Set-Clipboard -Value '{}'", escaped),
+        ])
+        .status()
+--- satir 5807 ---
+    let manifest_content: &str = if for_firefox {
+>         manifest_owned = EXT_MANIFEST.replace(
+            r#""service_worker": "background.js""#,
+            r#""scripts": ["background.js"]"#,
+        );
+        &manifest_owned
+    } else {
+        EXT_MANIFEST
+    };
+
+    let text_files = [
+        ("manifest.json", manifest_content),
+--- satir 5813 ---
+    } else {
+>         EXT_MANIFEST
+    };
+
+    let text_files = [
+        ("manifest.json", manifest_content),
+        ("background.js", EXT_BACKGROUND),
+        ("content.css", EXT_CONTENT_CSS),
+        ("content.js", EXT_CONTENT_JS),
+        ("popup.html", EXT_POPUP_HTML),
+        ("popup.js", EXT_POPUP_JS),
+    ];
+--- satir 5816 ---
+
+>     let text_files = [
+        ("manifest.json", manifest_content),
+        ("background.js", EXT_BACKGROUND),
+        ("content.css", EXT_CONTENT_CSS),
+        ("content.js", EXT_CONTENT_JS),
+        ("popup.html", EXT_POPUP_HTML),
+        ("popup.js", EXT_POPUP_JS),
+    ];
+
+    for (name, content) in text_files {
+        fs::write(base.join(name), content)
+--- satir 5818 ---
+        ("manifest.json", manifest_content),
+>         ("background.js", EXT_BACKGROUND),
+        ("content.css", EXT_CONTENT_CSS),
+        ("content.js", EXT_CONTENT_JS),
+        ("popup.html", EXT_POPUP_HTML),
+        ("popup.js", EXT_POPUP_JS),
+    ];
+
+    for (name, content) in text_files {
+        fs::write(base.join(name), content)
+            .map_err(|e| format!("{} yazılamadı: {}", name, e))?;
+    }
+--- satir 5819 ---
+        ("background.js", EXT_BACKGROUND),
+>         ("content.css", EXT_CONTENT_CSS),
+        ("content.js", EXT_CONTENT_JS),
+        ("popup.html", EXT_POPUP_HTML),
+        ("popup.js", EXT_POPUP_JS),
+    ];
+
+    for (name, content) in text_files {
+        fs::write(base.join(name), content)
+            .map_err(|e| format!("{} yazılamadı: {}", name, e))?;
+    }
+
+--- satir 5820 ---
+        ("content.css", EXT_CONTENT_CSS),
+>         ("content.js", EXT_CONTENT_JS),
+        ("popup.html", EXT_POPUP_HTML),
+        ("popup.js", EXT_POPUP_JS),
+    ];
+
+    for (name, content) in text_files {
+        fs::write(base.join(name), content)
+            .map_err(|e| format!("{} yazılamadı: {}", name, e))?;
+    }
+
+    fs::write(base.join("icon32.png"), EXT_ICON_32)
+--- satir 5821 ---
+        ("content.js", EXT_CONTENT_JS),
+>         ("popup.html", EXT_POPUP_HTML),
+        ("popup.js", EXT_POPUP_JS),
+    ];
+
+    for (name, content) in text_files {
+        fs::write(base.join(name), content)
+            .map_err(|e| format!("{} yazılamadı: {}", name, e))?;
+    }
+
+    fs::write(base.join("icon32.png"), EXT_ICON_32)
+        .map_err(|e| format!("icon32.png yazılamadı: {}", e))?;
+--- satir 5822 ---
+        ("popup.html", EXT_POPUP_HTML),
+>         ("popup.js", EXT_POPUP_JS),
+    ];
+
+    for (name, content) in text_files {
+        fs::write(base.join(name), content)
+            .map_err(|e| format!("{} yazılamadı: {}", name, e))?;
+    }
+
+    fs::write(base.join("icon32.png"), EXT_ICON_32)
+        .map_err(|e| format!("icon32.png yazılamadı: {}", e))?;
+    fs::write(base.join("icon128.png"), EXT_ICON_128)
+--- satir 5825 ---
+
+>     for (name, content) in text_files {
+        fs::write(base.join(name), content)
+            .map_err(|e| format!("{} yazılamadı: {}", name, e))?;
+    }
+
+    fs::write(base.join("icon32.png"), EXT_ICON_32)
+        .map_err(|e| format!("icon32.png yazılamadı: {}", e))?;
+    fs::write(base.join("icon128.png"), EXT_ICON_128)
+        .map_err(|e| format!("icon128.png yazılamadı: {}", e))?;
+
+    Ok(base.to_string_lossy().to_string())
+--- satir 5830 ---
+
+>     fs::write(base.join("icon32.png"), EXT_ICON_32)
+        .map_err(|e| format!("icon32.png yazılamadı: {}", e))?;
+    fs::write(base.join("icon128.png"), EXT_ICON_128)
+        .map_err(|e| format!("icon128.png yazılamadı: {}", e))?;
+
+    Ok(base.to_string_lossy().to_string())
+}
+
+fn env_path_join(var: &str, rel: &str) -> Option<PathBuf> {
+    let base = std::env::var_os(var)?;
+    let p = PathBuf::from(base).join(rel);
+--- satir 5832 ---
+        .map_err(|e| format!("icon32.png yazılamadı: {}", e))?;
+>     fs::write(base.join("icon128.png"), EXT_ICON_128)
+        .map_err(|e| format!("icon128.png yazılamadı: {}", e))?;
+
+    Ok(base.to_string_lossy().to_string())
+}
+
+fn env_path_join(var: &str, rel: &str) -> Option<PathBuf> {
+    let base = std::env::var_os(var)?;
+    let p = PathBuf::from(base).join(rel);
+    if p.is_file() {
+        Some(p)
+--- satir 5962 ---
+#[tauri::command]
+> fn set_ext_setup_done(
+    settings: State<'_, SharedAppSettings>,
+    done: bool,
+) -> Result<AppSettings, String> {
+    let updated = {
+        let mut g = settings
+            .lock()
+            .map_err(|_| "Ayar kilidi alınamadı.".to_string())?;
+        g.ext_setup_done = done;
+        save_app_settings(&g)?;
+        g.clone()
+--- satir 5970 ---
+            .map_err(|_| "Ayar kilidi alınamadı.".to_string())?;
+>         g.ext_setup_done = done;
+        save_app_settings(&g)?;
+        g.clone()
+    };
+    append_log(
+        "INFO",
+        &format!(
+            "Eklenti kurulum rehberi durumu güncellendi: {}",
+            if done { "tamamlandı" } else { "tekrar göster" }
+        ),
+    );
+--- satir 6011 ---
+    if copy_path.unwrap_or(true) {
+>         let _ = copy_text_to_clipboard(&path_str);
+    }
+    if open_explorer.unwrap_or(false) {
+        let _ = Command::new("explorer").arg(&base).spawn();
+    }
+    Ok(path_str)
+}
+
+#[tauri::command]
+fn copy_to_clipboard(text: String) -> Result<(), String> {
+    copy_text_to_clipboard(&text)
+--- satir 6021 ---
+fn copy_to_clipboard(text: String) -> Result<(), String> {
+>     copy_text_to_clipboard(&text)
+}
+
+#[tauri::command]
+fn open_folder(path: String) -> Result<(), String> {
+    let p = PathBuf::from(path.trim());
+    if !p.is_dir() {
+        return Err("Klasör bulunamadı.".to_string());
+    }
+    Command::new("explorer")
+        .arg(&p)
+--- satir 6154 ---
+
+> fn history_next_tmp_seq() -> u64 {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static SEQ: AtomicU64 = AtomicU64::new(1);
+    SEQ.fetch_add(1, Ordering::Relaxed)
+}
+
+fn history_dir() -> PathBuf {
+    let base = std::env::var_os("APPDATA")
+        .map(PathBuf::from)
+        .or_else(|| {
+            std::env::var_os("USERPROFILE").map(|p| PathBuf::from(p).join("AppData").join("Roaming"))
+--- satir 6200 ---
+        std::process::id(),
+>         history_next_tmp_seq()
+    ));
+
+    let data = serde_json::to_vec_pretty(entries)
+        .map_err(|e| format!("Geçmiş JSON oluşturulamadı: {}", e))?;
+
+    {
+        let mut f = fs::File::create(&tmp)
+            .map_err(|e| format!("Geçici geçmiş dosyası oluşturulamadı: {}", e))?;
+        if let Err(e) = f.write_all(&data) {
+            let _ = fs::remove_file(&tmp);
+--- satir 6755 ---
+    let b = browser.trim().to_ascii_lowercase();
+>     let ext_url = browser_extensions_url(&b).to_string();
+    let label = browser_display_name(&b);
+
+    match detect_browser_exe(&b) {
+        Some(exe) => {
+            let mut cmd = Command::new(&exe);
+            if b == "firefox" {
+                cmd.args(["-new-tab", &ext_url]);
+            } else {
+                cmd.arg(&ext_url);
+            }
+--- satir 6762 ---
+            if b == "firefox" {
+>                 cmd.args(["-new-tab", &ext_url]);
+            } else {
+                cmd.arg(&ext_url);
+            }
+            match cmd.spawn() {
+                Ok(_) => Ok(BrowserOpenResult {
+                    launched: true,
+                    browser_found: true,
+                    ext_url: ext_url.clone(),
+                    message: format!(
+                        "{} açıldı. Güvenlik gereği sayfa otomatik gelmezse \"Adresi Kopyala\" ile {} adresini adres çubuğuna yapıştır.",
+--- satir 6764 ---
+            } else {
+>                 cmd.arg(&ext_url);
+            }
+            match cmd.spawn() {
+                Ok(_) => Ok(BrowserOpenResult {
+                    launched: true,
+                    browser_found: true,
+                    ext_url: ext_url.clone(),
+                    message: format!(
+                        "{} açıldı. Güvenlik gereği sayfa otomatik gelmezse \"Adresi Kopyala\" ile {} adresini adres çubuğuna yapıştır.",
+                        label, ext_url
+                    ),
+--- satir 6770 ---
+                    browser_found: true,
+>                     ext_url: ext_url.clone(),
+                    message: format!(
+                        "{} açıldı. Güvenlik gereği sayfa otomatik gelmezse \"Adresi Kopyala\" ile {} adresini adres çubuğuna yapıştır.",
+                        label, ext_url
+                    ),
+                }),
+                Err(e) => Ok(BrowserOpenResult {
+                    launched: false,
+                    browser_found: true,
+                    ext_url: ext_url.clone(),
+                    message: format!(
+--- satir 6773 ---
+                        "{} açıldı. Güvenlik gereği sayfa otomatik gelmezse \"Adresi Kopyala\" ile {} adresini adres çubuğuna yapıştır.",
+>                         label, ext_url
+                    ),
+                }),
+                Err(e) => Ok(BrowserOpenResult {
+                    launched: false,
+                    browser_found: true,
+                    ext_url: ext_url.clone(),
+                    message: format!(
+                        "{} başlatılamadı ({}). Tarayıcıyı elle açıp {} adresine git.",
+                        label, e, ext_url
+                    ),
+--- satir 6779 ---
+                    browser_found: true,
+>                     ext_url: ext_url.clone(),
+                    message: format!(
+                        "{} başlatılamadı ({}). Tarayıcıyı elle açıp {} adresine git.",
+                        label, e, ext_url
+                    ),
+                }),
+            }
+        }
+        None => Ok(BrowserOpenResult {
+            launched: false,
+            browser_found: false,
+--- satir 6782 ---
+                        "{} başlatılamadı ({}). Tarayıcıyı elle açıp {} adresine git.",
+>                         label, e, ext_url
+                    ),
+                }),
+            }
+        }
+        None => Ok(BrowserOpenResult {
+            launched: false,
+            browser_found: false,
+            ext_url: ext_url.clone(),
+            message: format!(
+                "{} bilgisayarda otomatik bulunamadı. Tarayıcıyı elle açıp \"Adresi Kopyala\" ile {} adresine git.",
+--- satir 6790 ---
+            browser_found: false,
+>             ext_url: ext_url.clone(),
+            message: format!(
+                "{} bilgisayarda otomatik bulunamadı. Tarayıcıyı elle açıp \"Adresi Kopyala\" ile {} adresine git.",
+                label, ext_url
+            ),
+        }),
+    }
+}
+
+#[tauri::command]
+fn prepare_extension() -> Result<String, String> {
+--- satir 6793 ---
+                "{} bilgisayarda otomatik bulunamadı. Tarayıcıyı elle açıp \"Adresi Kopyala\" ile {} adresine git.",
+>                 label, ext_url
+            ),
+        }),
+    }
+}
+
+#[tauri::command]
+fn prepare_extension() -> Result<String, String> {
+    let base = downloads_dir().join("Sipsak-Eklenti");
+    let path_str = write_extension_files(&base, false)?;
+    let _ = copy_text_to_clipboard(&path_str);
+--- satir 6803 ---
+    let path_str = write_extension_files(&base, false)?;
+>     let _ = copy_text_to_clipboard(&path_str);
+    let _ = Command::new("explorer").arg(&base).spawn();
+
+    Ok(format!(
+        "Eklenti İndirilenler klasörüne çıkarıldı ve yolu panoya kopyalandı:\n{}\n\nChrome/Edge'de chrome://extensions → Geliştirici Modu → Paketlenmemiş öğe yükle → bu klasörü seç.",
+        path_str
+    ))
+}
+
+fn main() {
+    velopack::VelopackApp::build()
+--- satir 6854 ---
+        .setup(move |app| {
+>             append_log("INFO", &format!("Şipşak v{} başlatıldı.", CURRENT_VERSION));
+            start_queue_worker(app.handle().clone(), b_worker, q_worker);
+            start_local_bridge(app.handle().clone(), b_bridge, q_bridge, s_bridge);
+            start_auto_update_check(app.handle().clone(), u_setup);
+
+            if initial_autostart {
+                if let Err(e) = apply_autostart_registry(true, initial_autostart_min) {
+                    append_log("WARN", &format!("Başlangıç kaydı yenilenemedi: {}", e));
+                }
+            }
+
+--- satir 6965 ---
+            prepare_extension,
+>             set_ext_setup_done,
+            set_button_style,
+            detect_installed_browsers,
+            extract_extension_only,
+            copy_to_clipboard,
+            open_folder,
+            list_library,
+            get_library_item_meta,
+            open_media_file,
+            reveal_media_file,
+            delete_media_file,
+
+===== src\main.rs generate_handler =====
+6938:             }
+6939:         })
+6940:         .invoke_handler(tauri::generate_handler![
+6941:             get_app_version,
+6942:             get_app_settings,
+6943:             set_close_to_tray,
+6944:             set_autostart,
+6945:             hide_to_tray,
+6946:             quit_app,
+6947:             check_local_tools,
+6948:             get_update_status,
+6949:             check_for_update,
+6950:             apply_update_and_restart,
+6951:             install_local_ytdlp,
+6952:             update_local_ytdlp,
+6953:             fetch_video_info,
+6954:             enqueue_download,
+6955:             get_queue,
+6956:             cancel_queue_item,
+6957:             remove_queue_item,
+6958:             clear_finished_queue,
+6959:             get_queue_paused,
+6960:             toggle_queue_pause,
+6961:             retry_queue_item,
+6962:             download_local,
+6963:             open_downloads,
+6964:             prepare_extension,
+6965:             set_ext_setup_done,
+6966:             set_button_style,
+6967:             detect_installed_browsers,
+6968:             extract_extension_only,
+6969:             copy_to_clipboard,
+6970:             open_folder,
+6971:             list_library,
+6972:             get_library_item_meta,
+6973:             open_media_file,
+6974:             reveal_media_file,
+6975:             delete_media_file,
+6976:             open_browser_extensions,
+6977:             get_logs,
+6978:             open_log_file,
+6979:             clear_logs
+6980:         ])
+6981:         .run(tauri::generate_context!())
+6982:         .expect("Tauri başlatılamadı");
+6983: }
+
