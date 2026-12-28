@@ -1,0 +1,701 @@
+
+===== app_data_dir (441-475) =====
+  441: fn app_data_dir() -> PathBuf {
+  442:     std::env::var("LOCALAPPDATA")
+  443:         .map(PathBuf::from)
+  444:         .unwrap_or_else(|_| PathBuf::from(r"C:\"))
+  445:         .join("VideoIndirici")
+  446: }
+  447: 
+  448: const AUTOSTART_REG_KEY: &str = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run";
+  449: const AUTOSTART_REG_NAME: &str = "Sipsak";
+  450: const LEGACY_AUTOSTART_REG_NAME: &str = "BazenDeVideo";
+  451: 
+  452: #[derive(Serialize, Deserialize, Clone)]
+  453: struct ThemeCfg {
+  454:     #[serde(default = "default_theme_preset")]
+  455:     preset: String,
+  456:     #[serde(default = "default_theme_bg")]
+  457:     bg: String,
+  458:     #[serde(default = "default_theme_panel")]
+  459:     panel: String,
+  460:     #[serde(default = "default_theme_accent")]
+  461:     accent: String,
+  462: }
+  463: 
+  464: fn default_theme_preset() -> String { "acik".to_string() }
+  465: fn default_theme_bg() -> String { "#FFFFFF".to_string() }
+  466: fn default_theme_panel() -> String { "#FFFFFF".to_string() }
+  467: fn default_theme_accent() -> String { "#0F7B6C".to_string() }
+  468: 
+  469: impl Default for ThemeCfg {
+  470:     fn default() -> Self {
+  471:         Self {
+  472:             preset: default_theme_preset(),
+  473:             bg: default_theme_bg(),
+  474:             panel: default_theme_panel(),
+  475:             accent: default_theme_accent(),
+
+===== bundled_bin_dirs (742-776) =====
+  742: fn bundled_bin_dirs() -> Vec<PathBuf> {
+  743:     let mut dirs = Vec::new();
+  744:     if let Ok(exe) = std::env::current_exe() {
+  745:         if let Some(exe_dir) = exe.parent() {
+  746:             dirs.push(exe_dir.join("resources").join("bin"));
+  747:             dirs.push(exe_dir.join("bin"));
+  748:             dirs.push(exe_dir.to_path_buf());
+  749:         }
+  750:     }
+  751:     dirs
+  752: }
+  753: 
+  754: fn log_file_path() -> PathBuf {
+  755:     app_data_dir().join("app.log")
+  756: }
+  757: 
+  758: fn append_log(level: &str, msg: &str) {
+  759:     let dir = app_data_dir();
+  760:     let _ = fs::create_dir_all(&dir);
+  761:     let path = log_file_path();
+  762: 
+  763:     // 2 MB üstüne çıkarsa dosyayı sıfırla (diskte yer kaplamasın)
+  764:     if let Ok(meta) = fs::metadata(&path) {
+  765:         if meta.len() > 2 * 1024 * 1024 {
+  766:             let _ = fs::write(&path, "");
+  767:         }
+  768:     }
+  769: 
+  770:     let ts = now_secs();
+  771:     let line = format!(
+  772:         "[ts:{}] [{}] {}\n",
+  773:         ts,
+  774:         level,
+  775:         msg.replace('\r', " ").replace('\n', " | ")
+  776:     );
+
+===== transcode_or_trim_video devami (1455-1558) =====
+ 1455:                 "-pix_fmt",
+ 1456:                 "yuv420p",
+ 1457:                 "-profile:v",
+ 1458:                 "high",
+ 1459:                 "-vf",
+ 1460:                 "scale=trunc(iw/2)*2:trunc(ih/2)*2",
+ 1461:             ]);
+ 1462:         } else {
+ 1463:             let enc_args = gpu_encode::build_video_encoder_args(backend, false, 21, None);
+ 1464:             cmd.args(&enc_args);
+ 1465:             cmd.args(["-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2"]);
+ 1466:         }
+ 1467: 
+ 1468:         if has_audio {
+ 1469:             if do_copy_audio {
+ 1470:                 cmd.args(["-c:a", "copy"]);
+ 1471:             } else {
+ 1472:                 cmd.args(["-c:a", "aac", "-b:a", "192k"]);
+ 1473:             }
+ 1474:         }
+ 1475: 
+ 1476:         if has_subs {
+ 1477:             cmd.args(["-c:s", "mov_text"]);
+ 1478:         }
+ 1479: 
+ 1480:         cmd.args(["-movflags", "+faststart"]).arg(&tmp_out);
+ 1481:         run_ffmpeg_cancellable(cmd, queue, job_id)
+ 1482:     };
+ 1483: 
+ 1484:     let (mut ok, mut err_raw) = match run_once(primary_backend) {
+ 1485:         Ok(res) => res,
+ 1486:         Err(e) => {
+ 1487:             let _ = fs::remove_file(&tmp_out);
+ 1488:             return Err(e);
+ 1489:         }
+ 1490:     };
+ 1491: 
+ 1492:     let mut ok_size = tmp_out.metadata().map(|m| m.len() > 0).unwrap_or(false);
+ 1493:     if (!ok || !ok_size) && !do_copy_video && primary_backend != gpu_encode::GpuBackend::Cpu {
+ 1494:         let _ = fs::remove_file(&tmp_out);
+ 1495:         append_log(
+ 1496:             "WARN",
+ 1497:             &format!(
+ 1498:                 "[transcode] {} başarısız oldu, CPU'ya düşülüyor: {}",
+ 1499:                 primary_backend.label(),
+ 1500:                 tail_utf8(&err_raw, 180)
+ 1501:             ),
+ 1502:         );
+ 1503:         update_job_progress(
+ 1504:             app,
+ 1505:             bridge,
+ 1506:             queue,
+ 1507:             job_id,
+ 1508:             "GPU başarısız, CPU ile H.264'e çevriliyor...",
+ 1509:             97.0,
+ 1510:             "-",
+ 1511:             "-",
+ 1512:             true,
+ 1513:         );
+ 1514:         let fallback_res = match run_once(gpu_encode::GpuBackend::Cpu) {
+ 1515:             Ok(res) => res,
+ 1516:             Err(e) => {
+ 1517:                 let _ = fs::remove_file(&tmp_out);
+ 1518:                 return Err(e);
+ 1519:             }
+ 1520:         };
+ 1521:         ok = fallback_res.0;
+ 1522:         err_raw = fallback_res.1;
+ 1523:         ok_size = tmp_out.metadata().map(|m| m.len() > 0).unwrap_or(false);
+ 1524:     }
+ 1525: 
+ 1526:     if !ok || !ok_size {
+ 1527:         let _ = fs::remove_file(&tmp_out);
+ 1528:         let err_tail = tail_utf8(&err_raw, 300);
+ 1529:         return Err(if err_tail.is_empty() {
+ 1530:             "Video işlenemedi.".to_string()
+ 1531:         } else {
+ 1532:             format!("Video işlenemedi: {}", err_tail)
+ 1533:         });
+ 1534:     }
+ 1535: 
+ 1536:     if final_out.exists() {
+ 1537:         let _ = fs::remove_file(&bak);
+ 1538:         let _ = fs::rename(&final_out, &bak);
+ 1539:     }
+ 1540: 
+ 1541:     match fs::rename(&tmp_out, &final_out) {
+ 1542:         Ok(_) => {
+ 1543:             if input_path != final_out.as_path() {
+ 1544:                 let _ = fs::remove_file(input_path);
+ 1545:             }
+ 1546:             let _ = fs::remove_file(&bak);
+ 1547:             Ok(final_out)
+ 1548:         }
+ 1549:         Err(e) => {
+ 1550:             if bak.exists() {
+ 1551:                 let _ = fs::rename(&bak, &final_out);
+ 1552:             }
+ 1553:             let _ = fs::remove_file(&tmp_out);
+ 1554:             Err(format!("İşlenen dosya taşınamadı: {}", e))
+ 1555:         }
+ 1556:     }
+ 1557: }
+ 1558: 
+
+===== yt-dlp stdout ve status.success (3675-3795) =====
+ 3675:                         let pb = PathBuf::from(p);
+ 3676:                         last_audio_dest_path = Some(pb.clone());
+ 3677:                         last_dest_path = Some(pb);
+ 3678:                     }
+ 3679:                 }
+ 3680:             } else if let Some(idx) = line.find("Destination: ") {
+ 3681:                 let p = line[idx + "Destination: ".len()..].trim();
+ 3682:                 if !p.is_empty() {
+ 3683:                     let pb = PathBuf::from(p);
+ 3684:                     if !is_subtitle_or_meta_ext(&pb) {
+ 3685:                         if is_audio_ext_path(&pb) {
+ 3686:                             last_audio_dest_path = Some(pb.clone());
+ 3687:                         } else {
+ 3688:                             last_video_dest_path = Some(pb.clone());
+ 3689:                         }
+ 3690:                         last_dest_path = Some(pb);
+ 3691:                     }
+ 3692:                 }
+ 3693:             } else if let Some(rest) = line.strip_prefix("[download] ") {
+ 3694:                 if let Some(p) = rest.strip_suffix(" has already been downloaded") {
+ 3695:                     let pb = PathBuf::from(p.trim());
+ 3696:                     if !is_subtitle_or_meta_ext(&pb) {
+ 3697:                         if is_audio_ext_path(&pb) {
+ 3698:                             last_audio_dest_path = Some(pb.clone());
+ 3699:                         } else {
+ 3700:                             last_video_dest_path = Some(pb.clone());
+ 3701:                         }
+ 3702:                         last_dest_path = Some(pb);
+ 3703:                     }
+ 3704:                 }
+ 3705:             }
+ 3706: 
+ 3707:             if let Some((pct, sp, eta)) = parse_ytdlp_progress(&line) {
+ 3708:                 let speed = sp.as_deref().unwrap_or("-");
+ 3709:                 let eta_s = eta.as_deref().unwrap_or("-");
+ 3710:                 update_job_progress(
+ 3711:                     app,
+ 3712:                     bridge,
+ 3713:                     queue,
+ 3714:                     job_id,
+ 3715:                     "İndiriliyor...",
+ 3716:                     pct,
+ 3717:                     speed,
+ 3718:                     eta_s,
+ 3719:                     false,
+ 3720:                 );
+ 3721:             } else if line.contains("[Merger]") {
+ 3722:                 update_job_progress(
+ 3723:                     app,
+ 3724:                     bridge,
+ 3725:                     queue,
+ 3726:                     job_id,
+ 3727:                     "Video ve ses birleştiriliyor...",
+ 3728:                     95.0,
+ 3729:                     "-",
+ 3730:                     "-",
+ 3731:                     true,
+ 3732:                 );
+ 3733:             } else if line.contains("[ExtractAudio]") {
+ 3734:                 update_job_progress(
+ 3735:                     app,
+ 3736:                     bridge,
+ 3737:                     queue,
+ 3738:                     job_id,
+ 3739:                     "MP3'e dönüştürülüyor...",
+ 3740:                     96.0,
+ 3741:                     "-",
+ 3742:                     "-",
+ 3743:                     true,
+ 3744:                 );
+ 3745:             } else if line.contains("[EmbedSubtitle]") || line.contains("[SubtitlesConvertor]") {
+ 3746:                 update_job_progress(
+ 3747:                     app,
+ 3748:                     bridge,
+ 3749:                     queue,
+ 3750:                     job_id,
+ 3751:                     "Altyazı işleniyor...",
+ 3752:                     96.0,
+ 3753:                     "-",
+ 3754:                     "-",
+ 3755:                     true,
+ 3756:                 );
+ 3757:             }
+ 3758:         }
+ 3759:     }
+ 3760: 
+ 3761:     let status = child
+ 3762:         .wait()
+ 3763:         .map_err(|e| format!("yt-dlp beklenirken hata: {}", e))?;
+ 3764:     let _ = set_active_pid(queue, job_id, None);
+ 3765:     let err_text = err_handle.join().unwrap_or_default();
+ 3766: 
+ 3767:     if is_job_cancelled(queue, job_id) {
+ 3768:         let _ = fs::remove_file(&temp_gif_src);
+ 3769:         append_log("INFO", &format!("[{}] (#{}) İptal edildi: {}", source, job_id, url));
+ 3770:         return Err("İptal edildi.".to_string());
+ 3771:     }
+ 3772: 
+ 3773:     if status.success() {
+ 3774:         let mut extra_notes: Vec<String> = Vec::new();
+ 3775: 
+ 3776:         if is_gif {
+ 3777:             update_job_progress(
+ 3778:                 app,
+ 3779:                 bridge,
+ 3780:                 queue,
+ 3781:                 job_id,
+ 3782:                 "GIF'e dönüştürülüyor...",
+ 3783:                 95.0,
+ 3784:                 "-",
+ 3785:                 "-",
+ 3786:                 true,
+ 3787:             );
+ 3788: 
+ 3789:             let gif_out = out_dir.join(format!("Sipsak_{}.gif", ts));
+ 3790:             let scale_w = if opts.quality == "480" {
+ 3791:                 "480"
+ 3792:             } else if opts.quality == "720" {
+ 3793:                 "720"
+ 3794:             } else {
+ 3795:                 "min(720\\,iw)"
+
+===== resolved_downloaded ve video_ok (3875-4040) =====
+ 3875:                 )?;
+ 3876:                 extra_notes.push("kırpıldı".to_string());
+ 3877:             }
+ 3878:         }
+ 3879: 
+ 3880:         let resolved_downloaded = merged_path
+ 3881:             .filter(|p| p.exists())
+ 3882:             .or_else(|| last_video_dest_path.filter(|p| p.exists()))
+ 3883:             .or_else(|| {
+ 3884:                 last_dest_path.map(|p| {
+ 3885:                     if !p.exists() && p.with_extension("mp4").exists() {
+ 3886:                         p.with_extension("mp4")
+ 3887:                     } else {
+ 3888:                         p
+ 3889:                     }
+ 3890:                 })
+ 3891:             });
+ 3892: 
+ 3893:         if history_final_path.is_none() {
+ 3894:             history_final_path = resolved_downloaded
+ 3895:                 .as_ref()
+ 3896:                 .filter(|p| p.exists())
+ 3897:                 .cloned();
+ 3898:         }
+ 3899: 
+ 3900:         if fmt_norm == "video" {
+ 3901:             if sub_mode == "file" && !sub_lang.is_empty() {
+ 3902:                 extra_notes.push(format!("altyazı: {}.srt", sub_lang));
+ 3903:             } else if sub_mode == "embed" && !sub_lang.is_empty() {
+ 3904:                 extra_notes.push(format!("altyazı gömüldü: {}", sub_lang));
+ 3905:             }
+ 3906: 
+ 3907:             if let Some(ref downloaded_path) = resolved_downloaded {
+ 3908:                 let ext = downloaded_path
+ 3909:                     .extension()
+ 3910:                     .and_then(|s| s.to_str())
+ 3911:                     .unwrap_or("")
+ 3912:                     .to_ascii_lowercase();
+ 3913: 
+ 3914:                 if is_audio_ext_path(downloaded_path) {
+ 3915:                     let err_msg = format!(
+ 3916:                         "Bu video sadece ses olarak indi (.{}). yt-dlp güncel olmayabilir veya bu linkte görüntü akışı yok.",
+ 3917:                         ext
+ 3918:                     );
+ 3919:                     append_log(
+ 3920:                         "ERROR",
+ 3921:                         &format!(
+ 3922:                             "[{}] (#{}) Ses uzantısı yakalandı ({}): {}",
+ 3923:                             source,
+ 3924:                             job_id,
+ 3925:                             downloaded_path.display(),
+ 3926:                             url
+ 3927:                         ),
+ 3928:                     );
+ 3929:                     return Err(err_msg);
+ 3930:                 }
+ 3931: 
+ 3932:                 let probed = probe_video_meta(&ffprobe_path, downloaded_path);
+ 3933:                 match probed {
+ 3934:                     Some(ref meta) if meta.vcodec.is_empty() => {
+ 3935:                         let err_msg = "İndirilen dosyada görüntü akışı bulunamadı (sadece ses indi). yt-dlp'yi güncelleyip tekrar dene.".to_string();
+ 3936:                         append_log(
+ 3937:                             "ERROR",
+ 3938:                             &format!(
+ 3939:                                 "[{}] (#{}) ffprobe görüntü akışı bulamadı: {}",
+ 3940:                                 source,
+ 3941:                                 job_id,
+ 3942:                                 downloaded_path.display()
+ 3943:                             ),
+ 3944:                         );
+ 3945:                         return Err(err_msg);
+ 3946:                     }
+ 3947:                     Some(ref meta) => {
+ 3948:                         let short_side = meta.short_side();
+ 3949:                         let video_ok = meta.vcodec == "h264" && meta.pix_fmt == "yuv420p";
+ 3950:                         let has_audio = meta.acodec.is_some();
+ 3951:                         let audio_ok = match meta.acodec.as_deref() {
+ 3952:                             None => true,
+ 3953:                             Some("aac") => true,
+ 3954:                             Some(_) => false,
+ 3955:                         };
+ 3956:                         let ext_ok = ext == "mp4";
+ 3957: 
+ 3958:                         if video_ok && audio_ok && ext_ok && !has_trim {
+ 3959:                             append_log(
+ 3960:                                 "INFO",
+ 3961:                                 &format!(
+ 3962:                                     "[{}] (#{}) Dosya doğrulandı: video={}/{} {}x{} ses={} altyazi={} path={}",
+ 3963:                                     source,
+ 3964:                                     job_id,
+ 3965:                                     meta.vcodec,
+ 3966:                                     meta.pix_fmt,
+ 3967:                                     meta.width,
+ 3968:                                     meta.height,
+ 3969:                                     meta.acodec.as_deref().unwrap_or("yok"),
+ 3970:                                     meta.has_subs,
+ 3971:                                     downloaded_path.display()
+ 3972:                                 ),
+ 3973:                             );
+ 3974:                         } else {
+ 3975:                             let can_transcode_video = has_trim || (short_side > 0 && short_side <= 1080);
+ 3976:                             if has_ffmpeg && (has_trim || video_ok || can_transcode_video) {
+ 3977:                                 match transcode_or_trim_video(
+ 3978:                                     app,
+ 3979:                                     bridge,
+ 3980:                                     queue,
+ 3981:                                     job_id,
+ 3982:                                     &ffmpeg_path,
+ 3983:                                     downloaded_path,
+ 3984:                                     video_ok,
+ 3985:                                     audio_ok,
+ 3986:                                     has_audio,
+ 3987:                                     meta.has_subs,
+ 3988:                                     trim_start,
+ 3989:                                     trim_end,
+ 3990:                                 ) {
+ 3991:                                     Ok(new_path) => {
+ 3992:                                         history_final_path = Some(new_path.clone());
+ 3993:                                         append_log(
+ 3994:                                             "INFO",
+ 3995:                                             &format!(
+ 3996:                                                 "[{}] (#{}) Video işlendi: {}",
+ 3997:                                                 source,
+ 3998:                                                 job_id,
+ 3999:                                                 new_path.display()
+ 4000:                                             ),
+ 4001:                                         );
+ 4002:                                         if has_trim {
+ 4003:                                             extra_notes.push("kırpıldı".to_string());
+ 4004:                                         }
+ 4005:                                         if !video_ok {
+ 4006:                                             extra_notes.push(format!("{} → H.264", meta.vcodec));
+ 4007:                                         } else if !audio_ok {
+ 4008:                                             extra_notes.push(format!(
+ 4009:                                                 "ses {} → AAC",
+ 4010:                                                 meta.acodec.as_deref().unwrap_or("?")
+ 4011:                                             ));
+ 4012:                                         } else if !ext_ok {
+ 4013:                                             extra_notes.push("MP4 kapsayıcı".to_string());
+ 4014:                                         }
+ 4015:                                     }
+ 4016:                                     Err(e) if e == "İptal edildi." => return Err(e),
+ 4017:                                     Err(e) => {
+ 4018:                                         append_log("WARN", &format!("[{}] (#{}) {}", source, job_id, e));
+ 4019:                                         if has_trim {
+ 4020:                                             return Err(e);
+ 4021:                                         }
+ 4022:                                         extra_notes.push(format!(
+ 4023:                                             "kodek: {} — siyah açılırsa VLC ile aç",
+ 4024:                                             meta.vcodec
+ 4025:                                         ));
+ 4026:                                     }
+ 4027:                                 }
+ 4028:                             } else {
+ 4029:                                 extra_notes.push(format!(
+ 4030:                                     "kodek: {} {}p — görüntü gelmezse 1080p seç veya VLC ile aç",
+ 4031:                                     meta.vcodec, short_side
+ 4032:                                 ));
+ 4033:                             }
+ 4034:                         }
+ 4035:                     }
+ 4036:                     None => {
+ 4037:                         if has_trim && has_ffmpeg {
+ 4038:                             match transcode_or_trim_video(
+ 4039:                                 app,
+ 4040:                                 bridge,
+
+===== src\gpu_encode.rs =====
+use std::ffi::OsStr;
+use std::process::{Command, Stdio};
+use std::sync::OnceLock;
+
+#[cfg(target_os = "windows")]
+use std::os::windows::process::CommandExt;
+
+#[cfg(target_os = "windows")]
+const CREATE_NO_WINDOW: u32 = 0x08000000;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GpuBackend {
+    Nvenc,
+    Amf,
+    Qsv,
+    Cpu,
+}
+
+impl GpuBackend {
+    #[allow(dead_code)]
+    pub fn label(self) -> &'static str {
+        match self {
+            GpuBackend::Nvenc => "NVIDIA NVENC",
+            GpuBackend::Amf => "AMD AMF",
+            GpuBackend::Qsv => "Intel QSV",
+            GpuBackend::Cpu => "CPU",
+        }
+    }
+}
+
+static DETECTED_H264: OnceLock<GpuBackend> = OnceLock::new();
+static DETECTED_HEVC: OnceLock<GpuBackend> = OnceLock::new();
+
+fn encoder_works(ffmpeg_path: &OsStr, encoder: &str) -> bool {
+    let mut cmd = Command::new(ffmpeg_path);
+    cmd.args([
+        "-hide_banner",
+        "-loglevel",
+        "error",
+        "-f",
+        "lavfi",
+        "-i",
+        "color=c=black:s=256x256:d=0.1",
+        "-frames:v",
+        "1",
+        "-c:v",
+        encoder,
+        "-f",
+        "null",
+        "-",
+    ])
+    .stdout(Stdio::null())
+    .stderr(Stdio::null());
+
+    #[cfg(target_os = "windows")]
+    cmd.creation_flags(CREATE_NO_WINDOW);
+
+    cmd.status().map(|s| s.success()).unwrap_or(false)
+}
+
+/// FFmpeg yolu hazir olduktan sonra cagir; sonucu H.264/HEVC icin bir kez onbellege alir.
+pub fn detect_gpu_backend<P: AsRef<OsStr>>(ffmpeg_path: P, is_hevc: bool) -> GpuBackend {
+    let cache = if is_hevc {
+        &DETECTED_HEVC
+    } else {
+        &DETECTED_H264
+    };
+
+    let ff = ffmpeg_path.as_ref();
+    *cache.get_or_init(|| {
+        let candidates = if is_hevc {
+            [
+                ("hevc_nvenc", GpuBackend::Nvenc),
+                ("hevc_amf", GpuBackend::Amf),
+                ("hevc_qsv", GpuBackend::Qsv),
+            ]
+        } else {
+            [
+                ("h264_nvenc", GpuBackend::Nvenc),
+                ("h264_amf", GpuBackend::Amf),
+                ("h264_qsv", GpuBackend::Qsv),
+            ]
+        };
+
+        for (enc, backend) in candidates {
+            if encoder_works(ff, enc) {
+                return backend;
+            }
+        }
+        GpuBackend::Cpu
+    })
+}
+
+/// Kalite modu icin target_kbps: None, hedef boyut/bitrate modu icin Some(kbps) ver.
+pub fn build_video_encoder_args(
+    backend: GpuBackend,
+    is_hevc: bool,
+    crf: u8,
+    target_kbps: Option<u32>,
+) -> Vec<String> {
+    let mut args: Vec<String> = Vec::new();
+    let push = |v: &mut Vec<String>, items: &[&str]| {
+        v.extend(items.iter().map(|s| (*s).to_string()));
+    };
+
+    match (backend, is_hevc) {
+        (GpuBackend::Nvenc, hevc) => {
+            let codec = if hevc { "hevc_nvenc" } else { "h264_nvenc" };
+            push(
+                &mut args,
+                &["-c:v", codec, "-preset", "p5", "-tune", "hq", "-rc", "vbr"],
+            );
+            if let Some(kbps) = target_kbps {
+                let maxrate = (kbps as f64 * 1.3).round() as u32;
+                let bufsize = kbps.saturating_mul(2);
+                args.extend([
+                    "-b:v".into(),
+                    format!("{}k", kbps),
+                    "-maxrate".into(),
+                    format!("{}k", maxrate),
+                    "-bufsize".into(),
+                    format!("{}k", bufsize),
+                ]);
+            } else {
+                let cq = crf.saturating_add(2).min(51);
+                args.extend(["-cq".into(), cq.to_string(), "-b:v".into(), "0".into()]);
+            }
+            push(&mut args, &["-pix_fmt", "yuv420p"]);
+        }
+        (GpuBackend::Amf, hevc) => {
+            let codec = if hevc { "hevc_amf" } else { "h264_amf" };
+            push(&mut args, &["-c:v", codec, "-quality", "balanced"]);
+            if let Some(kbps) = target_kbps {
+                let maxrate = (kbps as f64 * 1.3).round() as u32;
+                let bufsize = kbps.saturating_mul(2);
+                args.extend([
+                    "-rc".into(),
+                    "vbr_peak".into(),
+                    "-b:v".into(),
+                    format!("{}k", kbps),
+                    "-maxrate".into(),
+                    format!("{}k", maxrate),
+                    "-bufsize".into(),
+                    format!("{}k", bufsize),
+                ]);
+            } else {
+                let qp = crf.saturating_add(2).min(51);
+                args.extend([
+                    "-rc".into(),
+                    "cqp".into(),
+                    "-qp_i".into(),
+                    qp.to_string(),
+                    "-qp_p".into(),
+                    qp.to_string(),
+                ]);
+            }
+            push(&mut args, &["-pix_fmt", "yuv420p"]);
+        }
+        (GpuBackend::Qsv, hevc) => {
+            let codec = if hevc { "hevc_qsv" } else { "h264_qsv" };
+            push(&mut args, &["-c:v", codec, "-preset", "medium"]);
+            if let Some(kbps) = target_kbps {
+                let maxrate = (kbps as f64 * 1.3).round() as u32;
+                let bufsize = kbps.saturating_mul(2);
+                args.extend([
+                    "-b:v".into(),
+                    format!("{}k", kbps),
+                    "-maxrate".into(),
+                    format!("{}k", maxrate),
+                    "-bufsize".into(),
+                    format!("{}k", bufsize),
+                ]);
+            } else {
+                let gq = crf.saturating_add(2).min(51);
+                args.extend(["-global_quality".into(), gq.to_string()]);
+            }
+        }
+        (GpuBackend::Cpu, hevc) => {
+            let codec = if hevc { "libx265" } else { "libx264" };
+            push(&mut args, &["-c:v", codec, "-preset", "medium"]);
+            if let Some(kbps) = target_kbps {
+                let maxrate = (kbps as f64 * 1.3).round() as u32;
+                let bufsize = kbps.saturating_mul(2);
+                args.extend([
+                    "-b:v".into(),
+                    format!("{}k", kbps),
+                    "-maxrate".into(),
+                    format!("{}k", maxrate),
+                    "-bufsize".into(),
+                    format!("{}k", bufsize),
+                ]);
+            } else {
+                args.extend(["-crf".into(), crf.to_string()]);
+            }
+            push(&mut args, &["-pix_fmt", "yuv420p"]);
+        }
+    }
+
+    if is_hevc {
+        push(&mut args, &["-tag:v", "hvc1"]);
+    }
+
+    args
+}
+
+===== ARAC SURUMLERI (resources\bin & PATH) =====
+resources\bin\yt-dlp.exe: 2026.12.12
+resources\bin\ffmpeg.exe: ffmpeg version 9.1-essentials_build-www.gyan.dev Copyright (c) 2000-2026 the FFmpeg developers | built with gcc 16.2.0 (Rev6, Built by MSYS2 project)
+resources\bin\deno.exe: yok
+PATH deno : yok
+PATH node : C:\Program Files\nodejs\node.exe -> v26.14.0
+PATH python : C:\Python315\python.exe -> Python 3.15.2
+PATH yt-dlp : yok
+
+===== APP DATA KLASORLERI =====
+
+--- C:\Users\ege\AppData\Local\Bazen De Video ---
+  Dosya: uninstall.exe (81816 byte, 12/23/2026 16:33:08)
+  Dosya: video_indirici_desktop.exe (2988544 byte, 12/23/2026 16:23:24)
+  cookies.txt: YOK
+
+--- C:\Users\ege\AppData\Local\com.ege.videoindirici ---
+  cookies.txt: YOK
+
+--- C:\Users\ege\AppData\Local\Sipsak ---
+  Dosya: Update.exe (4029440 byte, 12/26/2026 13:05:35)
+  Dosya: Şipşak.exe (451072 byte, 12/26/2026 13:05:35)
+  cookies.txt: YOK

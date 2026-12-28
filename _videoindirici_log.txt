@@ -1,0 +1,155 @@
+===== VideoIndirici: C:\Users\ege\AppData\Local\VideoIndirici =====
+  app.log | Dir=False | 5671 byte | 12/28/2026 14:11:32
+  settings.json | Dir=False | 135 byte | 12/28/2026 13:45:14
+  cookies.txt: YOK
+
+===== app.log SON 180 SATIR =====
+[ts:1798028262] [INFO] Bazen De Video v0.1.9 başlatıldı.
+[ts:1798028354] [INFO] Bazen De Video v0.1.9 başlatıldı.
+[ts:1798029252] [INFO] Bazen De Video v1.12.0 başlatıldı.
+[ts:1798029518] [INFO] [video_button] İndirme başlatıldı: format=video quality=1080 fps=best bitrate=320K ffmpeg=true deno=false dir=C:\video_indirici fmt=bv*[vcodec^=avc1][height<=1080]+ba[acodec^=mp4a]/bv*[ext=mp4][height<=1080]+ba[ext=m4a]/bv*[height<=1080]+ba/b[height<=1080]/bv*+ba/b url=https://www.youtube.com/watch?v=EktGMkJeTlM&t=2s
+[ts:1798029528] [ERROR] [video_button] İndirme hatası (https://www.youtube.com/watch?v=EktGMkJeTlM&t=2s): WARNING: [youtube] No supported JavaScript runtime could be found. Only deno is enabled by default; to use another runtime add  --js-runtimes RUNTIME[:PATH]  to your command/config. YouTube extraction without a JS runtime has been deprecated, and some formats may be missing. See  https://github.com/yt-dlp/yt-dlp/wiki/EJS  for details on installing one | ERROR: unable to download video data: HTTP Error 403: Forbidden
+[ts:1798029634] [INFO] Bazen De Video v1.12.0 başlatıldı.
+[ts:1798029641] [INFO] [video_button] İndirme başlatıldı: format=video quality=1080 fps=best bitrate=320K ffmpeg=true deno=false dir=C:\video_indirici fmt=bv*[vcodec^=avc1][height<=1080]+ba[acodec^=mp4a]/bv*[ext=mp4][height<=1080]+ba[ext=m4a]/bv*[height<=1080]+ba/b[height<=1080]/bv*+ba/b url=https://www.youtube.com/watch?v=EktGMkJeTlM&t=2s
+[ts:1798029647] [ERROR] [video_button] İndirme hatası (https://www.youtube.com/watch?v=EktGMkJeTlM&t=2s): WARNING: [youtube] No supported JavaScript runtime could be found. Only deno is enabled by default; to use another runtime add  --js-runtimes RUNTIME[:PATH]  to your command/config. YouTube extraction without a JS runtime has been deprecated, and some formats may be missing. See  https://github.com/yt-dlp/yt-dlp/wiki/EJS  for details on installing one | ERROR: unable to download video data: HTTP Error 403: Forbidden
+[ts:1798029678] [INFO] [video_button] İndirme başlatıldı: format=video quality=1080 fps=best bitrate=320K ffmpeg=true deno=false dir=C:\video_indirici fmt=bv*[vcodec^=avc1][height<=1080]+ba[acodec^=mp4a]/bv*[ext=mp4][height<=1080]+ba[ext=m4a]/bv*[height<=1080]+ba/b[height<=1080]/bv*+ba/b url=https://www.youtube.com/watch?v=EktGMkJeTlM&t=2s
+[ts:1798029828] [INFO] [video_button] İndirme başarılı (video): https://www.youtube.com/watch?v=EktGMkJeTlM&t=2s
+[ts:1798031210] [INFO] Bazen De Video v1.12.1 başlatıldı.
+[ts:1798031319] [INFO] [video_button] İndirme başlatıldı: format=video quality=best fps=best bitrate=320K ffmpeg=true deno=false dir=C:\video_indirici fmt=bv*[ext=mp4]+ba[ext=m4a]/b[ext=mp4]/bv*+ba/b url=https://www.youtube.com/watch?v=pHM9PiCXQ2s
+[ts:1798031354] [INFO] [video_button] İndirme başarılı (video): https://www.youtube.com/watch?v=pHM9PiCXQ2s
+[ts:1798031379] [INFO] [video_button] İndirme başlatıldı: format=video quality=1080 fps=best bitrate=320K ffmpeg=true deno=false dir=C:\video_indirici fmt=bv*[vcodec^=avc1][height<=1080]+ba[acodec^=mp4a]/bv*[ext=mp4][height<=1080]+ba[ext=m4a]/bv*[height<=1080]+ba/b[height<=1080]/bv*+ba/b url=https://www.youtube.com/watch?v=pHM9PiCXQ2s
+[ts:1798031383] [INFO] [video_button] İndirme başarılı (video): https://www.youtube.com/watch?v=pHM9PiCXQ2s
+[ts:1798032795] [INFO] Bazen De Video v1.12.2 başlatıldı.
+[ts:1798101254] [INFO] Bazen De Video v1.12.2 başlatıldı.
+[ts:1798269055] [INFO] Şipşak v1.12.32 başlatıldı.
+[ts:1798269057] [INFO] GitHub sürüm kontrolü: mevcut=1.12.32 son=1.12.32 yeni_var=false
+[ts:1798269059] [INFO] Pencere sistem tepsisine gizlendi.
+[ts:1798279407] [INFO] Şipşak v1.12.32 başlatıldı.
+[ts:1798279409] [INFO] GitHub sürüm kontrolü: mevcut=1.12.32 son=1.12.38 yeni_var=true
+[ts:1798279519] [INFO] Güncelleme indiriliyor: https://github.com/Kenishii0/Sipsak/releases/download/v1.12.38/Sipsak-win-Setup.exe
+[ts:1798279539] [INFO] Şipşak v1.12.38 başlatıldı.
+[ts:1798279542] [INFO] Velopack kontrolü: uygulama güncel (v1.12.38).
+[ts:1798289684] [INFO] Eklenti buton stili güncellendi: Kayan
+[ts:1798289926] [INFO] [video_button] (#1) İndirme başlatıldı: format=video quality=1080 fps=best trim=None-None sub=none:(auto=false) ffmpeg=true deno=false cookies=false fmt=-S res:1080,vcodec:h264,fps,acodec:aac,ext:mp4:m4a -f bv*[vcodec!=none]+ba/b[vcodec!=none]/bv*[vcodec!=none] url=https://aloisia-2.cfd/file/tau-video/e2a60adf-06eb-4517-af20-a311ab48c0c1.mp4
+[ts:1798289931] [ERROR] [video_button] (#1) İndirme hatası (https://aloisia-2.cfd/file/tau-video/e2a60adf-06eb-4517-af20-a311ab48c0c1.mp4): ERROR: [generic] e2a60adf-06eb-4517-af20-a311ab48c0c1: Requested format is not available. Use --list-formats for a list of available formats
+[ts:1798290004] [INFO] Eklenti buton stili güncellendi: Klasik
+[ts:1798290006] [INFO] Eklenti buton stili güncellendi: Kayan
+[ts:1798290058] [INFO] Eklenti buton stili güncellendi: Klasik
+[ts:1798290087] [INFO] Eklenti buton stili güncellendi: Kayan
+[ts:1798290163] [INFO] Pencere sistem tepsisine gizlendi.
+[ts:1798454703] [INFO] Şipşak v1.12.41 başlatıldı.
+[ts:1798454705] [WARN] Velopack kurulumu algılanmadı: This application is not properly installed: Could not auto-locate app manifest
+[ts:1798454714] [INFO] Eklenti kurulum rehberi durumu güncellendi: tamamlandı
+[ts:1798456170] [INFO] Pencere sistem tepsisine gizlendi.
+[ts:1798456258] [INFO] Şipşak v1.12.41 başlatıldı.
+[ts:1798456260] [WARN] Velopack kurulumu algılanmadı: This application is not properly installed: Could not auto-locate app manifest
+[ts:1798456292] [INFO] Pencere sistem tepsisine gizlendi.
+
+===== FIREFOX PROFIL KONTROLU =====
+Firefox Profiles klasoru var mi: False
+
+===== yt-dlp --js-runtimes node TEST =====
+2026.12.12
+
+===== main.rs HATA/ELSE BLOGU (4035-4135) =====
+ 4035:                                                 source,
+ 4036:                                                 job_id,
+ 4037:                                                 new_path.display()
+ 4038:                                             ),
+ 4039:                                         );
+ 4040:                                         if has_trim {
+ 4041:                                             extra_notes.push("kırpıldı".to_string());
+ 4042:                                         }
+ 4043:                                         if !video_ok {
+ 4044:                                             extra_notes.push(format!("{} → H.264", meta.vcodec));
+ 4045:                                         } else if !audio_ok {
+ 4046:                                             extra_notes.push(format!(
+ 4047:                                                 "ses {} → AAC",
+ 4048:                                                 meta.acodec.as_deref().unwrap_or("?")
+ 4049:                                             ));
+ 4050:                                         } else if !ext_ok {
+ 4051:                                             extra_notes.push("MP4 kapsayıcı".to_string());
+ 4052:                                         }
+ 4053:                                     }
+ 4054:                                     Err(e) if e == "İptal edildi." => return Err(e),
+ 4055:                                     Err(e) => {
+ 4056:                                         append_log("WARN", &format!("[{}] (#{}) {}", source, job_id, e));
+ 4057:                                         if has_trim {
+ 4058:                                             return Err(e);
+ 4059:                                         }
+ 4060:                                         extra_notes.push(format!(
+ 4061:                                             "kodek: {} — siyah açılırsa VLC ile aç",
+ 4062:                                             meta.vcodec
+ 4063:                                         ));
+ 4064:                                     }
+ 4065:                                 }
+ 4066:                             } else {
+ 4067:                                 extra_notes.push(format!(
+ 4068:                                     "kodek: {} {}p — görüntü gelmezse 1080p seç veya VLC ile aç",
+ 4069:                                     meta.vcodec, short_side
+ 4070:                                 ));
+ 4071:                             }
+ 4072:                         }
+ 4073:                     }
+ 4074:                     None => {
+ 4075:                         if has_trim && has_ffmpeg {
+ 4076:                             match transcode_or_trim_video(
+ 4077:                                 app,
+ 4078:                                 bridge,
+ 4079:                                 queue,
+ 4080:                                 job_id,
+ 4081:                                 &ffmpeg_path,
+ 4082:                                 downloaded_path,
+ 4083:                                 false,
+ 4084:                                 false,
+ 4085:                                 true,
+ 4086:                                 false,
+ 4087:                                 trim_start,
+ 4088:                                 trim_end,
+ 4089:                             ) {
+ 4090:                                 Ok(new_path) => {
+ 4091:                                     history_final_path = Some(new_path);
+ 4092:                                     extra_notes.push("kırpıldı".to_string());
+ 4093:                                 }
+ 4094:                                 Err(e) => return Err(e),
+ 4095:                             }
+ 4096:                         }
+ 4097:                     }
+ 4098:                 }
+ 4099:             }
+ 4100:         }
+ 4101: 
+ 4102:         let label = if fmt_norm == "audio" {
+ 4103:             "Ses (MP3)"
+ 4104:         } else {
+ 4105:             "Video (MP4)"
+ 4106:         };
+ 4107:         let suffix = if extra_notes.is_empty() {
+ 4108:             String::new()
+ 4109:         } else {
+ 4110:             format!(" ({})", extra_notes.join(", "))
+ 4111:         };
+ 4112:         if let Some(ref saved_path) = history_final_path {
+ 4113:             if saved_path.is_file() {
+ 4114:                 let rec_kind = if fmt_norm == "audio" { "audio" } else { "video" };
+ 4115:                 record_download_history(saved_path, rec_kind, &opts.title, &url, source);
+ 4116:             } else {
+ 4117:                 append_log("WARN", &format!("[{}] (#{}) Geçmişe kaydedilecek dosya bulunamadı: {}", source, job_id, saved_path.display()));
+ 4118:             }
+ 4119:         } else {
+ 4120:             append_log("WARN", &format!("[{}] (#{}) Geçmişe kaydedilecek dosya yolu tespit edilemedi.", source, job_id));
+ 4121:         }
+ 4122:         let ok_msg = format!("{} indirildi!{} Klasör: {}", label, suffix, out_dir.display());
+ 4123:         append_log("INFO", &format!("[{}] (#{}) İndirme başarılı ({}): {}", source, job_id, fmt_norm, url));
+ 4124:         emit_progress(app, "download", "Tamamlandı!", 100.0, "-", "0s");
+ 4125:         Ok(ok_msg)
+ 4126:     } else {
+ 4127:         let _ = fs::remove_file(&temp_gif_src);
+ 4128:         let err_msg = if err_text.trim().is_empty() {
+ 4129:             "İndirme başarısız oldu.".to_string()
+ 4130:         } else {
+ 4131:             err_text
+ 4132:         };
+ 4133:         append_log(
+ 4134:             "ERROR",
+ 4135:             &format!("[{}] (#{}) İndirme hatası ({}): {}", source, job_id, url, err_msg.trim()),

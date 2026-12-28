@@ -1,0 +1,1672 @@
+===== main.rs toplam satir: 7073 =====
+
+----- Satir 719 - 740 -----
+  719: #[tauri::command]
+  720: fn quit_app(app: AppHandle, exit_flag: State<'_, SharedExitFlag>) {
+  721:     exit_flag.store(true, Ordering::SeqCst);
+  722:     app.exit(0);
+  723: }
+  724: 
+  725: fn app_bin_dir() -> PathBuf {
+  726:     app_data_dir().join("bin")
+  727: }
+  728: 
+  729: fn find_cookies_file() -> Option<PathBuf> {
+  730:     let cand = app_data_dir().join("cookies.txt");
+  731:     if cand
+  732:         .metadata()
+  733:         .map(|m| m.is_file() && m.len() > 0)
+  734:         .unwrap_or(false)
+  735:     {
+  736:         Some(cand)
+  737:     } else {
+  738:         None
+  739:     }
+  740: }
+
+----- Satir 774 - 812 -----
+  774:         level,
+  775:         msg.replace('\r', " ").replace('\n', " | ")
+  776:     );
+  777:     if let Ok(mut f) = fs::OpenOptions::new().create(true).append(true).open(&path) {
+  778:         let _ = f.write_all(line.as_bytes());
+  779:     }
+  780: }
+  781: 
+  782: fn find_tool_dir() -> Option<PathBuf> {
+  783:     let local_bin = app_bin_dir();
+  784:     if local_bin.join("yt-dlp.exe").exists()
+  785:         && local_bin.join("ffmpeg.exe").exists()
+  786:         && local_bin.join("ffprobe.exe").exists()
+  787:     {
+  788:         return Some(local_bin);
+  789:     }
+  790: 
+  791:     for d in bundled_bin_dirs() {
+  792:         if d.join("yt-dlp.exe").exists() {
+  793:             return Some(d);
+  794:         }
+  795:     }
+  796: 
+  797:     if local_bin.join("yt-dlp.exe").exists() {
+  798:         return Some(local_bin);
+  799:     }
+  800: 
+  801:     let server_dir = PathBuf::from(r"C:\video_indirici");
+  802:     if server_dir.join("yt-dlp.exe").exists() {
+  803:         return Some(server_dir);
+  804:     }
+  805:     None
+  806: }
+  807: 
+  808: fn find_deno_path(tool_dir: &Path) -> Option<PathBuf> {
+  809:     let direct = tool_dir.join("deno.exe");
+  810:     if direct.exists() {
+  811:         return Some(direct);
+  812:     }
+
+----- Satir 956 - 976 -----
+  956: 
+  957:     if let (Some(st), Some(en)) = (start, end) {
+  958:         if en <= st {
+  959:             return Err("Kırpma bitiş zamanı başlangıçtan büyük olmalı.".to_string());
+  960:         }
+  961:     }
+  962: 
+  963:     Ok((start, end))
+  964: }
+  965: 
+  966: fn format_ffmpeg_secs(secs: f64) -> String {
+  967:     format!("{:.3}", secs.max(0.0))
+  968: }
+  969: 
+  970: fn sanitize_sub_lang(raw: &str) -> String {
+  971:     raw.trim()
+  972:         .chars()
+  973:         .filter(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '.' | ','))
+  974:         .collect::<String>()
+  975:         .trim_matches(',')
+  976:         .to_string()
+
+----- Satir 999 - 1019 -----
+  999: }
+ 1000: 
+ 1001: fn is_audio_ext_path(path: &Path) -> bool {
+ 1002:     let ext = path
+ 1003:         .extension()
+ 1004:         .and_then(|s| s.to_str())
+ 1005:         .unwrap_or("")
+ 1006:         .to_ascii_lowercase();
+ 1007:     matches!(
+ 1008:         ext.as_str(),
+ 1009:         "m4a" | "mp3" | "opus" | "ogg" | "aac" | "wav" | "flac"
+ 1010:     )
+ 1011: }
+ 1012: 
+ 1013: fn is_subtitle_or_meta_ext(path: &Path) -> bool {
+ 1014:     let ext = path
+ 1015:         .extension()
+ 1016:         .and_then(|s| s.to_str())
+ 1017:         .unwrap_or("")
+ 1018:         .to_ascii_lowercase();
+ 1019:     matches!(
+
+----- Satir 1316 - 1382 -----
+ 1316:     if trimmed.len() <= max_bytes {
+ 1317:         return trimmed;
+ 1318:     }
+ 1319:     let mut idx = trimmed.len() - max_bytes;
+ 1320:     while idx < trimmed.len() && !trimmed.is_char_boundary(idx) {
+ 1321:         idx += 1;
+ 1322:     }
+ 1323:     &trimmed[idx..]
+ 1324: }
+ 1325: 
+ 1326: fn run_ffmpeg_cancellable(
+ 1327:     mut cmd: Command,
+ 1328:     queue: &SharedQueue,
+ 1329:     job_id: u64,
+ 1330: ) -> Result<(bool, String), String> {
+ 1331:     if is_job_cancelled(queue, job_id) {
+ 1332:         return Err("İptal edildi.".to_string());
+ 1333:     }
+ 1334: 
+ 1335:     cmd.stdout(Stdio::null()).stderr(Stdio::piped());
+ 1336:     let mut child = cmd
+ 1337:         .spawn()
+ 1338:         .map_err(|e| format!("ffmpeg başlatılamadı: {}", e))?;
+ 1339: 
+ 1340:     let stderr = child.stderr.take();
+ 1341:     let err_handle = std::thread::spawn(move || {
+ 1342:         let mut buf = String::new();
+ 1343:         if let Some(e) = stderr {
+ 1344:             let _ = BufReader::new(e).read_to_string(&mut buf);
+ 1345:         }
+ 1346:         buf
+ 1347:     });
+ 1348: 
+ 1349:     let pid = child.id();
+ 1350:     if set_active_pid(queue, job_id, Some(pid)) {
+ 1351:         kill_process_tree(pid);
+ 1352:     }
+ 1353: 
+ 1354:     let status = child
+ 1355:         .wait()
+ 1356:         .map_err(|e| format!("ffmpeg beklenirken hata: {}", e))?;
+ 1357:     let _ = set_active_pid(queue, job_id, None);
+ 1358:     let stderr_text = err_handle.join().unwrap_or_default();
+ 1359: 
+ 1360:     if is_job_cancelled(queue, job_id) {
+ 1361:         return Err("İptal edildi.".to_string());
+ 1362:     }
+ 1363: 
+ 1364:     Ok((status.success(), stderr_text))
+ 1365: }
+ 1366: 
+ 1367: fn transcode_or_trim_video(
+ 1368:     app: &AppHandle,
+ 1369:     bridge: &SharedBridgeStatus,
+ 1370:     queue: &SharedQueue,
+ 1371:     job_id: u64,
+ 1372:     ffmpeg_path: &Path,
+ 1373:     input_path: &Path,
+ 1374:     copy_video: bool,
+ 1375:     copy_audio: bool,
+ 1376:     has_audio: bool,
+ 1377:     has_subs: bool,
+ 1378:     trim_start: Option<f64>,
+ 1379:     trim_end: Option<f64>,
+ 1380: ) -> Result<PathBuf, String> {
+ 1381:     let parent = input_path.parent().unwrap_or_else(|| Path::new("."));
+ 1382:     let stem = input_path
+
+----- Satir 1386 - 1406 -----
+ 1386:     let tmp_out = parent.join(format!("{}_bdv_tmp.mp4", stem));
+ 1387:     let final_out = parent.join(format!("{}.mp4", stem));
+ 1388:     let bak = parent.join(format!("{}_orig_bak", stem));
+ 1389:     let has_trim = trim_start.is_some() || trim_end.is_some();
+ 1390: 
+ 1391:     let do_copy_video = copy_video && !has_trim;
+ 1392:     let do_copy_audio = copy_audio && !has_trim;
+ 1393:     let primary_backend = if do_copy_video {
+ 1394:         gpu_encode::GpuBackend::Cpu
+ 1395:     } else {
+ 1396:         gpu_encode::detect_gpu_backend(ffmpeg_path, false)
+ 1397:     };
+ 1398: 
+ 1399:     let stage_text = if has_trim && !copy_video {
+ 1400:         if primary_backend != gpu_encode::GpuBackend::Cpu {
+ 1401:             format!("Kırpılıyor ve H.264'e çevriliyor ({})...", primary_backend.label())
+ 1402:         } else {
+ 1403:             "Kırpılıyor ve H.264'e çevriliyor...".to_string()
+ 1404:         }
+ 1405:     } else if has_trim {
+ 1406:         if primary_backend != gpu_encode::GpuBackend::Cpu {
+
+----- Satir 1416 - 1460 -----
+ 1416:         }
+ 1417:     } else if has_audio && !copy_audio {
+ 1418:         "Ses AAC'ye çevriliyor...".to_string()
+ 1419:     } else {
+ 1420:         "MP4 kapsayıcıya alınıyor...".to_string()
+ 1421:     };
+ 1422: 
+ 1423:     update_job_progress(app, bridge, queue, job_id, &stage_text, 97.0, "-", "-", true);
+ 1424: 
+ 1425:     let run_once = |backend: gpu_encode::GpuBackend| -> Result<(bool, String), String> {
+ 1426:         let mut cmd = silent_cmd(ffmpeg_path);
+ 1427:         cmd.arg("-y");
+ 1428:         if let Some(st) = trim_start {
+ 1429:             cmd.args(["-ss", &format_ffmpeg_secs(st)]);
+ 1430:         }
+ 1431:         cmd.arg("-i").arg(input_path);
+ 1432:         if let Some(en) = trim_end {
+ 1433:             let dur = match trim_start {
+ 1434:                 Some(st) => (en - st).max(0.1),
+ 1435:                 None => en.max(0.1),
+ 1436:             };
+ 1437:             cmd.args(["-t", &format_ffmpeg_secs(dur)]);
+ 1438:         }
+ 1439: 
+ 1440:         cmd.args(["-map", "0:v:0", "-map", "0:a:0?"]);
+ 1441:         if has_subs {
+ 1442:             cmd.args(["-map", "0:s?"]);
+ 1443:         }
+ 1444: 
+ 1445:         if do_copy_video {
+ 1446:             cmd.args(["-c:v", "copy"]);
+ 1447:         } else if backend == gpu_encode::GpuBackend::Cpu {
+ 1448:             cmd.args([
+ 1449:                 "-c:v",
+ 1450:                 "libx264",
+ 1451:                 "-preset",
+ 1452:                 "veryfast",
+ 1453:                 "-crf",
+ 1454:                 "21",
+ 1455:                 "-pix_fmt",
+ 1456:                 "yuv420p",
+ 1457:                 "-profile:v",
+ 1458:                 "high",
+ 1459:                 "-vf",
+ 1460:                 "scale=trunc(iw/2)*2:trunc(ih/2)*2",
+
+----- Satir 1471 - 1491 -----
+ 1471:             } else {
+ 1472:                 cmd.args(["-c:a", "aac", "-b:a", "192k"]);
+ 1473:             }
+ 1474:         }
+ 1475: 
+ 1476:         if has_subs {
+ 1477:             cmd.args(["-c:s", "mov_text"]);
+ 1478:         }
+ 1479: 
+ 1480:         cmd.args(["-movflags", "+faststart"]).arg(&tmp_out);
+ 1481:         run_ffmpeg_cancellable(cmd, queue, job_id)
+ 1482:     };
+ 1483: 
+ 1484:     let (mut ok, mut err_raw) = match run_once(primary_backend) {
+ 1485:         Ok(res) => res,
+ 1486:         Err(e) => {
+ 1487:             let _ = fs::remove_file(&tmp_out);
+ 1488:             return Err(e);
+ 1489:         }
+ 1490:     };
+ 1491: 
+
+----- Satir 1554 - 1574 -----
+ 1554:             Err(format!("İşlenen dosya taşınamadı: {}", e))
+ 1555:         }
+ 1556:     }
+ 1557: }
+ 1558: 
+ 1559: fn trim_audio_file(
+ 1560:     app: &AppHandle,
+ 1561:     bridge: &SharedBridgeStatus,
+ 1562:     queue: &SharedQueue,
+ 1563:     job_id: u64,
+ 1564:     ffmpeg_path: &Path,
+ 1565:     input_path: &Path,
+ 1566:     bitrate: &str,
+ 1567:     trim_start: Option<f64>,
+ 1568:     trim_end: Option<f64>,
+ 1569: ) -> Result<PathBuf, String> {
+ 1570:     let parent = input_path.parent().unwrap_or_else(|| Path::new("."));
+ 1571:     let stem = input_path
+ 1572:         .file_stem()
+ 1573:         .map(|s| s.to_string_lossy().to_string())
+ 1574:         .unwrap_or_else(|| "Sipsak".to_string());
+
+----- Satir 1580 - 1616 -----
+ 1580:         bridge,
+ 1581:         queue,
+ 1582:         job_id,
+ 1583:         "Ses kırpılıyor...",
+ 1584:         97.0,
+ 1585:         "-",
+ 1586:         "-",
+ 1587:         true,
+ 1588:     );
+ 1589: 
+ 1590:     let mut cmd = silent_cmd(ffmpeg_path);
+ 1591:     cmd.arg("-y");
+ 1592:     if let Some(st) = trim_start {
+ 1593:         cmd.args(["-ss", &format_ffmpeg_secs(st)]);
+ 1594:     }
+ 1595:     cmd.arg("-i").arg(input_path);
+ 1596:     if let Some(en) = trim_end {
+ 1597:         let dur = match trim_start {
+ 1598:             Some(st) => (en - st).max(0.1),
+ 1599:             None => en.max(0.1),
+ 1600:         };
+ 1601:         cmd.args(["-t", &format_ffmpeg_secs(dur)]);
+ 1602:     }
+ 1603:     cmd.args(["-vn", "-c:a", "libmp3lame", "-b:a", bitrate])
+ 1604:         .arg(&tmp_out);
+ 1605: 
+ 1606:     let (ok, err_raw) = match run_ffmpeg_cancellable(cmd, queue, job_id) {
+ 1607:         Ok(res) => res,
+ 1608:         Err(e) => {
+ 1609:             let _ = fs::remove_file(&tmp_out);
+ 1610:             return Err(e);
+ 1611:         }
+ 1612:     };
+ 1613: 
+ 1614:     let ok_size = tmp_out.metadata().map(|m| m.len() > 0).unwrap_or(false);
+ 1615:     if !ok || !ok_size {
+ 1616:         let _ = fs::remove_file(&tmp_out);
+
+----- Satir 1874 - 1898 -----
+ 1874: fn compress_video_after_download(
+ 1875:     app: &AppHandle,
+ 1876:     bridge: &SharedBridgeStatus,
+ 1877:     queue: &SharedQueue,
+ 1878:     job_id: u64,
+ 1879:     input_path: &Path,
+ 1880:     preset: &str,
+ 1881:     target_mb: u32,
+ 1882:     codec: &str,
+ 1883: ) -> Result<(PathBuf, String), String> {
+ 1884:     let tool_dir = find_tool_dir().ok_or_else(|| "ffmpeg/ffprobe bulunamadı.".to_string())?;
+ 1885:     let ffmpeg_path = tool_dir.join("ffmpeg.exe");
+ 1886:     let ffprobe_path = tool_dir.join("ffprobe.exe");
+ 1887:     if !ffmpeg_path.exists() {
+ 1888:         return Err("ffmpeg.exe bulunamadı.".to_string());
+ 1889:     }
+ 1890: 
+ 1891:     let orig_bytes = fs::metadata(input_path)
+ 1892:         .map_err(|e| format!("Dosya bilgisi okunamadı: {}", e))?
+ 1893:         .len();
+ 1894:     if orig_bytes == 0 {
+ 1895:         return Err("İndirilen video dosyası boş.".to_string());
+ 1896:     }
+ 1897: 
+ 1898:     let preset_norm = normalize_compress_preset(Some(preset));
+
+----- Satir 1908 - 1928 -----
+ 1908:     let ts = now_secs();
+ 1909:     let tmp_out = parent.join(format!("{}_cmp_tmp_{}.mp4", stem, ts));
+ 1910:     let bak = parent.join(format!("{}_cmp_bak_{}", stem, ts));
+ 1911:     let probed_meta = probe_video_meta(&ffprobe_path, input_path).unwrap_or_default();
+ 1912:     let has_audio = probed_meta.acodec.is_some() || probe_has_audio_stream(&ffprobe_path, input_path);
+ 1913:     let orig_mb = (orig_bytes as f64) / (1024.0 * 1024.0);
+ 1914:     let mut adj_notes: Vec<String> = Vec::new();
+ 1915:     if use_h265 {
+ 1916:         adj_notes.push("H.265".to_string());
+ 1917:     }
+ 1918:     let gpu_backend = gpu_encode::detect_gpu_backend(&ffmpeg_path, use_h265);
+ 1919:     let mut used_backend = gpu_backend;
+ 1920: 
+ 1921:     if preset_norm == "target_mb" {
+ 1922:         let target_bytes = (mb_norm as u64).saturating_mul(1024 * 1024);
+ 1923:         if orig_bytes <= target_bytes {
+ 1924:             return Ok((
+ 1925:                 input_path.to_path_buf(),
+ 1926:                 format!("Sıkıştırma gerekmedi ({:.1} MB ≤ {} MB)", orig_mb, mb_norm),
+ 1927:             ));
+ 1928:         }
+
+----- Satir 1982 - 2091 -----
+ 1982:                 app,
+ 1983:                 bridge,
+ 1984:                 queue,
+ 1985:                 job_id,
+ 1986:                 &format!("Sıkıştırılıyor ({} MB {} • CPU 1/2)...", mb_norm, codec_label),
+ 1987:                 98.0,
+ 1988:                 "-",
+ 1989:                 "-",
+ 1990:                 true,
+ 1991:             );
+ 1992:             let mut p1 = silent_cmd(&ffmpeg_path);
+ 1993:             p1.arg("-y").arg("-i").arg(input_path).args(["-map", "0:v:0"]);
+ 1994:             if use_h265 {
+ 1995:                 let x265_p1 = format!("pass=1:stats={}:log-level=error", pass_log_str.replace('\\', "/").replace(':', "\\:"));
+ 1996:                 p1.args([
+ 1997:                     "-c:v", "libx265",
+ 1998:                     "-preset", enc_preset,
+ 1999:                     "-b:v", &format!("{}k", video_kbps),
+ 2000:                     "-maxrate", &format!("{}k", maxrate_kbps),
+ 2001:                     "-bufsize", &format!("{}k", bufsize_kbps),
+ 2002:                     "-x265-params", &x265_p1,
+ 2003:                     "-pix_fmt", "yuv420p",
+ 2004:                     "-vf", &vf_filter,
+ 2005:                 ]);
+ 2006:             } else {
+ 2007:                 p1.args([
+ 2008:                     "-c:v", "libx264",
+ 2009:                     "-preset", enc_preset,
+ 2010:                     "-b:v", &format!("{}k", video_kbps),
+ 2011:                     "-maxrate", &format!("{}k", maxrate_kbps),
+ 2012:                     "-bufsize", &format!("{}k", bufsize_kbps),
+ 2013:                     "-pix_fmt", "yuv420p",
+ 2014:                     "-vf", &vf_filter,
+ 2015:                     "-pass", "1",
+ 2016:                     "-passlogfile", &pass_log_str,
+ 2017:                 ]);
+ 2018:             }
+ 2019:             if let Some(fc) = fps_cap {
+ 2020:                 p1.args(["-r", &fc.to_string()]);
+ 2021:             }
+ 2022:             p1.args(["-an", "-f", "null", "NUL"]);
+ 2023:             let (ok1, err1) = match run_ffmpeg_cancellable(p1, queue, job_id) {
+ 2024:                 Ok(r) => r,
+ 2025:                 Err(e) => {
+ 2026:                     cleanup_pass();
+ 2027:                     return Err(e);
+ 2028:                 }
+ 2029:             };
+ 2030:             if !ok1 {
+ 2031:                 cleanup_pass();
+ 2032:                 return Err(format!("1. geçiş hatası: {}", tail_utf8(&err1, 240)));
+ 2033:             }
+ 2034: 
+ 2035:             update_job_progress(
+ 2036:                 app,
+ 2037:                 bridge,
+ 2038:                 queue,
+ 2039:                 job_id,
+ 2040:                 &format!("Sıkıştırılıyor ({} MB {} • CPU 2/2)...", mb_norm, codec_label),
+ 2041:                 99.0,
+ 2042:                 "-",
+ 2043:                 "-",
+ 2044:                 true,
+ 2045:             );
+ 2046:             let mut p2 = silent_cmd(&ffmpeg_path);
+ 2047:             p2.arg("-y").arg("-i").arg(input_path).args(["-map", "0:v:0", "-map", "0:a:0?"]);
+ 2048:             if use_h265 {
+ 2049:                 let x265_p2 = format!("pass=2:stats={}:log-level=error", pass_log_str.replace('\\', "/").replace(':', "\\:"));
+ 2050:                 p2.args([
+ 2051:                     "-c:v", "libx265",
+ 2052:                     "-tag:v", "hvc1",
+ 2053:                     "-preset", enc_preset,
+ 2054:                     "-b:v", &format!("{}k", video_kbps),
+ 2055:                     "-maxrate", &format!("{}k", maxrate_kbps),
+ 2056:                     "-bufsize", &format!("{}k", bufsize_kbps),
+ 2057:                     "-x265-params", &x265_p2,
+ 2058:                     "-pix_fmt", "yuv420p",
+ 2059:                     "-vf", &vf_filter,
+ 2060:                 ]);
+ 2061:             } else {
+ 2062:                 p2.args([
+ 2063:                     "-c:v", "libx264",
+ 2064:                     "-preset", enc_preset,
+ 2065:                     "-b:v", &format!("{}k", video_kbps),
+ 2066:                     "-maxrate", &format!("{}k", maxrate_kbps),
+ 2067:                     "-bufsize", &format!("{}k", bufsize_kbps),
+ 2068:                     "-pix_fmt", "yuv420p",
+ 2069:                     "-vf", &vf_filter,
+ 2070:                     "-pass", "2",
+ 2071:                     "-passlogfile", &pass_log_str,
+ 2072:                 ]);
+ 2073:             }
+ 2074:             if let Some(fc) = fps_cap {
+ 2075:                 p2.args(["-r", &fc.to_string()]);
+ 2076:             }
+ 2077:             if has_audio {
+ 2078:                 p2.args(["-c:a", "aac", "-b:a", &format!("{}k", audio_kbps)]);
+ 2079:             }
+ 2080:             p2.args(["-movflags", "+faststart"]).arg(&tmp_out);
+ 2081:             let (ok2, err2) = match run_ffmpeg_cancellable(p2, queue, job_id) {
+ 2082:                 Ok(r) => r,
+ 2083:                 Err(e) => {
+ 2084:                     cleanup_pass();
+ 2085:                     let _ = fs::remove_file(&tmp_out);
+ 2086:                     return Err(e);
+ 2087:                 }
+ 2088:             };
+ 2089:             cleanup_pass();
+ 2090:             if !ok2 || !tmp_out.exists() {
+ 2091:                 let _ = fs::remove_file(&tmp_out);
+
+----- Satir 2099 - 2131 -----
+ 2099:                 app,
+ 2100:                 bridge,
+ 2101:                 queue,
+ 2102:                 job_id,
+ 2103:                 &format!("Sıkıştırılıyor ({} MB {} • {})...", mb_norm, codec_label, gpu_backend.label()),
+ 2104:                 98.0,
+ 2105:                 "-",
+ 2106:                 "-",
+ 2107:                 true,
+ 2108:             );
+ 2109:             let mut gcmd = silent_cmd(&ffmpeg_path);
+ 2110:             gcmd.arg("-y").arg("-i").arg(input_path).args(["-map", "0:v:0", "-map", "0:a:0?"]);
+ 2111:             let enc_args = gpu_encode::build_video_encoder_args(gpu_backend, use_h265, 28, Some(video_kbps));
+ 2112:             gcmd.args(&enc_args);
+ 2113:             gcmd.args(["-vf", &vf_filter]);
+ 2114:             if let Some(fc) = fps_cap {
+ 2115:                 gcmd.args(["-r", &fc.to_string()]);
+ 2116:             }
+ 2117:             if has_audio {
+ 2118:                 gcmd.args(["-c:a", "aac", "-b:a", &format!("{}k", audio_kbps)]);
+ 2119:             }
+ 2120:             gcmd.args(["-movflags", "+faststart"]).arg(&tmp_out);
+ 2121:             let (gok, gerr) = match run_ffmpeg_cancellable(gcmd, queue, job_id) {
+ 2122:                 Ok(r) => r,
+ 2123:                 Err(e) => {
+ 2124:                     let _ = fs::remove_file(&tmp_out);
+ 2125:                     return Err(e);
+ 2126:                 }
+ 2127:             };
+ 2128:             let gok_size = tmp_out.metadata().map(|m| m.len() > 0).unwrap_or(false);
+ 2129:             if !gok || !gok_size {
+ 2130:                 let _ = fs::remove_file(&tmp_out);
+ 2131:                 append_log(
+
+----- Satir 2165 - 2211 -----
+ 2165:                 app,
+ 2166:                 bridge,
+ 2167:                 queue,
+ 2168:                 job_id,
+ 2169:                 &format!("Video sıkıştırılıyor ({} CRF {} • CPU)...", codec_label, crf),
+ 2170:                 98.0,
+ 2171:                 "-",
+ 2172:                 "-",
+ 2173:                 true,
+ 2174:             );
+ 2175:             let mut cmd = silent_cmd(&ffmpeg_path);
+ 2176:             cmd.arg("-y").arg("-i").arg(input_path).args(["-map", "0:v:0", "-map", "0:a:0?"]);
+ 2177:             if use_h265 {
+ 2178:                 cmd.args([
+ 2179:                     "-c:v", "libx265",
+ 2180:                     "-tag:v", "hvc1",
+ 2181:                     "-preset", "medium",
+ 2182:                     "-crf", crf,
+ 2183:                     "-x265-params", "log-level=error",
+ 2184:                     "-pix_fmt", "yuv420p",
+ 2185:                     "-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2",
+ 2186:                 ]);
+ 2187:             } else {
+ 2188:                 cmd.args([
+ 2189:                     "-c:v", "libx264",
+ 2190:                     "-preset", "medium",
+ 2191:                     "-crf", crf,
+ 2192:                     "-pix_fmt", "yuv420p",
+ 2193:                     "-profile:v", "high",
+ 2194:                     "-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2",
+ 2195:                 ]);
+ 2196:             }
+ 2197:             if has_audio {
+ 2198:                 cmd.args(["-c:a", "aac", "-b:a", "128k"]);
+ 2199:             }
+ 2200:             cmd.args(["-movflags", "+faststart"]).arg(&tmp_out);
+ 2201:             let (ok, err_raw) = match run_ffmpeg_cancellable(cmd, queue, job_id) {
+ 2202:                 Ok(r) => r,
+ 2203:                 Err(e) => {
+ 2204:                     let _ = fs::remove_file(&tmp_out);
+ 2205:                     return Err(e);
+ 2206:                 }
+ 2207:             };
+ 2208:             if !ok || !tmp_out.exists() {
+ 2209:                 let _ = fs::remove_file(&tmp_out);
+ 2210:                 return Err(format!("Sıkıştırma hatası: {}", tail_utf8(&err_raw, 240)));
+ 2211:             }
+
+----- Satir 2218 - 2247 -----
+ 2218:                 app,
+ 2219:                 bridge,
+ 2220:                 queue,
+ 2221:                 job_id,
+ 2222:                 &format!("Video sıkıştırılıyor ({} CQ {} • {})...", codec_label, cq_val, gpu_backend.label()),
+ 2223:                 98.0,
+ 2224:                 "-",
+ 2225:                 "-",
+ 2226:                 true,
+ 2227:             );
+ 2228:             let mut gcmd = silent_cmd(&ffmpeg_path);
+ 2229:             gcmd.arg("-y").arg("-i").arg(input_path).args(["-map", "0:v:0", "-map", "0:a:0?"]);
+ 2230:             let enc_args = gpu_encode::build_video_encoder_args(gpu_backend, use_h265, crf_num, None);
+ 2231:             gcmd.args(&enc_args);
+ 2232:             gcmd.args(["-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2"]);
+ 2233:             if has_audio {
+ 2234:                 gcmd.args(["-c:a", "aac", "-b:a", "128k"]);
+ 2235:             }
+ 2236:             gcmd.args(["-movflags", "+faststart"]).arg(&tmp_out);
+ 2237:             let (gok, gerr) = match run_ffmpeg_cancellable(gcmd, queue, job_id) {
+ 2238:                 Ok(r) => r,
+ 2239:                 Err(e) => {
+ 2240:                     let _ = fs::remove_file(&tmp_out);
+ 2241:                     return Err(e);
+ 2242:                 }
+ 2243:             };
+ 2244:             let gok_size = tmp_out.metadata().map(|m| m.len() > 0).unwrap_or(false);
+ 2245:             if !gok || !gok_size {
+ 2246:                 let _ = fs::remove_file(&tmp_out);
+ 2247:                 append_log(
+
+----- Satir 2300 - 2328 -----
+ 2300:         Err(e) => {
+ 2301:             let _ = fs::remove_file(&tmp_out);
+ 2302:             if bak.exists() && !final_out.exists() {
+ 2303:                 let _ = fs::rename(&bak, &final_out);
+ 2304:             }
+ 2305:             Err(format!("Sıkıştırılan dosya kaydedilemedi: {}", e))
+ 2306:         }
+ 2307:     }
+ 2308: }
+ 2309: 
+ 2310: fn run_download_local(
+ 2311:     app: &AppHandle,
+ 2312:     bridge: &SharedBridgeStatus,
+ 2313:     queue: &SharedQueue,
+ 2314:     job_id: u64,
+ 2315:     opts: &DownloadOptions,
+ 2316: ) -> Result<String, String> {
+ 2317:     let started_at = std::time::SystemTime::now();
+ 2318:     let msg = run_download_local_inner(app, bridge, queue, job_id, opts)?;
+ 2319:     if opts.compress_enabled && normalize_format(&opts.format) == "video" {
+ 2320:         let target_path = extract_video_path_from_msg(&msg)
+ 2321:             .or_else(|| find_newest_video_since(&downloads_dir(), started_at));
+ 2322:         match target_path {
+ 2323:             Some(path) => {
+ 2324:                 match compress_video_after_download(
+ 2325:                     app,
+ 2326:                     bridge,
+ 2327:                     queue,
+ 2328:                     job_id,
+
+----- Satir 2910 - 2930 -----
+ 2910:             }
+ 2911:         }
+ 2912:     }
+ 2913:     best.map(|(_, p)| p)
+ 2914: }
+ 2915: 
+ 2916: fn find_best_youtube_audio_match(
+ 2917:     ytdlp_path: &Path,
+ 2918:     tool_dir: &Path,
+ 2919:     deno_opt: Option<&Path>,
+ 2920:     cookies_opt: Option<&Path>,
+ 2921:     meta: &MusicMeta,
+ 2922: ) -> Result<(String, String), String> {
+ 2923:     let first_artist = meta
+ 2924:         .artist
+ 2925:         .split([',', '&'])
+ 2926:         .next()
+ 2927:         .unwrap_or(&meta.artist)
+ 2928:         .trim()
+ 2929:         .to_string();
+ 2930: 
+
+----- Satir 2942 - 2963 -----
+ 2942:         "--dump-json",
+ 2943:         "--flat-playlist",
+ 2944:         "--no-playlist",
+ 2945:         "--no-warnings",
+ 2946:         "--socket-timeout",
+ 2947:         "10",
+ 2948:     ]);
+ 2949:     if let Some(deno_path) = deno_opt {
+ 2950:         cmd.args(["--js-runtimes", &format!("deno:{}", deno_path.display())]);
+ 2951:     }
+ 2952:     if let Some(cookies_path) = cookies_opt {
+ 2953:         cmd.arg("--cookies").arg(cookies_path);
+ 2954:     }
+ 2955:     cmd.arg(format!("ytsearch6:{}", query));
+ 2956: 
+ 2957:     let out = cmd
+ 2958:         .output()
+ 2959:         .map_err(|e| format!("YouTube araması başlatılamadı: {}", e))?;
+ 2960:     if !out.status.success() {
+ 2961:         let err_s = String::from_utf8_lossy(&out.stderr);
+ 2962:         return Err(format!("Şarkı eşleştirilemedi: {}", tail_utf8(&err_s, 220)));
+ 2963:     }
+
+----- Satir 3083 - 3109 -----
+ 3083:     queue: &SharedQueue,
+ 3084:     job_id: u64,
+ 3085:     url: &str,
+ 3086:     opts: &DownloadOptions,
+ 3087: ) -> Result<String, String> {
+ 3088:     use std::io::{BufRead, Read};
+ 3089: 
+ 3090:     let dir = find_tool_dir().ok_or_else(|| {
+ 3091:         "Gerekli araçlar bulunamadı. 'Ayarlar & Kurulum' sekmesinden araçları kur.".to_string()
+ 3092:     })?;
+ 3093:     let ytdlp_path = dir.join("yt-dlp.exe");
+ 3094:     let ffmpeg_path = dir.join("ffmpeg.exe");
+ 3095:     if !ffmpeg_path.is_file() {
+ 3096:         return Err("Müzik dönüştürme ve kapak gömme için ffmpeg.exe gerekli. 'Ayarlar & Kurulum' sekmesinden araçları kur.".to_string());
+ 3097:     }
+ 3098:     let deno_opt = find_deno_path(&dir);
+ 3099:     let cookies_opt = find_cookies_file();
+ 3100: 
+ 3101:     music_set_progress(bridge, queue, job_id, "Bilgi alınıyor", 5.0);
+ 3102: 
+ 3103:     let mut meta = MusicMeta {
+ 3104:         title: opts.title.trim().to_string(),
+ 3105:         artist: opts.music_artist.trim().to_string(),
+ 3106:         album: opts.music_album.trim().to_string(),
+ 3107:         duration_sec: opts.music_duration,
+ 3108:         cover_url: opts.thumbnail.trim().to_string(),
+ 3109:     };
+
+----- Satir 3142 - 3162 -----
+ 3142: 
+ 3143:     if is_job_cancelled(queue, job_id) {
+ 3144:         return Err("İptal edildi.".to_string());
+ 3145:     }
+ 3146: 
+ 3147:     music_set_progress(bridge, queue, job_id, "Eşleştiriliyor", 12.0);
+ 3148:     let (matched_url, matched_title) = find_best_youtube_audio_match(
+ 3149:         &ytdlp_path,
+ 3150:         &dir,
+ 3151:         deno_opt.as_deref(),
+ 3152:         cookies_opt.as_deref(),
+ 3153:         &meta,
+ 3154:     )?;
+ 3155:     append_log(
+ 3156:         "INFO",
+ 3157:         &format!(
+ 3158:             "[{}] Müzik eşleşti: '{}' ({}) -> '{}' ({})",
+ 3159:             opts.source, meta.title, meta.artist, matched_title, matched_url
+ 3160:         ),
+ 3161:     );
+ 3162: 
+
+----- Satir 3179 - 3216 -----
+ 3179:     ycmd.env("PATH", format!("{};{}", dir.display(), old_path));
+ 3180:     ycmd.env("PYTHONIOENCODING", "utf-8");
+ 3181:     ycmd.stdout(Stdio::piped()).stderr(Stdio::piped());
+ 3182:     ycmd.args([
+ 3183:         "--newline",
+ 3184:         "--progress",
+ 3185:         "--no-playlist",
+ 3186:         "--no-warnings",
+ 3187:         "--concurrent-fragments",
+ 3188:         "4",
+ 3189:         "--ffmpeg-location",
+ 3190:         &dir.to_string_lossy(),
+ 3191:         "-f",
+ 3192:         "bestaudio/best",
+ 3193:         "-o",
+ 3194:         &raw_tpl,
+ 3195:     ]);
+ 3196:     if let Some(ref deno_path) = deno_opt {
+ 3197:         ycmd.args(["--js-runtimes", &format!("deno:{}", deno_path.display())]);
+ 3198:     }
+ 3199:     if let Some(ref cookies_path) = cookies_opt {
+ 3200:         ycmd.arg("--cookies").arg(cookies_path);
+ 3201:     }
+ 3202:     ycmd.arg(&matched_url);
+ 3203: 
+ 3204:     let mut child = ycmd
+ 3205:         .spawn()
+ 3206:         .map_err(|e| format!("yt-dlp başlatılamadı: {}", e))?;
+ 3207:     let pid = child.id();
+ 3208:     if set_active_pid(queue, job_id, Some(pid)) {
+ 3209:         kill_process_tree(pid);
+ 3210:     }
+ 3211: 
+ 3212:     let stderr = child.stderr.take();
+ 3213:     let err_handle = std::thread::spawn(move || {
+ 3214:         let mut buf = String::new();
+ 3215:         if let Some(e) = stderr {
+ 3216:             let _ = std::io::BufReader::new(e).read_to_string(&mut buf);
+
+----- Satir 3226 - 3246 -----
+ 3226:             }
+ 3227:             if let Some(p) = parse_ytdlp_percent(&line) {
+ 3228:                 let mapped = 20.0 + (p.clamp(0.0, 100.0) * 0.65);
+ 3229:                 music_set_progress(bridge, queue, job_id, "İndiriliyor", mapped);
+ 3230:             }
+ 3231:         }
+ 3232:     }
+ 3233: 
+ 3234:     let status = child
+ 3235:         .wait()
+ 3236:         .map_err(|e| format!("yt-dlp beklenirken hata: {}", e))?;
+ 3237:     let _ = set_active_pid(queue, job_id, None);
+ 3238:     let stderr_s = err_handle.join().unwrap_or_default();
+ 3239: 
+ 3240:     let raw_file_opt = find_music_raw_file(&temp_dir, &raw_prefix);
+ 3241:     if is_job_cancelled(queue, job_id) {
+ 3242:         if let Some(rf) = raw_file_opt {
+ 3243:             let _ = fs::remove_file(rf);
+ 3244:         }
+ 3245:         return Err("İptal edildi.".to_string());
+ 3246:     }
+
+----- Satir 3274 - 3294 -----
+ 3274:     let _ = fs::create_dir_all(&out_dir);
+ 3275:     let display_stem = if meta.artist.is_empty() {
+ 3276:         meta.title.clone()
+ 3277:     } else {
+ 3278:         format!("{} - {}", meta.artist, meta.title)
+ 3279:     };
+ 3280:     let safe_stem = sanitize_music_filename(&display_stem);
+ 3281:     let final_mp3 = unique_mp3_path(&out_dir, &safe_stem);
+ 3282: 
+ 3283:     let run_encode = |with_cover: bool| -> Result<(bool, String), String> {
+ 3284:         let mut ff = silent_cmd(&ffmpeg_path);
+ 3285:         ff.arg("-y").arg("-i").arg(&raw_file);
+ 3286:         if with_cover {
+ 3287:             ff.arg("-i").arg(&cov_path);
+ 3288:             ff.args(["-map", "0:a:0", "-map", "1:v:0"]);
+ 3289:         } else {
+ 3290:             ff.args(["-map", "0:a:0", "-vn"]);
+ 3291:         }
+ 3292:         ff.args(["-c:a", "libmp3lame", "-b:a", "320k", "-id3v2_version", "3"]);
+ 3293:         if with_cover {
+ 3294:             ff.args([
+
+----- Satir 3306 - 3326 -----
+ 3306:         }
+ 3307:         ff.args(["-metadata", &format!("title={}", meta.title)]);
+ 3308:         if !meta.artist.is_empty() {
+ 3309:             ff.args(["-metadata", &format!("artist={}", meta.artist)]);
+ 3310:         }
+ 3311:         if !meta.album.is_empty() {
+ 3312:             ff.args(["-metadata", &format!("album={}", meta.album)]);
+ 3313:         }
+ 3314:         ff.args(["-metadata", "comment=Şipşak"]);
+ 3315:         ff.arg(&final_mp3);
+ 3316:         run_ffmpeg_cancellable(ff, queue, job_id)
+ 3317:     };
+ 3318: 
+ 3319:     let mut enc_res = run_encode(has_cover);
+ 3320:     if has_cover {
+ 3321:         if let Ok((false, _)) = enc_res {
+ 3322:             let _ = fs::remove_file(&final_mp3);
+ 3323:             enc_res = run_encode(false);
+ 3324:         }
+ 3325:     }
+ 3326: 
+
+----- Satir 3337 - 3357 -----
+ 3337:         record_download_history(&final_mp3, "audio", &display_stem, url, &opts.source);
+ 3338:     }
+ 3339:     let saved_name = final_mp3
+ 3340:         .file_name()
+ 3341:         .map(|s| s.to_string_lossy().to_string())
+ 3342:         .unwrap_or_else(|| format!("{}.mp3", safe_stem));
+ 3343:     append_log("INFO", &format!("[{}] Müzik kaydedildi: {}", opts.source, saved_name));
+ 3344:     Ok(format!("İndirildi (320 kbps MP3): {}", saved_name))
+ 3345: }
+ 3346: 
+ 3347: fn run_download_local_inner(
+ 3348:     app: &AppHandle,
+ 3349:     bridge: &SharedBridgeStatus,
+ 3350:     queue: &SharedQueue,
+ 3351:     job_id: u64,
+ 3352:     opts: &DownloadOptions,
+ 3353: ) -> Result<String, String> {
+ 3354:     let source = opts.source.as_str();
+ 3355:     let raw_url = opts.url.trim().to_string();
+ 3356:     if raw_url.is_empty() {
+ 3357:         append_log("WARN", &format!("[{}] Boş link ile indirme denendi.", source));
+
+----- Satir 3434 - 3471 -----
+ 3434:         } else {
+ 3435:             let _ = fs::remove_file(&gif_out);
+ 3436:             return Err("GIF dosyası indirilemedi.".to_string());
+ 3437:         }
+ 3438:     }
+ 3439: 
+ 3440:     let dir = find_tool_dir().ok_or_else(|| {
+ 3441:         "Gerekli araçlar bulunamadı. Sol menüden 'Ayarlar & Kurulum' sekmesine girip 'Eksik Araçları İndir / Kur' butonuna bas.".to_string()
+ 3442:     })?;
+ 3443: 
+ 3444:     let ytdlp_path = dir.join("yt-dlp.exe");
+ 3445:     let deno_opt = find_deno_path(&dir);
+ 3446:     let cookies_opt = find_cookies_file();
+ 3447:     let ffmpeg_path = dir.join("ffmpeg.exe");
+ 3448:     let ffprobe_path = dir.join("ffprobe.exe");
+ 3449:     let has_ffmpeg = ffmpeg_path.exists();
+ 3450:     let has_deno = deno_opt.is_some();
+ 3451: 
+ 3452:     if (is_gif || fmt_norm == "audio" || has_trim) && !has_ffmpeg {
+ 3453:         let label = if is_gif {
+ 3454:             "GIF dönüştürme"
+ 3455:         } else if fmt_norm == "audio" {
+ 3456:             "MP3 dönüştürme"
+ 3457:         } else {
+ 3458:             "Kırpma"
+ 3459:         };
+ 3460:         let err_msg = format!(
+ 3461:             "{} için ffmpeg.exe gerekli. 'Ayarlar & Kurulum' sekmesinden araçları kur.",
+ 3462:             label
+ 3463:         );
+ 3464:         append_log("ERROR", &format!("[{}] {}", source, err_msg));
+ 3465:         return Err(err_msg);
+ 3466:     }
+ 3467: 
+ 3468:     let ts = now_secs();
+ 3469:     let temp_gif_src = std::env::temp_dir().join(format!("bdv_gif_src_{}_{}.mp4", ts, job_id));
+ 3470:     let out_tpl = if is_gif {
+ 3471:         temp_gif_src.to_string_lossy().to_string()
+
+----- Satir 3483 - 3614 -----
+ 3483:     cmd.stdout(Stdio::piped()).stderr(Stdio::piped());
+ 3484: 
+ 3485:     cmd.args([
+ 3486:         "--newline",
+ 3487:         "--progress",
+ 3488:         "--no-playlist",
+ 3489:         "--concurrent-fragments",
+ 3490:         "8",
+ 3491:     ]);
+ 3492: 
+ 3493:     if has_ffmpeg {
+ 3494:         cmd.args(["--ffmpeg-location", &dir.to_string_lossy()]);
+ 3495:     }
+ 3496: 
+ 3497:     if let Some(ref deno_path) = deno_opt {
+ 3498:         cmd.args(["--js-runtimes", &format!("deno:{}", deno_path.display())]);
+ 3499:     }
+ 3500: 
+ 3501:     if let Some(ref cookies_path) = cookies_opt {
+ 3502:         cmd.arg("--cookies").arg(cookies_path);
+ 3503:     }
+ 3504: 
+ 3505:     let selected_fmt_log: String;
+ 3506:     let mp3_bitrate = match opts.bitrate.as_str() {
+ 3507:         "320K" | "192K" | "128K" => opts.bitrate.as_str(),
+ 3508:         _ => "192K",
+ 3509:     };
+ 3510: 
+ 3511:     if fmt_norm == "audio" {
+ 3512:         selected_fmt_log = format!("mp3 ({})", mp3_bitrate);
+ 3513:         cmd.args([
+ 3514:             "-x",
+ 3515:             "--audio-format",
+ 3516:             "mp3",
+ 3517:             "--audio-quality",
+ 3518:             mp3_bitrate,
+ 3519:             "-o",
+ 3520:             &out_tpl,
+ 3521:             &url,
+ 3522:         ]);
+ 3523:     } else if is_gif {
+ 3524:         let target_res = if opts.quality == "480" { "480" } else { "720" };
+ 3525:         let sort_expr = format!("res:{},vcodec:h264,acodec:aac,ext:mp4:m4a", target_res);
+ 3526:         let fmt_expr = "bv*[vcodec!=none]+ba/b[vcodec!=none]/bv*[vcodec!=none]";
+ 3527:         selected_fmt_log = format!("-S {} -f {}", sort_expr, fmt_expr);
+ 3528:         cmd.args([
+ 3529:             "-S",
+ 3530:             &sort_expr,
+ 3531:             "-f",
+ 3532:             fmt_expr,
+ 3533:             "--merge-output-format",
+ 3534:             "mp4",
+ 3535:             "-o",
+ 3536:             &out_tpl,
+ 3537:             &url,
+ 3538:         ]);
+ 3539:     } else {
+ 3540:         let sort_expr = match (opts.quality.as_str(), opts.fps.as_str()) {
+ 3541:             (q @ ("2160" | "1440" | "1080" | "720" | "480" | "360"), f @ ("60" | "30")) => {
+ 3542:                 format!("res:{},fps:{},vcodec:h264,acodec:aac,ext:mp4:m4a", q, f)
+ 3543:             }
+ 3544:             (q @ ("2160" | "1440" | "1080" | "720" | "480" | "360"), _) => {
+ 3545:                 format!("res:{},vcodec:h264,fps,acodec:aac,ext:mp4:m4a", q)
+ 3546:             }
+ 3547:             (_, f @ ("60" | "30")) => {
+ 3548:                 format!("res,fps:{},vcodec:h264,acodec:aac,ext:mp4:m4a", f)
+ 3549:             }
+ 3550:             _ => "res,fps,vcodec:h264,acodec:aac,ext:mp4:m4a".to_string(),
+ 3551:         };
+ 3552: 
+ 3553:         let fmt_expr = if !has_ffmpeg {
+ 3554:             "b[vcodec!=none][ext=mp4]/b[vcodec!=none]"
+ 3555:         } else {
+ 3556:             "bv*[vcodec!=none]+ba/b[vcodec!=none]/bv*[vcodec!=none]"
+ 3557:         };
+ 3558: 
+ 3559:         selected_fmt_log = format!("-S {} -f {}", sort_expr, fmt_expr);
+ 3560:         cmd.args(["-S", &sort_expr, "-f", fmt_expr]);
+ 3561:         if has_ffmpeg {
+ 3562:             cmd.args(["--merge-output-format", "mp4"]);
+ 3563:         }
+ 3564: 
+ 3565:         if sub_mode != "none" && !sub_lang.is_empty() {
+ 3566:             cmd.args(["--sub-langs", &sub_lang, "--write-subs", "--sub-format", "srt/best"]);
+ 3567:             if opts.sub_auto {
+ 3568:                 cmd.arg("--write-auto-subs");
+ 3569:             }
+ 3570:             if has_ffmpeg {
+ 3571:                 cmd.args(["--convert-subs", "srt"]);
+ 3572:                 if sub_mode == "embed" {
+ 3573:                     cmd.arg("--embed-subs");
+ 3574:                 }
+ 3575:             }
+ 3576:         }
+ 3577: 
+ 3578:         cmd.args(["-o", &out_tpl, &url]);
+ 3579:     }
+ 3580: 
+ 3581:     append_log(
+ 3582:         "INFO",
+ 3583:         &format!(
+ 3584:             "[{}] (#{}) İndirme başlatıldı: format={} quality={} fps={} trim={:?}-{:?} sub={}:{}(auto={}) ffmpeg={} deno={} cookies={} fmt={} url={}",
+ 3585:             source,
+ 3586:             job_id,
+ 3587:             fmt_norm,
+ 3588:             opts.quality,
+ 3589:             opts.fps,
+ 3590:             trim_start,
+ 3591:             trim_end,
+ 3592:             sub_mode,
+ 3593:             sub_lang,
+ 3594:             opts.sub_auto,
+ 3595:             has_ffmpeg,
+ 3596:             has_deno,
+ 3597:             cookies_opt.is_some(),
+ 3598:             selected_fmt_log,
+ 3599:             url
+ 3600:         ),
+ 3601:     );
+ 3602: 
+ 3603:     let mut child = cmd.spawn().map_err(|e| {
+ 3604:         let msg = format!("yt-dlp başlatılamadı: {}", e);
+ 3605:         append_log("ERROR", &msg);
+ 3606:         msg
+ 3607:     })?;
+ 3608: 
+ 3609:     let stdout = child.stdout.take();
+ 3610:     let stderr = child.stderr.take();
+ 3611:     let source_err = source.to_string();
+ 3612: 
+ 3613:     let err_handle = std::thread::spawn(move || {
+ 3614:         let mut err_text = String::new();
+
+----- Satir 3633 - 3674 -----
+ 3633:     let mut merged_path: Option<PathBuf> = None;
+ 3634:     let mut last_video_dest_path: Option<PathBuf> = None;
+ 3635:     let mut last_audio_dest_path: Option<PathBuf> = None;
+ 3636:     let mut last_dest_path: Option<PathBuf> = None;
+ 3637: 
+ 3638:     if let Some(out) = stdout {
+ 3639:         let reader = BufReader::new(out);
+ 3640:         for line in reader.lines().flatten() {
+ 3641:             if line.contains("Downloading 1 format")
+ 3642:                 || line.contains("[Merger]")
+ 3643:                 || line.contains("[VideoRemuxer]")
+ 3644:                 || line.contains("[MoveFiles]")
+ 3645:                 || line.contains("[EmbedSubtitle]")
+ 3646:                 || line.contains("[ExtractAudio]")
+ 3647:                 || line.contains("Destination:")
+ 3648:             {
+ 3649:                 append_log("INFO", &format!("[{}] (#{}) yt-dlp: {}", source, job_id, line.trim()));
+ 3650:             }
+ 3651: 
+ 3652:             if let Some(rest) = line.strip_prefix("[Merger] Merging formats into \"") {
+ 3653:                 if let Some(p) = rest.strip_suffix('"') {
+ 3654:                     merged_path = Some(PathBuf::from(p));
+ 3655:                 }
+ 3656:             } else if let Some(rest) = line.strip_prefix("[EmbedSubtitle] Embedding subtitles in \"") {
+ 3657:                 if let Some(p) = rest.strip_suffix('"') {
+ 3658:                     merged_path = Some(PathBuf::from(p));
+ 3659:                 }
+ 3660:             } else if let Some(p) = parse_moved_path(&line) {
+ 3661:                 if !is_subtitle_or_meta_ext(&p) {
+ 3662:                     merged_path = Some(p);
+ 3663:                 }
+ 3664:             } else if line.contains("[VideoRemuxer]") {
+ 3665:                 if let Some(idx) = line.find("Destination: ") {
+ 3666:                     let p = line[idx + "Destination: ".len()..].trim();
+ 3667:                     if !p.is_empty() {
+ 3668:                         merged_path = Some(PathBuf::from(p));
+ 3669:                     }
+ 3670:                 }
+ 3671:             } else if line.contains("[ExtractAudio]") {
+ 3672:                 if let Some(idx) = line.find("Destination: ") {
+ 3673:                     let p = line[idx + "Destination: ".len()..].trim();
+ 3674:                     if !p.is_empty() {
+
+----- Satir 3753 - 3773 -----
+ 3753:                     "-",
+ 3754:                     "-",
+ 3755:                     true,
+ 3756:                 );
+ 3757:             }
+ 3758:         }
+ 3759:     }
+ 3760: 
+ 3761:     let status = child
+ 3762:         .wait()
+ 3763:         .map_err(|e| format!("yt-dlp beklenirken hata: {}", e))?;
+ 3764:     let _ = set_active_pid(queue, job_id, None);
+ 3765:     let err_text = err_handle.join().unwrap_or_default();
+ 3766: 
+ 3767:     if is_job_cancelled(queue, job_id) {
+ 3768:         let _ = fs::remove_file(&temp_gif_src);
+ 3769:         append_log("INFO", &format!("[{}] (#{}) İptal edildi: {}", source, job_id, url));
+ 3770:         return Err("İptal edildi.".to_string());
+ 3771:     }
+ 3772: 
+ 3773:     if status.success() {
+
+----- Satir 3792 - 3845 -----
+ 3792:             } else if opts.quality == "720" {
+ 3793:                 "720"
+ 3794:             } else {
+ 3795:                 "min(720\\,iw)"
+ 3796:             };
+ 3797:             let vf = format!(
+ 3798:                 "fps=12,scale={}:-1:flags=lanczos,split[s0][s1];[s0]palettegen=stats_mode=diff[p];[s1][p]paletteuse=dither=bayer:bayer_scale=5",
+ 3799:                 scale_w
+ 3800:             );
+ 3801: 
+ 3802:             let mut ff_cmd = silent_cmd(&ffmpeg_path);
+ 3803:             ff_cmd.arg("-y");
+ 3804:             if let Some(st) = trim_start {
+ 3805:                 ff_cmd.args(["-ss", &format_ffmpeg_secs(st)]);
+ 3806:             }
+ 3807:             ff_cmd.arg("-i").arg(&temp_gif_src);
+ 3808:             if let Some(en) = trim_end {
+ 3809:                 let dur = match trim_start {
+ 3810:                     Some(st) => (en - st).max(0.1),
+ 3811:                     None => en.max(0.1),
+ 3812:                 };
+ 3813:                 ff_cmd.args(["-t", &format_ffmpeg_secs(dur)]);
+ 3814:             }
+ 3815:             ff_cmd.args(["-vf", &vf, "-loop", "0"]).arg(&gif_out);
+ 3816: 
+ 3817:             let ff_res = run_ffmpeg_cancellable(ff_cmd, queue, job_id);
+ 3818:             let _ = fs::remove_file(&temp_gif_src);
+ 3819: 
+ 3820:             match ff_res {
+ 3821:                 Ok((true, _)) if gif_out.exists() => {
+ 3822:                     record_download_history(&gif_out, "gif", &opts.title, &url, source);
+ 3823:                     let note = if has_trim { " (kırpıldı)" } else { "" };
+ 3824:                     let ok_msg = format!("GIF hazır!{} Klasör: {}", note, out_dir.display());
+ 3825:                     append_log("INFO", &format!("[{}] (#{}) GIF başarılı: {}", source, job_id, url));
+ 3826:                     emit_progress(app, "download", "Tamamlandı!", 100.0, "-", "0s");
+ 3827:                     return Ok(ok_msg);
+ 3828:                 }
+ 3829:                 Err(e) if e == "İptal edildi." => {
+ 3830:                     let _ = fs::remove_file(&gif_out);
+ 3831:                     return Err(e);
+ 3832:                 }
+ 3833:                 _ => {
+ 3834:                     let _ = fs::remove_file(&gif_out);
+ 3835:                     let err_msg = "FFmpeg GIF dönüştürme başarısız oldu.".to_string();
+ 3836:                     append_log("ERROR", &format!("[{}] (#{}) {}", source, job_id, err_msg));
+ 3837:                     return Err(err_msg);
+ 3838:                 }
+ 3839:             }
+ 3840:         }
+ 3841: 
+ 3842:         let mut history_final_path: Option<PathBuf> = if fmt_norm == "audio" {
+ 3843:             last_audio_dest_path
+ 3844:                 .clone()
+ 3845:                 .filter(|p| p.exists())
+
+----- Satir 3860 - 3880 -----
+ 3860:         if fmt_norm == "audio" && has_trim {
+ 3861:             if let Some(audio_path) = last_audio_dest_path
+ 3862:                 .filter(|p| p.exists())
+ 3863:                 .or_else(|| last_dest_path.clone().filter(|p| p.exists()))
+ 3864:             {
+ 3865:                 trim_audio_file(
+ 3866:                     app,
+ 3867:                     bridge,
+ 3868:                     queue,
+ 3869:                     job_id,
+ 3870:                     &ffmpeg_path,
+ 3871:                     &audio_path,
+ 3872:                     mp3_bitrate,
+ 3873:                     trim_start,
+ 3874:                     trim_end,
+ 3875:                 )?;
+ 3876:                 extra_notes.push("kırpıldı".to_string());
+ 3877:             }
+ 3878:         }
+ 3879: 
+ 3880:         let resolved_downloaded = merged_path
+
+----- Satir 3906 - 3945 -----
+ 3906: 
+ 3907:             if let Some(ref downloaded_path) = resolved_downloaded {
+ 3908:                 let ext = downloaded_path
+ 3909:                     .extension()
+ 3910:                     .and_then(|s| s.to_str())
+ 3911:                     .unwrap_or("")
+ 3912:                     .to_ascii_lowercase();
+ 3913: 
+ 3914:                 if is_audio_ext_path(downloaded_path) {
+ 3915:                     let err_msg = format!(
+ 3916:                         "Bu video sadece ses olarak indi (.{}). yt-dlp güncel olmayabilir veya bu linkte görüntü akışı yok.",
+ 3917:                         ext
+ 3918:                     );
+ 3919:                     append_log(
+ 3920:                         "ERROR",
+ 3921:                         &format!(
+ 3922:                             "[{}] (#{}) Ses uzantısı yakalandı ({}): {}",
+ 3923:                             source,
+ 3924:                             job_id,
+ 3925:                             downloaded_path.display(),
+ 3926:                             url
+ 3927:                         ),
+ 3928:                     );
+ 3929:                     return Err(err_msg);
+ 3930:                 }
+ 3931: 
+ 3932:                 let probed = probe_video_meta(&ffprobe_path, downloaded_path);
+ 3933:                 match probed {
+ 3934:                     Some(ref meta) if meta.vcodec.is_empty() => {
+ 3935:                         let err_msg = "İndirilen dosyada görüntü akışı bulunamadı (sadece ses indi). yt-dlp'yi güncelleyip tekrar dene.".to_string();
+ 3936:                         append_log(
+ 3937:                             "ERROR",
+ 3938:                             &format!(
+ 3939:                                 "[{}] (#{}) ffprobe görüntü akışı bulamadı: {}",
+ 3940:                                 source,
+ 3941:                                 job_id,
+ 3942:                                 downloaded_path.display()
+ 3943:                             ),
+ 3944:                         );
+ 3945:                         return Err(err_msg);
+
+----- Satir 3966 - 3992 -----
+ 3966:                                     meta.pix_fmt,
+ 3967:                                     meta.width,
+ 3968:                                     meta.height,
+ 3969:                                     meta.acodec.as_deref().unwrap_or("yok"),
+ 3970:                                     meta.has_subs,
+ 3971:                                     downloaded_path.display()
+ 3972:                                 ),
+ 3973:                             );
+ 3974:                         } else {
+ 3975:                             let can_transcode_video = has_trim || (short_side > 0 && short_side <= 1080);
+ 3976:                             if has_ffmpeg && (has_trim || video_ok || can_transcode_video) {
+ 3977:                                 match transcode_or_trim_video(
+ 3978:                                     app,
+ 3979:                                     bridge,
+ 3980:                                     queue,
+ 3981:                                     job_id,
+ 3982:                                     &ffmpeg_path,
+ 3983:                                     downloaded_path,
+ 3984:                                     video_ok,
+ 3985:                                     audio_ok,
+ 3986:                                     has_audio,
+ 3987:                                     meta.has_subs,
+ 3988:                                     trim_start,
+ 3989:                                     trim_end,
+ 3990:                                 ) {
+ 3991:                                     Ok(new_path) => {
+ 3992:                                         history_final_path = Some(new_path.clone());
+
+----- Satir 4027 - 4053 -----
+ 4027:                                 }
+ 4028:                             } else {
+ 4029:                                 extra_notes.push(format!(
+ 4030:                                     "kodek: {} {}p — görüntü gelmezse 1080p seç veya VLC ile aç",
+ 4031:                                     meta.vcodec, short_side
+ 4032:                                 ));
+ 4033:                             }
+ 4034:                         }
+ 4035:                     }
+ 4036:                     None => {
+ 4037:                         if has_trim && has_ffmpeg {
+ 4038:                             match transcode_or_trim_video(
+ 4039:                                 app,
+ 4040:                                 bridge,
+ 4041:                                 queue,
+ 4042:                                 job_id,
+ 4043:                                 &ffmpeg_path,
+ 4044:                                 downloaded_path,
+ 4045:                                 false,
+ 4046:                                 false,
+ 4047:                                 true,
+ 4048:                                 false,
+ 4049:                                 trim_start,
+ 4050:                                 trim_end,
+ 4051:                             ) {
+ 4052:                                 Ok(new_path) => {
+ 4053:                                     history_final_path = Some(new_path);
+
+----- Satir 4231 - 4251 -----
+ 4231:             b.stage = "Başlatılıyor...".to_string();
+ 4232:             b.percent = 0.0;
+ 4233:             b.speed = "-".to_string();
+ 4234:             b.eta = "-".to_string();
+ 4235:             b.last_ok = false;
+ 4236:             b.last_msg.clear();
+ 4237:             b.last_error.clear();
+ 4238:         }
+ 4239:         emit_queue_snapshot(&app, &snap_start);
+ 4240: 
+ 4241:         let result = run_download_local(&app, &bridge, &queue, job_id, &opts);
+ 4242: 
+ 4243:         let (snap_end, q_len_end, final_res) = {
+ 4244:             let mut q = match queue.inner.lock() {
+ 4245:                 Ok(g) => g,
+ 4246:                 Err(_) => break,
+ 4247:             };
+ 4248:             let was_cancelled = q.cancel_requested_id == Some(job_id);
+ 4249:             q.active_id = None;
+ 4250:             q.active_pid = None;
+ 4251:             q.paused_pids.clear();
+
+----- Satir 4408 - 4449 -----
+ 4408:     let cache = QUAL_CACHE.get_or_init(|| Mutex::new(std::collections::HashMap::new()));
+ 4409:     if let Ok(g) = cache.lock() {
+ 4410:         if let Some((ts, val)) = g.get(&norm_url) {
+ 4411:             if ts.elapsed().as_secs() < 600 {
+ 4412:                 return Ok(val.clone());
+ 4413:             }
+ 4414:         }
+ 4415:     }
+ 4416: 
+ 4417:     let dir = find_tool_dir().ok_or_else(|| "Gerekli araçlar bulunamadı.".to_string())?;
+ 4418:     let ytdlp_path = dir.join("yt-dlp.exe");
+ 4419:     let deno_opt = find_deno_path(&dir);
+ 4420:     let cookies_opt = find_cookies_file();
+ 4421: 
+ 4422:     let mut cmd = silent_cmd(&ytdlp_path);
+ 4423:     let old_path = std::env::var("PATH").unwrap_or_default();
+ 4424:     cmd.env("PATH", format!("{};{}", dir.display(), old_path));
+ 4425:     cmd.env("PYTHONIOENCODING", "utf-8");
+ 4426:     cmd.args([
+ 4427:         "--dump-single-json",
+ 4428:         "--no-download",
+ 4429:         "--no-playlist",
+ 4430:         "--no-warnings",
+ 4431:         "--skip-download",
+ 4432:         "--socket-timeout",
+ 4433:         "8",
+ 4434:     ]);
+ 4435:     if let Some(ref deno_path) = deno_opt {
+ 4436:         cmd.args(["--js-runtimes", &format!("deno:{}", deno_path.display())]);
+ 4437:     }
+ 4438:     if let Some(ref cookies_path) = cookies_opt {
+ 4439:         cmd.arg("--cookies").arg(cookies_path);
+ 4440:     }
+ 4441:     cmd.arg(&norm_url);
+ 4442: 
+ 4443:     let output = cmd
+ 4444:         .output()
+ 4445:         .map_err(|e| format!("Kalite alınamadı: {}", e))?;
+ 4446:     if !output.status.success() {
+ 4447:         return Err("Kaliteler okunamadı.".to_string());
+ 4448:     }
+ 4449:     let v: serde_json::Value = serde_json::from_slice(&output.stdout)
+
+----- Satir 4836 - 4874 -----
+ 4836:     }
+ 4837:     if is_invalid_ig_collection_url(&raw_url) {
+ 4838:         return Err("Geçersiz Instagram Reels sayfa/ses linki. Videonun kendi linkini (/reel/KOD/) kullan.".to_string());
+ 4839:     }
+ 4840:     let norm_url = normalize_instagram_url(&raw_url);
+ 4841: 
+ 4842:     tauri::async_runtime::spawn_blocking(move || {
+ 4843:         let dir = find_tool_dir().ok_or_else(|| {
+ 4844:             "Gerekli araçlar bulunamadı. 'Ayarlar & Kurulum' sekmesinden araçları kur.".to_string()
+ 4845:         })?;
+ 4846:         let ytdlp_path = dir.join("yt-dlp.exe");
+ 4847:         let deno_opt = find_deno_path(&dir);
+ 4848:         let cookies_opt = find_cookies_file();
+ 4849: 
+ 4850:         let mut cmd = silent_cmd(&ytdlp_path);
+ 4851:         let old_path = std::env::var("PATH").unwrap_or_default();
+ 4852:         cmd.env("PATH", format!("{};{}", dir.display(), old_path));
+ 4853:         cmd.env("PYTHONIOENCODING", "utf-8");
+ 4854:         cmd.args([
+ 4855:             "--dump-single-json",
+ 4856:             "--no-download",
+ 4857:             "--no-playlist",
+ 4858:             "--no-warnings",
+ 4859:         ]);
+ 4860:         if let Some(ref deno_path) = deno_opt {
+ 4861:             cmd.args(["--js-runtimes", &format!("deno:{}", deno_path.display())]);
+ 4862:         }
+ 4863:         if let Some(ref cookies_path) = cookies_opt {
+ 4864:             cmd.arg("--cookies").arg(cookies_path);
+ 4865:         }
+ 4866:         cmd.arg(&norm_url);
+ 4867: 
+ 4868:         let output = cmd
+ 4869:             .output()
+ 4870:             .map_err(|e| format!("Bilgi alınamadı: {}", e))?;
+ 4871: 
+ 4872:         if !output.status.success() {
+ 4873:             let err_s = String::from_utf8_lossy(&output.stderr);
+ 4874:             let tail = tail_utf8(&err_s, 300);
+
+----- Satir 5246 - 5290 -----
+ 5246: 
+ 5247: #[tauri::command]
+ 5248: fn get_app_version() -> String {
+ 5249:     CURRENT_VERSION.to_string()
+ 5250: }
+ 5251: 
+ 5252: #[tauri::command]
+ 5253: fn check_local_tools() -> String {
+ 5254:     let dir = match find_tool_dir() {
+ 5255:         Some(d) => d,
+ 5256:         None => return "Kurulu değil (yt-dlp ve ffmpeg eksik)".to_string(),
+ 5257:     };
+ 5258:     let yt = dir.join("yt-dlp.exe").exists();
+ 5259:     let ff = dir.join("ffmpeg.exe").exists();
+ 5260:     let fp = dir.join("ffprobe.exe").exists();
+ 5261:     let dn = find_deno_path(&dir).is_some();
+ 5262:     let mb = dir_size_mb(&dir);
+ 5263: 
+ 5264:     if yt && ff && fp {
+ 5265:         if dn {
+ 5266:             format!(
+ 5267:                 "Hazır (yt-dlp + ffmpeg + ffprobe + deno, ~{:.0} MB): {}",
+ 5268:                 mb,
+ 5269:                 dir.display()
+ 5270:             )
+ 5271:         } else {
+ 5272:             format!(
+ 5273:                 "Hazır (yt-dlp + ffmpeg + ffprobe, ~{:.0} MB): {}",
+ 5274:                 mb,
+ 5275:                 dir.display()
+ 5276:             )
+ 5277:         }
+ 5278:     } else {
+ 5279:         format!(
+ 5280:             "Eksik var -> yt-dlp: {}, ffmpeg: {}, ffprobe: {}, deno (opsiyonel): {} ({})",
+ 5281:             if yt { "Var" } else { "Yok" },
+ 5282:             if ff { "Var" } else { "Yok" },
+ 5283:             if fp { "Var" } else { "Yok" },
+ 5284:             if dn { "Var" } else { "Yok" },
+ 5285:             dir.display()
+ 5286:         )
+ 5287:     }
+ 5288: }
+ 5289: 
+ 5290: #[derive(Deserialize)]
+
+----- Satir 5629 - 5713 -----
+ 5629:     Ok(format!("v{} kuruluyor, Şipşak yeniden başlatılıyor...", ver))
+ 5630: }
+ 5631: 
+ 5632: #[tauri::command]
+ 5633: async fn install_local_ytdlp(app: AppHandle, include_deno: Option<bool>) -> Result<String, String> {
+ 5634:     let want_deno = include_deno.unwrap_or(false);
+ 5635:     let existing = find_tool_dir();
+ 5636:     let bundled_ok = existing
+ 5637:         .as_ref()
+ 5638:         .map(|d| {
+ 5639:             d.join("yt-dlp.exe").exists()
+ 5640:                 && d.join("ffmpeg.exe").exists()
+ 5641:                 && d.join("ffprobe.exe").exists()
+ 5642:         })
+ 5643:         .unwrap_or(false);
+ 5644:     let deno_already = existing
+ 5645:         .as_ref()
+ 5646:         .map(|d| find_deno_path(d).is_some())
+ 5647:         .unwrap_or(false);
+ 5648: 
+ 5649:     let bin = app_bin_dir();
+ 5650:     fs::create_dir_all(&bin).map_err(|e| format!("Klasör oluşturulamadı: {}", e))?;
+ 5651: 
+ 5652:     if !bundled_ok {
+ 5653:         let yt_target = bin.join("yt-dlp.exe");
+ 5654:         if !yt_target.exists() {
+ 5655:             emit_progress(&app, "install", "yt-dlp.exe indiriliyor...", 15.0, "-", "-");
+ 5656:             let s = silent_cmd("curl.exe")
+ 5657:                 .args([
+ 5658:                     "-fsSL",
+ 5659:                     "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe",
+ 5660:                     "-o",
+ 5661:                     &yt_target.to_string_lossy(),
+ 5662:                 ])
+ 5663:                 .status()
+ 5664:                 .map_err(|e| format!("yt-dlp indirilemedi: {}", e))?;
+ 5665:             if !s.success() || !yt_target.exists() {
+ 5666:                 let _ = fs::remove_file(&yt_target);
+ 5667:                 return Err("yt-dlp.exe indirilemedi. İnternet bağlantını kontrol et.".to_string());
+ 5668:             }
+ 5669:         }
+ 5670: 
+ 5671:         let ff_target = bin.join("ffmpeg.exe");
+ 5672:         let fp_target = bin.join("ffprobe.exe");
+ 5673:         if !ff_target.exists() || !fp_target.exists() {
+ 5674:             emit_progress(
+ 5675:                 &app,
+ 5676:                 "install",
+ 5677:                 "ffmpeg ve ffprobe indiriliyor (biraz sürebilir)...",
+ 5678:                 65.0,
+ 5679:                 "-",
+ 5680:                 "-",
+ 5681:             );
+ 5682:             let ff_zip = bin.join("ffmpeg.zip");
+ 5683:             let ff_tmp = bin.join("ff_tmp");
+ 5684:             let s = silent_cmd("curl.exe")
+ 5685:                 .args([
+ 5686:                     "-fsSL",
+ 5687:                     "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip",
+ 5688:                     "-o",
+ 5689:                     &ff_zip.to_string_lossy(),
+ 5690:                 ])
+ 5691:                 .status()
+ 5692:                 .map_err(|e| format!("FFmpeg indirilemedi: {}", e))?;
+ 5693:             if !s.success() || !ff_zip.exists() {
+ 5694:                 let _ = fs::remove_file(&ff_zip);
+ 5695:                 return Err("ffmpeg indirilemedi. İnternet bağlantını kontrol et.".to_string());
+ 5696:             }
+ 5697:             emit_progress(&app, "install", "ffmpeg çıkarılıyor...", 90.0, "-", "-");
+ 5698:             let ps_cmd = format!(
+ 5699:                 "Expand-Archive -Path '{}' -DestinationPath '{}' -Force; Get-ChildItem -Path '{}' -Recurse -Filter 'ffmpeg.exe' | Copy-Item -Destination '{}' -Force; Get-ChildItem -Path '{}' -Recurse -Filter 'ffprobe.exe' | Copy-Item -Destination '{}' -Force",
+ 5700:                 ff_zip.display(),
+ 5701:                 ff_tmp.display(),
+ 5702:                 ff_tmp.display(),
+ 5703:                 bin.join("ffmpeg.exe").display(),
+ 5704:                 ff_tmp.display(),
+ 5705:                 bin.join("ffprobe.exe").display()
+ 5706:             );
+ 5707:             let _ = silent_cmd("powershell")
+ 5708:                 .args(["-NoProfile", "-WindowStyle", "Hidden", "-Command", &ps_cmd])
+ 5709:                 .status();
+ 5710:             let _ = fs::remove_file(&ff_zip);
+ 5711:             let _ = fs::remove_dir_all(&ff_tmp);
+ 5712:         }
+ 5713:     }
+
+----- Satir 5739 - 5769 -----
+ 5739:         let _ = fs::remove_file(&deno_zip);
+ 5740:     }
+ 5741: 
+ 5742:     emit_progress(&app, "install", "Kurulum tamamlandı!", 100.0, "-", "0s");
+ 5743:     Ok(check_local_tools())
+ 5744: }
+ 5745: 
+ 5746: #[tauri::command]
+ 5747: async fn update_local_ytdlp() -> Result<String, String> {
+ 5748:     let dir = find_tool_dir().ok_or_else(|| "Önce araçları kurmalısın.".to_string())?;
+ 5749:     let ytdlp_path = dir.join("yt-dlp.exe");
+ 5750:     let output = silent_cmd(&ytdlp_path)
+ 5751:         .arg("-U")
+ 5752:         .output()
+ 5753:         .map_err(|e| format!("yt-dlp güncellenemedi: {}", e))?;
+ 5754: 
+ 5755:     let out = String::from_utf8_lossy(&output.stdout).to_string();
+ 5756:     let err = String::from_utf8_lossy(&output.stderr).to_string();
+ 5757:     if output.status.success() {
+ 5758:         Ok(if out.trim().is_empty() {
+ 5759:             "yt-dlp güncel.".to_string()
+ 5760:         } else {
+ 5761:             out.trim().to_string()
+ 5762:         })
+ 5763:     } else {
+ 5764:         Err(if err.trim().is_empty() {
+ 5765:             out.trim().to_string()
+ 5766:         } else {
+ 5767:             err.trim().to_string()
+ 5768:         })
+ 5769:     }
+
+----- Satir 6207 - 6227 -----
+ 6207:         || name_low.starts_with("bdv_music_raw_")
+ 6208:         || name_low.ends_with(".part")
+ 6209:         || name_low.ends_with(".ytdl")
+ 6210:         || name_low.ends_with(".tmp")
+ 6211:     {
+ 6212:         return None;
+ 6213:     }
+ 6214:     let ext = path.extension()?.to_string_lossy().to_ascii_lowercase();
+ 6215:     match ext.as_str() {
+ 6216:         "mp4" | "mkv" | "webm" | "mov" | "avi" | "m4v" => Some(("video", ext)),
+ 6217:         "mp3" | "m4a" | "opus" | "ogg" | "flac" | "wav" | "aac" => Some(("audio", ext)),
+ 6218:         "gif" => Some(("gif", ext)),
+ 6219:         _ => None,
+ 6220:     }
+ 6221: }
+ 6222: 
+ 6223: #[derive(Serialize, Deserialize, Clone)]
+ 6224: struct HistoryEntry {
+ 6225:     path: String,
+ 6226:     file_name: String,
+ 6227:     title: String,
+
+----- Satir 6482 - 6512 -----
+ 6482:     }
+ 6483:     let text = String::from_utf8_lossy(&out.stdout);
+ 6484:     let first = text.lines().next().unwrap_or("").trim();
+ 6485:     match first.parse::<f64>() {
+ 6486:         Ok(v) if v.is_finite() && v > 0.0 => v,
+ 6487:         _ => 0.0,
+ 6488:     }
+ 6489: }
+ 6490: 
+ 6491: fn extract_media_thumb(
+ 6492:     ffmpeg_path: &Path,
+ 6493:     kind: &str,
+ 6494:     file_path: &Path,
+ 6495:     duration_sec: f64,
+ 6496:     dest_jpg: &Path,
+ 6497: ) -> bool {
+ 6498:     if !ffmpeg_path.is_file() {
+ 6499:         return false;
+ 6500:     }
+ 6501:     let run_once = |seek: Option<f64>| -> bool {
+ 6502:         let mut cmd = silent_cmd(ffmpeg_path);
+ 6503:         cmd.args(["-y", "-hide_banner", "-loglevel", "error"]);
+ 6504:         if let Some(s) = seek {
+ 6505:             if s > 0.0 {
+ 6506:                 cmd.args(["-ss", &format!("{:.2}", s)]);
+ 6507:             }
+ 6508:         }
+ 6509:         cmd.arg("-i").arg(file_path);
+ 6510:         if kind == "audio" {
+ 6511:             cmd.args(["-an", "-map", "0:v:0", "-frames:v", "1", "-vf", "scale=480:-2", "-q:v", "5"]);
+ 6512:         } else {
+
+----- Satir 6689 - 6724 -----
+ 6689:         }
+ 6690: 
+ 6691:         let Some(tool_dir) = find_tool_dir() else {
+ 6692:             return Ok(LibraryMetaResult {
+ 6693:                 path: clean_path,
+ 6694:                 duration_sec: 0.0,
+ 6695:                 has_thumb: false,
+ 6696:                 thumb_data_url: String::new(),
+ 6697:             });
+ 6698:         };
+ 6699:         let ffmpeg_path = tool_dir.join("ffmpeg.exe");
+ 6700:         let ffprobe_path = tool_dir.join("ffprobe.exe");
+ 6701:         if !ffmpeg_path.is_file() {
+ 6702:             return Ok(LibraryMetaResult {
+ 6703:                 path: clean_path,
+ 6704:                 duration_sec: 0.0,
+ 6705:                 has_thumb: false,
+ 6706:                 thumb_data_url: String::new(),
+ 6707:             });
+ 6708:         }
+ 6709: 
+ 6710:         let _ = fs::create_dir_all(&thumbs_dir);
+ 6711:         let duration_sec = probe_duration_sec(&ffprobe_path, &target);
+ 6712:         let thumb_file = format!("{}.jpg", fnv1a_hex(&format!("{}|{}|{}", key, size, mtime)));
+ 6713:         let thumb_path = thumbs_dir.join(&thumb_file);
+ 6714:         let has_thumb = extract_media_thumb(&ffmpeg_path, kind, &target, duration_sec, &thumb_path);
+ 6715: 
+ 6716:         let thumb_data_url = if has_thumb {
+ 6717:             fs::read(&thumb_path)
+ 6718:                 .ok()
+ 6719:                 .filter(|b| b.len() > 200)
+ 6720:                 .map(|b| format!("data:image/jpeg;base64,{}", b64_encode(&b)))
+ 6721:                 .unwrap_or_default()
+ 6722:         } else {
+ 6723:             String::new()
+ 6724:         };
+
+===== ARAC KONTROLU =====
+yt-dlp PATH: bulunamadi
+ffmpeg PATH: bulunamadi
+Dosya: C:\video_indirici_desktop\resources\bin\ffmpeg.exe (110590976 byte)
+Dosya: C:\video_indirici_desktop\resources\bin\ffprobe.exe (110374912 byte)
+Dosya: C:\video_indirici_desktop\resources\bin\yt-dlp.exe (23676803 byte)

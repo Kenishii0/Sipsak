@@ -19,7 +19,7 @@ use tauri::{AppHandle, Emitter, Manager, State, WindowEvent};
 
 
 const CREATE_NO_WINDOW: u32 = 0x08000000;
-const CURRENT_VERSION: &str = "1.12.43";
+const CURRENT_VERSION: &str = "1.12.44";
 const GITHUB_REPO: &str = "Kenishii0/Sipsak";
 const BRIDGE_ADDR: &str = "127.0.0.1:45820";
 const MAX_FINISHED_QUEUE_ITEMS: usize = 60;
@@ -726,6 +726,38 @@ fn app_bin_dir() -> PathBuf {
     app_data_dir().join("bin")
 }
 
+fn is_reddit_url(url: &str) -> bool {
+    let after_scheme = url
+        .split_once("://")
+        .map(|(_, rest)| rest)
+        .unwrap_or(url);
+    let host = after_scheme
+        .split(['/', '?', '#'])
+        .next()
+        .unwrap_or("")
+        .split(':')
+        .next()
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    host == "reddit.com"
+        || host.ends_with(".reddit.com")
+        || host == "redd.it"
+        || host == "v.redd.it"
+}
+
+fn has_firefox_profile() -> bool {
+    let Ok(appdata) = std::env::var("APPDATA") else {
+        return false;
+    };
+    let prof_dir = PathBuf::from(appdata).join("Mozilla").join("Firefox").join("Profiles");
+    if let Ok(entries) = fs::read_dir(prof_dir) {
+        return entries
+            .flatten()
+            .any(|e| e.path().join("cookies.sqlite").is_file());
+    }
+    false
+}
+
 fn find_cookies_file() -> Option<PathBuf> {
     let cand = app_data_dir().join("cookies.txt");
     if cand
@@ -801,6 +833,32 @@ fn find_tool_dir() -> Option<PathBuf> {
     let server_dir = PathBuf::from(r"C:\video_indirici");
     if server_dir.join("yt-dlp.exe").exists() {
         return Some(server_dir);
+    }
+    None
+}
+
+fn find_node_path() -> Option<PathBuf> {
+    let mut candidates: Vec<PathBuf> = vec![
+        PathBuf::from(r"C:\Program Files\nodejs\node.exe"),
+        PathBuf::from(r"C:\Program Files (x86)\nodejs\node.exe"),
+    ];
+    if let Ok(path_var) = std::env::var("PATH") {
+        for dir in path_var.split(';') {
+            let trimmed = dir.trim().trim_matches('"');
+            if !trimmed.is_empty() {
+                candidates.push(PathBuf::from(trimmed).join("node.exe"));
+            }
+        }
+    }
+    candidates.into_iter().find(|p| p.is_file())
+}
+
+fn find_js_runtime_arg(tool_dir: &Path) -> Option<String> {
+    if let Some(deno_path) = find_deno_path(tool_dir) {
+        return Some(format!("deno:{}", deno_path.display()));
+    }
+    if let Some(node_path) = find_node_path() {
+        return Some(format!("node:{}", node_path.display()));
     }
     None
 }
@@ -1395,6 +1453,12 @@ fn transcode_or_trim_video(
     } else {
         gpu_encode::detect_gpu_backend(ffmpeg_path, false)
     };
+    if !do_copy_video {
+        append_log(
+            "INFO",
+            &format!("[transcode] secilen encoder={}", primary_backend.label()),
+        );
+    }
 
     let stage_text = if has_trim && !copy_video {
         if primary_backend != gpu_encode::GpuBackend::Cpu {
@@ -2946,8 +3010,9 @@ fn find_best_youtube_audio_match(
         "--socket-timeout",
         "10",
     ]);
-    if let Some(deno_path) = deno_opt {
-        cmd.args(["--js-runtimes", &format!("deno:{}", deno_path.display())]);
+    let _ = deno_opt;
+    if let Some(js_rt) = find_js_runtime_arg(tool_dir) {
+        cmd.args(["--js-runtimes", js_rt.as_str()]);
     }
     if let Some(cookies_path) = cookies_opt {
         cmd.arg("--cookies").arg(cookies_path);
@@ -3193,8 +3258,9 @@ fn run_music_download_inner(
         "-o",
         &raw_tpl,
     ]);
-    if let Some(ref deno_path) = deno_opt {
-        ycmd.args(["--js-runtimes", &format!("deno:{}", deno_path.display())]);
+    let _ = &deno_opt;
+    if let Some(js_rt) = find_js_runtime_arg(&dir) {
+        ycmd.args(["--js-runtimes", js_rt.as_str()]);
     }
     if let Some(ref cookies_path) = cookies_opt {
         ycmd.arg("--cookies").arg(cookies_path);
@@ -3481,11 +3547,20 @@ fn run_download_local_inner(
     cmd.env("PATH", format!("{};{}", dir.display(), old_path));
     cmd.env("PYTHONIOENCODING", "utf-8");
     cmd.stdout(Stdio::piped()).stderr(Stdio::piped());
+    let _ = fs::create_dir_all(&out_dir);
+    if out_dir.is_dir() {
+        cmd.current_dir(&out_dir);
+    } else {
+        cmd.current_dir(std::env::temp_dir());
+    }
+    cmd.env("TEMP", std::env::temp_dir());
+    cmd.env("TMP", std::env::temp_dir());
 
     cmd.args([
         "--newline",
         "--progress",
         "--no-playlist",
+        "--force-overwrites",
         "--concurrent-fragments",
         "8",
     ]);
@@ -3494,12 +3569,16 @@ fn run_download_local_inner(
         cmd.args(["--ffmpeg-location", &dir.to_string_lossy()]);
     }
 
-    if let Some(ref deno_path) = deno_opt {
-        cmd.args(["--js-runtimes", &format!("deno:{}", deno_path.display())]);
+    let _ = &deno_opt;
+    if let Some(js_rt) = find_js_runtime_arg(&dir) {
+        cmd.args(["--js-runtimes", js_rt.as_str()]);
     }
 
     if let Some(ref cookies_path) = cookies_opt {
         cmd.arg("--cookies").arg(cookies_path);
+    } else if is_reddit_url(&url) && has_firefox_profile() {
+        cmd.args(["--cookies-from-browser", "firefox"]);
+        append_log("INFO", &format!("[{}] (#{}) Reddit için Firefox çerezleri otomatik kullanılıyor.", source, job_id));
     }
 
     let selected_fmt_log: String;
@@ -3551,9 +3630,9 @@ fn run_download_local_inner(
         };
 
         let fmt_expr = if !has_ffmpeg {
-            "b[vcodec!=none][ext=mp4]/b[vcodec!=none]"
+            "b[vcodec!=none][ext=mp4]/b[vcodec!=none]/b"
         } else {
-            "bv*[vcodec!=none]+ba/b[vcodec!=none]/bv*[vcodec!=none]"
+            "bv*[vcodec!=none]+ba/b[vcodec!=none]/bv*[vcodec!=none]/b"
         };
 
         selected_fmt_log = format!("-S {} -f {}", sort_expr, fmt_expr);
@@ -3575,7 +3654,13 @@ fn run_download_local_inner(
             }
         }
 
-        cmd.args(["-o", &out_tpl, &url]);
+        let video_out_tpl = match opts.quality.as_str() {
+            q @ ("2160" | "1440" | "1080" | "720" | "480" | "360") if out_tpl.contains(".%(ext)s") => {
+                out_tpl.replace(".%(ext)s", &format!(" [{}p].%(ext)s", q))
+            }
+            _ => out_tpl.clone(),
+        };
+        cmd.args(["-o", &video_out_tpl, &url]);
     }
 
     append_log(
@@ -3972,7 +4057,16 @@ fn run_download_local_inner(
                                 ),
                             );
                         } else {
-                            let can_transcode_video = has_trim || (short_side > 0 && short_side <= 1080);
+                            let can_gpu_h264 = has_ffmpeg
+                                && gpu_encode::detect_gpu_backend(&ffmpeg_path, false)
+                                    != gpu_encode::GpuBackend::Cpu;
+                            let can_transcode_video = has_trim
+                                || (short_side > 0
+                                    && (short_side <= 1080
+                                        || (can_gpu_h264
+                                            && short_side <= 2160
+                                            && meta.width <= 4096
+                                            && meta.height <= 4096)));
                             if has_ffmpeg && (has_trim || video_ok || can_transcode_video) {
                                 match transcode_or_trim_video(
                                     app,
@@ -4432,8 +4526,9 @@ fn probe_video_qualities(raw_url: &str) -> Result<serde_json::Value, String> {
         "--socket-timeout",
         "8",
     ]);
-    if let Some(ref deno_path) = deno_opt {
-        cmd.args(["--js-runtimes", &format!("deno:{}", deno_path.display())]);
+    let _ = &deno_opt;
+    if let Some(js_rt) = find_js_runtime_arg(&dir) {
+        cmd.args(["--js-runtimes", js_rt.as_str()]);
     }
     if let Some(ref cookies_path) = cookies_opt {
         cmd.arg("--cookies").arg(cookies_path);
@@ -4857,8 +4952,9 @@ async fn fetch_video_info(url: String) -> Result<VideoPreview, String> {
             "--no-playlist",
             "--no-warnings",
         ]);
-        if let Some(ref deno_path) = deno_opt {
-            cmd.args(["--js-runtimes", &format!("deno:{}", deno_path.display())]);
+        let _ = &deno_opt;
+        if let Some(js_rt) = find_js_runtime_arg(&dir) {
+            cmd.args(["--js-runtimes", js_rt.as_str()]);
         }
         if let Some(ref cookies_path) = cookies_opt {
             cmd.arg("--cookies").arg(cookies_path);
