@@ -1909,7 +1909,6 @@ function appTrStaticUI() {
   appSetEl('#extw-copy-path-btn', en ? 'Prepare & Copy Path' : 'Hazırla ve Yolu Kopyala');
   appSetEl('#onb-pane-ext button[onclick="extwOpenFolder()"]', en ? 'Open Folder' : 'Klasörü Aç');
   appSetEl('#onb-pane-ext button[onclick="extwCopyUrl()"]', en ? 'Copy Address' : 'Adresi Kopyala');
-  appSetEl('#onb-pane-ext button[onclick="extwPreparePath(true, false)"] + *', ''); // no-op safe
   const repBtns = document.querySelectorAll('#onb-pane-ext button[onclick="extwPreparePath(true, false)"]');
   if (repBtns[1]) repBtns[1].textContent = en ? 'Copy Folder Path Again' : 'Klasör Yolunu Tekrar Kopyala';
   appSetEl('#extw-ff-warn', en
@@ -4138,6 +4137,1074 @@ document.addEventListener('keydown', (e) => {
     if (bd && bd.classList.contains('open')) extwFinish(false);
   }
 });
+</script>
+<style id="onb-anim-style">
+  /* Bug 1: Sabit baslik / stepper / alt butonlar; yalnizca aktif orta alan kaysin */
+  #extw-backdrop .extw-card {
+    overflow: hidden !important;
+    max-height: 92vh !important;
+    display: flex !important;
+    flex-direction: column !important;
+  }
+  #extw-backdrop .extw-head,
+  #extw-backdrop #onb-stepper,
+  #extw-backdrop #onb-banner,
+  #extw-backdrop .extw-foot {
+    flex-shrink: 0;
+  }
+  #extw-backdrop .extw-card:not(.onb-lang-mode) #onb-pane-ext.onb-active,
+  #extw-backdrop .extw-card:not(.onb-lang-mode) #onb-pane-codec.onb-active,
+  #extw-backdrop .extw-card:not(.onb-lang-mode) #onb-pane-done.onb-active {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding-right: 4px;
+    scrollbar-gutter: stable;
+  }
+  #extw-backdrop #onb-pane-ext.onb-active {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  #extw-backdrop .extw-card.onb-lang-mode #onb-pane-lang.onb-active {
+    overflow-y: auto;
+    max-height: calc(92vh - 52px);
+  }
+
+  /* Bug 3: Dil ekrani Basla butonu dikey ortalama */
+  #extw-backdrop .onb-lang-go {
+    width: 100%;
+    height: auto !important;
+    min-height: 44px !important;
+    padding: 10px 16px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    line-height: 1.2 !important;
+    font-size: 14px !important;
+    font-weight: 700 !important;
+    border-radius: 10px !important;
+  }
+
+  /* Animasyon 1: Ilk acilis splash (<= 1.7 sn) */
+  #onb-splash {
+    position: fixed;
+    inset: 0;
+    z-index: 2000;
+    background: var(--bg, #FFFFFF);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    cursor: pointer;
+    user-select: none;
+  }
+  .onb-splash-inner {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 20px 28px;
+  }
+  .onb-spd-wrap {
+    position: absolute;
+    left: -160px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 170px;
+    height: 76px;
+    pointer-events: none;
+  }
+  .onb-spd {
+    position: absolute;
+    right: 0;
+    height: 3px;
+    border-radius: 999px;
+    background: var(--accent, #0F7B6C);
+    opacity: 0;
+    transform-origin: right center;
+  }
+  .onb-spd.s1 { top: 8px;  width: 92px; }
+  .onb-spd.s2 { top: 22px; width: 136px; opacity: 0; }
+  .onb-spd.s3 { top: 37px; width: 112px; }
+  .onb-spd.s4 { top: 52px; width: 148px; }
+  .onb-spd.s5 { top: 66px; width: 84px; }
+  .onb-splash-mark {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 56px;
+    height: 56px;
+    border-radius: 14px;
+    background: var(--accent-soft, rgba(15, 123, 108, 0.12));
+    border: 1px solid var(--border, #CFD4DA);
+    opacity: 0;
+  }
+  .onb-splash-logo {
+    width: 40px;
+    height: 40px;
+    object-fit: contain;
+    display: block;
+    border-radius: 8px;
+  }
+  .onb-splash-tri {
+    position: absolute;
+    left: -10px;
+    top: 50%;
+    width: 18px;
+    height: 18px;
+    margin-top: -9px;
+    color: var(--accent, #0F7B6C);
+    opacity: 0;
+  }
+  .onb-splash-word {
+    font-size: 32px;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    color: var(--text, #1A1E24);
+    clip-path: inset(0 100% 0 0);
+    white-space: nowrap;
+  }
+
+  /* Animasyon 2: Kayan secim cercevesi */
+  .onb-has-slide {
+    position: relative;
+  }
+  .onb-slide-frame {
+    position: absolute;
+    top: 0;
+    left: 0;
+    pointer-events: none;
+    z-index: 0;
+    border: 1.5px solid var(--accent, #0F7B6C);
+    background: var(--accent-soft, rgba(15, 123, 108, 0.12));
+    border-radius: 12px;
+    box-sizing: border-box;
+    opacity: 0;
+    will-change: transform, width, height;
+  }
+  .onb-slide-frame.is-chip {
+    border-radius: var(--radius, 3px);
+  }
+  .onb-has-slide > button {
+    position: relative;
+    z-index: 1;
+  }
+  .onb-has-slide > .onb-lang-opt.is-selected {
+    background: transparent !important;
+    border-color: transparent !important;
+  }
+  .onb-has-slide > .extw-chip.active {
+    background: transparent !important;
+    border-color: transparent !important;
+  }
+
+  /* Animasyon 3: Stepper ilerleme cizgisi ve cizilen tik */
+  #onb-stepper {
+    position: relative;
+  }
+  .onb-st-track {
+    grid-column: 1 / -1;
+    height: 3px;
+    margin-top: 2px;
+    border-radius: 999px;
+    background: var(--track, #E3E7EB);
+    overflow: hidden;
+  }
+  .onb-st-fill {
+    height: 100%;
+    width: 33.33%;
+    border-radius: 999px;
+    background: var(--accent, #0F7B6C);
+    transition: width 360ms cubic-bezier(.22, 1, .36, 1);
+  }
+  .onb-mini-check {
+    width: 13px;
+    height: 13px;
+    display: block;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .onb-mini-check path {
+    stroke-dasharray: 22;
+    stroke-dashoffset: 0;
+  }
+  .onb-mini-check.is-draw path {
+    animation: onbDrawMini 340ms cubic-bezier(.22, 1, .36, 1) forwards;
+  }
+  @keyframes onbDrawMini {
+    from { stroke-dashoffset: 22; }
+    to   { stroke-dashoffset: 0; }
+  }
+
+  /* Animasyon 5: Yol kutusu tek seferlik parlama + tus vurusu */
+  .onb-input-glow {
+    animation: onbInputGlow 650ms cubic-bezier(.22, 1, .36, 1);
+  }
+  @keyframes onbInputGlow {
+    0%   { border-color: var(--accent, #0F7B6C); box-shadow: 0 0 0 0 var(--accent-soft, rgba(15, 123, 108, 0.25)); }
+    40%  { border-color: var(--accent, #0F7B6C); box-shadow: 0 0 0 4px var(--accent-soft, rgba(15, 123, 108, 0.25)); }
+    100% { border-color: var(--border, #CFD4DA); box-shadow: 0 0 0 0 transparent; }
+  }
+  .extw-kbd.onb-kbd-hit {
+    border-color: var(--accent, #0F7B6C) !important;
+    background: var(--accent-soft, rgba(15, 123, 108, 0.16)) !important;
+    color: var(--accent, #0F7B6C) !important;
+  }
+
+  /* Animasyon 6: Gercek kodek tarama halkasi ve sonuc ikonu */
+  .onb-ring {
+    width: 18px;
+    height: 18px;
+    border-radius: 999px;
+    border: 2.5px solid rgba(255, 255, 255, 0.35);
+    border-top-color: #FFFFFF;
+    animation: onbSpin 750ms linear infinite;
+    display: block;
+  }
+  @keyframes onbSpin {
+    to { transform: rotate(360deg); }
+  }
+  .onb-pill-ic {
+    display: inline-block;
+    margin-right: 4px;
+    vertical-align: -1px;
+    font-weight: 800;
+  }
+  .onb-hero-svg {
+    width: 20px;
+    height: 20px;
+    display: block;
+    fill: none;
+    stroke: #FFFFFF;
+    stroke-width: 2.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .onb-hero-svg path {
+    stroke-dasharray: 28;
+    stroke-dashoffset: 0;
+  }
+  .onb-hero-svg.is-draw path {
+    animation: onbDrawHero 380ms cubic-bezier(.22, 1, .36, 1) forwards;
+  }
+  @keyframes onbDrawHero {
+    from { stroke-dashoffset: 28; }
+    to   { stroke-dashoffset: 0; }
+  }
+
+  /* Animasyon 7: Ozet buyuk tik ve etrafa sacilan cizgiler */
+  .onb-done-ic.onb-done-ic-svg {
+    background: transparent !important;
+    border: 0 !important;
+    width: 84px !important;
+    height: 84px !important;
+    margin-bottom: 6px !important;
+  }
+  .onb-done-svg {
+    width: 84px;
+    height: 84px;
+    display: block;
+    overflow: visible;
+  }
+  .onb-done-circle {
+    fill: rgba(16, 185, 129, 0.12);
+    stroke: var(--ok, #0F7B6C);
+    stroke-width: 3;
+    stroke-dasharray: 170;
+    stroke-dashoffset: 0;
+    transform-origin: 42px 42px;
+  }
+  .onb-done-check {
+    fill: none;
+    stroke: var(--ok, #0F7B6C);
+    stroke-width: 4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-dasharray: 42;
+    stroke-dashoffset: 0;
+  }
+  .onb-burst-line {
+    stroke: var(--ok, #0F7B6C);
+    stroke-width: 2.6;
+    stroke-linecap: round;
+    opacity: 0;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .onb-st-fill { transition: none !important; }
+    .onb-ring { animation-duration: 2.4s !important; }
+    .onb-input-glow,
+    .onb-mini-check.is-draw path,
+    .onb-hero-svg.is-draw path { animation: none !important; }
+  }
+</style>
+<script id="onb-anim-script">
+(function () {
+  const EASE_OUT = 'cubic-bezier(0.22, 1, 0.36, 1)';
+  const EASE_IN  = 'cubic-bezier(0.4, 0, 1, 1)';
+  const STAGE_ORDER = { lang: 0, ext: 1, codec: 2, done: 3 };
+  const STAGE_PCT   = { lang: 0, ext: 33.33, codec: 66.67, done: 100 };
+
+  function onbReduced() {
+    return Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  }
+  function wa(el, frames, opts) {
+    if (!el || typeof el.animate !== 'function') return null;
+    try { return el.animate(frames, opts); } catch (e) { return null; }
+  }
+
+  const animState = {
+    splashShown: false,
+    navSeq: 0,
+    activeAnims: [],
+    lastStage: (typeof onbState !== 'undefined' && onbState.stage) ? onbState.stage : 'lang',
+    doneFlags: { ext: false, codec: false, done: false },
+    lastBrowserRect: null,
+    lastBrowserId: (typeof extwSelected !== 'undefined') ? extwSelected : 'chrome',
+    urlTypeToken: 0,
+    urlTypeTimer: null,
+    codecSeq: 0,
+    animateNextCodec: false,
+    closing: false,
+    kbdCooldown: 0,
+    copyTimers: new WeakMap(),
+    kbdTimers: []
+  };
+
+  function cancelNavAnims() {
+    for (const a of animState.activeAnims) {
+      try { a.cancel(); } catch (e) {}
+    }
+    animState.activeAnims = [];
+  }
+  function trackAnim(a) {
+    if (a) animState.activeAnims.push(a);
+    return a;
+  }
+
+  function clearKbdTimers() {
+    for (const t of animState.kbdTimers) clearTimeout(t);
+    animState.kbdTimers = [];
+  }
+
+  /* --- 3) Stepper ilerleme cubugu hazirligi --- */
+  function ensureStepperTrack() {
+    const stepper = document.getElementById('onb-stepper');
+    if (!stepper) return null;
+    let fill = document.getElementById('onb-st-fill');
+    if (!fill) {
+      const track = document.createElement('div');
+      track.className = 'onb-st-track';
+      track.setAttribute('aria-hidden', 'true');
+      fill = document.createElement('div');
+      fill.id = 'onb-st-fill';
+      fill.className = 'onb-st-fill';
+      track.appendChild(fill);
+      stepper.appendChild(track);
+    }
+    return fill;
+  }
+
+  /* --- 2) Kayan secim cercevesi --- */
+  function moveSlideFrame(container, activeEl, isChip, animate, fromRect) {
+    if (!container || !activeEl) return null;
+    container.classList.add('onb-has-slide');
+    let frame = container.querySelector('.onb-slide-frame');
+    if (!frame) {
+      frame = document.createElement('span');
+      frame.className = 'onb-slide-frame' + (isChip ? ' is-chip' : '');
+      frame.setAttribute('aria-hidden', 'true');
+      container.insertBefore(frame, container.firstChild);
+    }
+    const w = activeEl.offsetWidth;
+    const h = activeEl.offsetHeight;
+    if (!w || !h) return null;
+    const x = activeEl.offsetLeft;
+    const y = activeEl.offsetTop;
+    const targetRect = { x: x, y: y, w: w, h: h };
+
+    if (frame._slideAnim) {
+      try { frame._slideAnim.cancel(); } catch (e) {}
+      frame._slideAnim = null;
+    }
+
+    const startRect = fromRect || frame._curRect || null;
+    frame.style.opacity = '1';
+
+    if (animate && !onbReduced() && startRect &&
+        (startRect.x !== x || startRect.y !== y || startRect.w !== w || startRect.h !== h)) {
+      const a = wa(frame, [
+        { transform: 'translate3d(' + startRect.x + 'px,' + startRect.y + 'px,0)', width: startRect.w + 'px', height: startRect.h + 'px' },
+        { transform: 'translate3d(' + x + 'px,' + y + 'px,0)', width: w + 'px', height: h + 'px' }
+      ], { duration: 240, easing: EASE_OUT });
+      frame._slideAnim = a;
+      if (a) a.onfinish = () => { if (frame._slideAnim === a) frame._slideAnim = null; };
+    }
+    frame.style.transform = 'translate3d(' + x + 'px,' + y + 'px,0)';
+    frame.style.width = w + 'px';
+    frame.style.height = h + 'px';
+    frame._curRect = targetRect;
+    return targetRect;
+  }
+
+  function syncLangIndicator(animate) {
+    const grid = document.querySelector('#onb-pane-lang .onb-lang-grid');
+    if (!grid) return;
+    const active = grid.querySelector('.onb-lang-opt.is-selected');
+    if (active) moveSlideFrame(grid, active, false, animate, null);
+  }
+
+  function syncBrowserIndicator(animate, fromRect) {
+    const wrap = document.getElementById('extw-browsers');
+    if (!wrap) return;
+    const active = wrap.querySelector('.extw-chip.active');
+    if (active) {
+      animState.lastBrowserRect = moveSlideFrame(wrap, active, true, animate, fromRect);
+    }
+  }
+
+  /* --- 1) Acilis splash (<= 1.7 sn, sadece gercek ilk gorunur acilis) --- */
+  function playSplashOverlay() {
+    if (onbReduced()) return;
+    const old = document.getElementById('onb-splash');
+    if (old) old.remove();
+
+    const sp = document.createElement('div');
+    sp.id = 'onb-splash';
+    sp.innerHTML =
+      '<div class="onb-splash-inner">' +
+        '<div class="onb-spd-wrap" aria-hidden="true">' +
+          '<span class="onb-spd s1"></span>' +
+          '<span class="onb-spd s2"></span>' +
+          '<span class="onb-spd s3"></span>' +
+          '<span class="onb-spd s4"></span>' +
+          '<span class="onb-spd s5"></span>' +
+        '</div>' +
+        '<div class="onb-splash-mark">' +
+          '<svg class="onb-splash-tri" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">' +
+            '<path d="M4 2.5L17 10L4 17.5Z"></path>' +
+          '</svg>' +
+          '<img class="onb-splash-logo" src="sipsak-logo.png" alt="\u015eip\u015fak" onerror="this.style.display=\'none\'" />' +
+        '</div>' +
+        '<div class="onb-splash-word">\u015eip\u015fak</div>' +
+      '</div>';
+    document.body.appendChild(sp);
+
+    const anims = [];
+    let closed = false;
+    let holdTimer = null;
+
+    function finishSplash(instant) {
+      if (closed) return;
+      closed = true;
+      if (holdTimer) clearTimeout(holdTimer);
+      window.removeEventListener('keydown', onSplashEsc, true);
+      sp.removeEventListener('click', onSplashClick);
+      for (const a of anims) { try { a.cancel(); } catch (e) {} }
+      if (instant) {
+        sp.remove();
+        return;
+      }
+      const out = wa(sp, [
+        { opacity: 1, transform: 'scale(1)' },
+        { opacity: 0, transform: 'scale(1.03)' }
+      ], { duration: 300, easing: EASE_IN, fill: 'forwards' });
+      if (out) {
+        out.onfinish = () => sp.remove();
+        out.oncancel = () => sp.remove();
+      } else {
+        sp.remove();
+      }
+    }
+
+    function onSplashEsc(e) {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        finishSplash(true);
+      }
+    }
+    function onSplashClick() { finishSplash(false); }
+
+    window.addEventListener('keydown', onSplashEsc, true);
+    sp.addEventListener('click', onSplashClick);
+
+    const lines = sp.querySelectorAll('.onb-spd');
+    lines.forEach((ln, idx) => {
+      const a = wa(ln, [
+        { opacity: 0, transform: 'translateX(-110px) scaleX(0.35)' },
+        { opacity: 0.9, transform: 'translateX(-10px) scaleX(1)', offset: 0.45 },
+        { opacity: 0, transform: 'translateX(34px) scaleX(0.4)' }
+      ], { duration: 480, delay: idx * 55, easing: EASE_OUT, fill: 'forwards' });
+      if (a) anims.push(a);
+    });
+
+    const mark = sp.querySelector('.onb-splash-mark');
+    const tri  = sp.querySelector('.onb-splash-tri');
+    const word = sp.querySelector('.onb-splash-word');
+
+    const aMark = wa(mark, [
+      { opacity: 0, transform: 'translateX(-46px) scale(0.84)' },
+      { opacity: 1, transform: 'translateX(4px) scale(1.03)', offset: 0.7 },
+      { opacity: 1, transform: 'translateX(0) scale(1)' }
+    ], { duration: 500, delay: 140, easing: EASE_OUT, fill: 'forwards' });
+    if (aMark) anims.push(aMark);
+
+    const aTri = wa(tri, [
+      { opacity: 0, transform: 'translateX(-16px) scale(0.6)' },
+      { opacity: 1, transform: 'translateX(2px) scale(1.05)', offset: 0.65 },
+      { opacity: 0, transform: 'translateX(6px) scale(0.85)' }
+    ], { duration: 540, delay: 120, easing: EASE_OUT, fill: 'forwards' });
+    if (aTri) anims.push(aTri);
+
+    const aWord = wa(word, [
+      { clipPath: 'inset(0 100% 0 0)', transform: 'translateX(-10px)', opacity: 0.4 },
+      { clipPath: 'inset(0 0% 0 0)',   transform: 'translateX(0)',     opacity: 1 }
+    ], { duration: 460, delay: 460, easing: EASE_OUT, fill: 'forwards' });
+    if (aWord) anims.push(aWord);
+
+    // Toplam ~1.58 sn (1.7 sn altinda garantili)
+    holdTimer = setTimeout(() => finishSplash(false), 1260);
+  }
+
+  /* --- 5) Kopyalandi, parlama, yazilarak adres, Alt+D/Ctrl+V/Enter --- */
+  function flashCopyBtn(btn) {
+    if (!btn) return;
+    if (!btn.dataset.origLabel) {
+      btn.dataset.origLabel = btn.textContent;
+    }
+    const prev = animState.copyTimers.get(btn);
+    if (prev) clearTimeout(prev);
+
+    const isEn = (typeof appIsEn === 'function' && appIsEn());
+    btn.textContent = isEn ? 'Copied \u2713' : 'Kopyaland\u0131 \u2713';
+    if (!onbReduced()) {
+      wa(btn, [
+        { transform: 'scale(1)' },
+        { transform: 'scale(1.04)', offset: 0.4 },
+        { transform: 'scale(1)' }
+      ], { duration: 220, easing: EASE_OUT });
+    }
+    const t = setTimeout(() => {
+      if (btn.dataset.origLabel) btn.textContent = btn.dataset.origLabel;
+      delete btn.dataset.origLabel;
+      animState.copyTimers.delete(btn);
+    }, 1550);
+    animState.copyTimers.set(btn, t);
+  }
+
+  function glowInput(id) {
+    const el = document.getElementById(id);
+    if (!el || onbReduced()) return;
+    el.classList.remove('onb-input-glow');
+    void el.offsetWidth;
+    el.classList.add('onb-input-glow');
+  }
+
+  function typeUrl(targetText) {
+    const inp = document.getElementById('extw-url-input');
+    if (!inp) return;
+    animState.urlTypeToken++;
+    const tok = animState.urlTypeToken;
+    if (animState.urlTypeTimer) { clearTimeout(animState.urlTypeTimer); animState.urlTypeTimer = null; }
+    if (onbReduced() || !targetText) {
+      inp.value = targetText;
+      return;
+    }
+    const stepMs = Math.max(10, Math.min(26, Math.round(300 / Math.max(1, targetText.length))));
+    let i = 0;
+    inp.value = '';
+    function tick() {
+      if (tok !== animState.urlTypeToken) return;
+      i = Math.min(targetText.length, i + (targetText.length > 26 ? 2 : 1));
+      inp.value = targetText.slice(0, i);
+      if (i < targetText.length) {
+        animState.urlTypeTimer = setTimeout(tick, stepMs);
+      } else {
+        animState.urlTypeTimer = null;
+      }
+    }
+    tick();
+  }
+
+  function pulseStep3Kbds(force) {
+    if (onbReduced()) return;
+    const now = Date.now();
+    if (!force && now - animState.kbdCooldown < 950) return;
+    animState.kbdCooldown = now;
+    clearKbdTimers();
+    const kbds = document.querySelectorAll('#extw-step3-desc .extw-kbd');
+    kbds.forEach((k, idx) => {
+      const t = setTimeout(() => {
+        k.classList.add('onb-kbd-hit');
+        wa(k, [
+          { transform: 'translateY(0) scale(1)' },
+          { transform: 'translateY(2px) scale(0.94)', offset: 0.45 },
+          { transform: 'translateY(0) scale(1)' }
+        ], { duration: 240, easing: EASE_OUT });
+        const t2 = setTimeout(() => k.classList.remove('onb-kbd-hit'), 320);
+        animState.kbdTimers.push(t2);
+      }, idx * 250);
+      animState.kbdTimers.push(t);
+    });
+  }
+
+  /* --- 4) Yonsel adim gecisi + yukseklik + kademeli belirme --- */
+  function staggerPaneItems(pane, dir) {
+    if (!pane || onbReduced()) return;
+    let items = [];
+    if (pane.id === 'onb-pane-lang') {
+      items = pane.querySelectorAll('.onb-lang-logo, .onb-lang-title, .onb-lang-sub, .onb-lang-grid, .onb-lang-go');
+    } else if (pane.id === 'onb-pane-ext') {
+      items = pane.querySelectorAll(':scope > div');
+    } else if (pane.id === 'onb-pane-codec') {
+      items = pane.querySelectorAll('#onb-codec-body > *');
+    } else if (pane.id === 'onb-pane-done') {
+      items = pane.querySelectorAll('.onb-done-title, .onb-done-sub, .onb-sum-row');
+    }
+    items.forEach((el, idx) => {
+      const a = wa(el, [
+        { opacity: 0, transform: 'translate3d(' + (dir * 8) + 'px, 8px, 0)' },
+        { opacity: 1, transform: 'translate3d(0, 0, 0)' }
+      ], { duration: 240, delay: Math.min(idx * 40, 180), easing: EASE_OUT, fill: 'backwards' });
+      trackAnim(a);
+    });
+  }
+
+  /* --- Mevcut fonksiyonlari sarma --- */
+  const origRenderStepper = window.onbRenderStepper;
+  if (typeof origRenderStepper === 'function') {
+    window.onbRenderStepper = function () {
+      origRenderStepper.apply(this, arguments);
+      const fill = ensureStepperTrack();
+      if (fill && typeof onbState !== 'undefined') {
+        fill.style.width = (STAGE_PCT[onbState.stage] || 33.33) + '%';
+      }
+      const ids = ['ext', 'codec', 'done'];
+      for (const id of ids) {
+        const btn = document.getElementById('onb-st-' + id);
+        const num = document.getElementById('onb-st-num-' + id);
+        if (!btn || !num) continue;
+        const isDone = btn.classList.contains('is-done');
+        const wasDone = Boolean(animState.doneFlags[id]);
+        if (isDone) {
+          const shouldDraw = !wasDone && !onbReduced();
+          num.innerHTML = '<svg class="onb-mini-check' + (shouldDraw ? ' is-draw' : '') + '" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.2 8.4L6.6 11.7L13 4.8"></path></svg>';
+        }
+        animState.doneFlags[id] = isDone;
+      }
+    };
+  }
+
+  const origGoStage = window.onbGoStage;
+  if (typeof origGoStage === 'function') {
+    window.onbGoStage = function (stage) {
+      const bd = document.getElementById('extw-backdrop');
+      const card = bd ? bd.querySelector('.extw-card') : null;
+      const oldStage = animState.lastStage;
+      const isVisible = bd && bd.classList.contains('open') && card;
+
+      animState.navSeq++;
+      const seq = animState.navSeq;
+      cancelNavAnims();
+
+      if (!isVisible || onbReduced() || oldStage === stage) {
+        if (card) card.style.height = '';
+        origGoStage.apply(this, arguments);
+        animState.lastStage = stage;
+        requestAnimationFrame(() => {
+          if (stage === 'lang') syncLangIndicator(false);
+          if (stage === 'ext') syncBrowserIndicator(false);
+        });
+        return;
+      }
+
+      const dir = ((STAGE_ORDER[stage] || 0) >= (STAGE_ORDER[oldStage] || 0)) ? 1 : -1;
+      const oldPane = document.getElementById('onb-pane-' + oldStage);
+      const oldHeight = card.getBoundingClientRect().height;
+
+      function enterTarget() {
+        if (seq !== animState.navSeq) return;
+        card.style.height = 'auto';
+        origGoStage.call(null, stage);
+        animState.lastStage = stage;
+
+        const maxH = Math.floor(window.innerHeight * 0.92);
+        const targetH = Math.min(card.getBoundingClientRect().height, maxH);
+        if (oldHeight > 0 && targetH > 0 && Math.abs(targetH - oldHeight) > 4) {
+          card.style.height = oldHeight + 'px';
+          const hAnim = wa(card, [
+            { height: oldHeight + 'px' },
+            { height: targetH + 'px' }
+          ], { duration: 240, easing: EASE_OUT });
+          trackAnim(hAnim);
+          if (hAnim) {
+            hAnim.onfinish = () => { if (seq === animState.navSeq) card.style.height = ''; };
+            hAnim.oncancel = () => { if (seq === animState.navSeq) card.style.height = ''; };
+          } else {
+            card.style.height = '';
+          }
+        } else {
+          card.style.height = '';
+        }
+
+        const newPane = document.getElementById('onb-pane-' + stage);
+        if (newPane) {
+          newPane.scrollTop = 0;
+          const pIn = wa(newPane, [
+            { opacity: 0, transform: 'translate3d(' + (dir * 26) + 'px, 0, 0)' },
+            { opacity: 1, transform: 'translate3d(0, 0, 0)' }
+          ], { duration: 240, easing: EASE_OUT });
+          trackAnim(pIn);
+          staggerPaneItems(newPane, dir);
+        }
+
+        requestAnimationFrame(() => {
+          if (stage === 'lang') syncLangIndicator(false);
+          if (stage === 'ext') {
+            syncBrowserIndicator(false);
+            const tK = setTimeout(() => {
+              if (animState.lastStage === 'ext') pulseStep3Kbds(false);
+            }, 340);
+            animState.kbdTimers.push(tK);
+          }
+        });
+      }
+
+      if (oldPane && oldPane.classList.contains('onb-active')) {
+        const pOut = wa(oldPane, [
+          { opacity: 1, transform: 'translate3d(0, 0, 0)' },
+          { opacity: 0, transform: 'translate3d(' + (dir * -22) + 'px, 0, 0)' }
+        ], { duration: 110, easing: EASE_IN });
+        trackAnim(pOut);
+        if (pOut) pOut.onfinish = enterTarget;
+        else enterTarget();
+      } else {
+        enterTarget();
+      }
+    };
+  }
+
+  const origApplyLang = window.onbApplyLang;
+  if (typeof origApplyLang === 'function') {
+    window.onbApplyLang = function () {
+      // Dil degisince "Kopyalandi" buton etiket bellegini sifirla
+      document.querySelectorAll('#extw-backdrop button[data-orig-label]').forEach((b) => {
+        delete b.dataset.origLabel;
+      });
+      origApplyLang.apply(this, arguments);
+      requestAnimationFrame(() => syncLangIndicator(true));
+    };
+  }
+
+  const origRenderChips = window.extwRenderChips;
+  if (typeof origRenderChips === 'function') {
+    window.extwRenderChips = function () {
+      const prevRect = animState.lastBrowserRect;
+      origRenderChips.apply(this, arguments);
+      const changed = (typeof extwSelected !== 'undefined') && (extwSelected !== animState.lastBrowserId);
+      requestAnimationFrame(() => {
+        syncBrowserIndicator(Boolean(prevRect && changed), prevRect);
+      });
+    };
+  }
+
+  const origSelectBrowser = window.extwSelectBrowser;
+  if (typeof origSelectBrowser === 'function') {
+    window.extwSelectBrowser = function (id) {
+      const changed = id !== animState.lastBrowserId;
+      origSelectBrowser.apply(this, arguments);
+      animState.lastBrowserId = id;
+      if (changed && typeof extwGetBrowser === 'function') {
+        const b = extwGetBrowser();
+        if (b && b.url) typeUrl(b.url);
+        pulseStep3Kbds(true);
+      }
+    };
+  }
+
+  const origPreparePath = window.extwPreparePath;
+  if (typeof origPreparePath === 'function') {
+    window.extwPreparePath = async function (copyPath, openExplorer) {
+      const activeBtn = (document.activeElement && document.activeElement.tagName === 'BUTTON')
+        ? document.activeElement
+        : document.getElementById('extw-copy-path-btn');
+      const res = await origPreparePath.apply(this, arguments);
+      if (copyPath) {
+        const msg = document.getElementById('extw-path-msg');
+        if (msg && msg.classList.contains('ok')) {
+          const targetBtn = (activeBtn && activeBtn.getAttribute('onclick') && activeBtn.getAttribute('onclick').indexOf('extwPreparePath') !== -1)
+            ? activeBtn
+            : document.getElementById('extw-copy-path-btn');
+          flashCopyBtn(targetBtn);
+          glowInput('extw-path-input');
+          pulseStep3Kbds(true);
+        }
+      }
+      return res;
+    };
+  }
+
+  const origCopyUrl = window.extwCopyUrl;
+  if (typeof origCopyUrl === 'function') {
+    window.extwCopyUrl = async function () {
+      const copyBtn = document.querySelector('#onb-pane-ext button[onclick="extwCopyUrl()"]');
+      const res = await origCopyUrl.apply(this, arguments);
+      const msg = document.getElementById('extw-url-msg');
+      if (msg && msg.classList.contains('ok')) {
+        flashCopyBtn(copyBtn);
+        glowInput('extw-url-input');
+      }
+      return res;
+    };
+  }
+
+  /* --- 6) Gercek kodek taramasi: halka -> tik/uyari + 120 ms sirali acilis --- */
+  const origRenderCodecReport = window.onbRenderCodecReport;
+  if (typeof origRenderCodecReport === 'function') {
+    window.onbRenderCodecReport = function (rep) {
+      origRenderCodecReport.apply(this, arguments);
+      const animate = animState.animateNextCodec && !onbReduced();
+      animState.animateNextCodec = false;
+
+      const body = document.getElementById('onb-codec-body');
+      if (!body || !rep) return;
+
+      const heroIc = body.querySelector('.onb-hero-ic');
+      if (heroIc) {
+        const isOk = rep.overall_status === 'ready_codecs' || rep.overall_status === 'ready_player';
+        heroIc.innerHTML = isOk
+          ? '<svg class="onb-hero-svg' + (animate ? ' is-draw' : '') + '" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5L10 17.5L19 7"></path></svg>'
+          : '<svg class="onb-hero-svg' + (animate ? ' is-draw' : '') + '" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.5V13.5M12 17.5H12.01"></path></svg>';
+      }
+
+      body.querySelectorAll('.onb-item, .onb-player-row').forEach((card) => {
+        const pill = card.querySelector('.onb-pill');
+        if (!pill || pill.querySelector('.onb-pill-ic')) return;
+        const ic = document.createElement('span');
+        ic.className = 'onb-pill-ic';
+        if (pill.classList.contains('ok')) ic.textContent = '\u2713';
+        else if (pill.classList.contains('miss') || pill.classList.contains('warn')) ic.textContent = '!';
+        else ic.textContent = '\u2022';
+        pill.insertBefore(ic, pill.firstChild);
+      });
+
+      if (animate) {
+        const cards = body.querySelectorAll('.onb-item, .onb-player-row');
+        cards.forEach((card, idx) => {
+          const a = wa(card, [
+            { opacity: 0, transform: 'translateY(8px)' },
+            { opacity: 1, transform: 'translateY(0)' }
+          ], { duration: 240, delay: idx * 120, easing: EASE_OUT, fill: 'backwards' });
+          trackAnim(a);
+          const pill = card.querySelector('.onb-pill');
+          if (pill) {
+            const ap = wa(pill, [
+              { transform: 'scale(0.82)', opacity: 0.4 },
+              { transform: 'scale(1.06)', opacity: 1, offset: 0.65 },
+              { transform: 'scale(1)', opacity: 1 }
+            ], { duration: 240, delay: idx * 120 + 60, easing: EASE_OUT, fill: 'backwards' });
+            trackAnim(ap);
+          }
+        });
+      }
+    };
+  }
+
+  if (typeof window.onbRunCodecCheck === 'function') {
+    window.onbRunCodecCheck = async function () {
+      const t = (typeof onbT === 'function') ? onbT() : {};
+      const body = document.getElementById('onb-codec-body');
+      const nextBtn = document.getElementById('onb-codec-next-btn');
+      const seq = ++animState.codecSeq;
+      onbState.codecLoading = true;
+      if (body) {
+        body.innerHTML =
+          '<div class="onb-hero">' +
+            '<div class="onb-hero-ic"><span class="onb-ring" aria-hidden="true"></span></div>' +
+            '<div><div class="onb-hero-t">' + onbEsc(t.scanTitle || '') + '</div>' +
+            '<div class="onb-hero-d">' + onbEsc(t.scanDesc || '') + '</div></div>' +
+          '</div>';
+      }
+      try {
+        const rep = await onbInvoke('check_media_playback_support');
+        if (seq !== animState.codecSeq) return;
+        onbState.codecReport = rep;
+        const isReady = rep && (rep.overall_status === 'ready_codecs' || rep.overall_status === 'ready_player');
+        if (isReady) onbState.codecStatus = 'done';
+        animState.animateNextCodec = true;
+        window.onbRenderCodecReport(rep);
+        if (nextBtn) {
+          nextBtn.className = isReady ? 'extw-btn extw-btn-ok' : 'extw-btn extw-btn-primary';
+          nextBtn.textContent = isReady ? onbT().nextReady : onbT().nextSkip;
+        }
+      } catch (e) {
+        if (seq !== animState.codecSeq) return;
+        onbState.codecReport = null;
+        if (body) {
+          body.innerHTML =
+            '<div class="onb-hero err">' +
+              '<div class="onb-hero-ic">!</div>' +
+              '<div><div class="onb-hero-t">' + onbEsc(onbT().errTitle) + '</div>' +
+              '<div class="onb-hero-d">' + onbEsc(e) + onbEsc(onbT().errTail) + '</div></div>' +
+            '</div>';
+        }
+      } finally {
+        if (seq === animState.codecSeq) {
+          onbState.codecLoading = false;
+          if (typeof window.onbRenderStepper === 'function') window.onbRenderStepper();
+        }
+      }
+    };
+  }
+
+  /* --- 7) Ozet buyuk tik + etrafa sacilan kisa cizgiler --- */
+  const origRenderDone = window.onbRenderDone;
+  if (typeof origRenderDone === 'function') {
+    window.onbRenderDone = function () {
+      origRenderDone.apply(this, arguments);
+      const rep = (typeof onbState !== 'undefined') ? onbState.codecReport : null;
+      const codecReady = rep && (rep.overall_status === 'ready_codecs' || rep.overall_status === 'ready_player');
+      const ic = document.querySelector('#onb-done-body .onb-done-ic');
+      if (!ic || !codecReady) return;
+
+      const ticks = [];
+      const count = 10;
+      for (let i = 0; i < count; i++) {
+        const ang = (Math.PI * 2 * i) / count - Math.PI / 2;
+        const r1 = 30, r2 = 38;
+        const x1 = (42 + Math.cos(ang) * r1).toFixed(1);
+        const y1 = (42 + Math.sin(ang) * r1).toFixed(1);
+        const x2 = (42 + Math.cos(ang) * r2).toFixed(1);
+        const y2 = (42 + Math.sin(ang) * r2).toFixed(1);
+        ticks.push('<line class="onb-burst-line" data-ang="' + ang.toFixed(4) + '" x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '"></line>');
+      }
+      ic.classList.add('onb-done-ic-svg');
+      ic.innerHTML =
+        '<svg class="onb-done-svg" viewBox="0 0 84 84" aria-hidden="true">' +
+          ticks.join('') +
+          '<circle class="onb-done-circle" cx="42" cy="42" r="26"></circle>' +
+          '<path class="onb-done-check" d="M30 43.2L38.4 51.4L54.8 33.8"></path>' +
+        '</svg>';
+
+      if (onbReduced()) return;
+      const circle = ic.querySelector('.onb-done-circle');
+      const check  = ic.querySelector('.onb-done-check');
+      trackAnim(wa(circle, [
+        { strokeDashoffset: 170, transform: 'scale(0.9)' },
+        { strokeDashoffset: 0,   transform: 'scale(1)' }
+      ], { duration: 420, easing: EASE_OUT }));
+      trackAnim(wa(check, [
+        { strokeDashoffset: 42 },
+        { strokeDashoffset: 0 }
+      ], { duration: 320, delay: 200, easing: EASE_OUT, fill: 'backwards' }));
+      ic.querySelectorAll('.onb-burst-line').forEach((ln) => {
+        const ang = Number(ln.dataset.ang || 0);
+        const dx = Math.cos(ang) * 9;
+        const dy = Math.sin(ang) * 9;
+        trackAnim(wa(ln, [
+          { opacity: 0, transform: 'translate(0px, 0px) scale(0.7)' },
+          { opacity: 0.9, transform: 'translate(' + (dx * 0.45).toFixed(1) + 'px,' + (dy * 0.45).toFixed(1) + 'px) scale(1)', offset: 0.35 },
+          { opacity: 0, transform: 'translate(' + dx.toFixed(1) + 'px,' + dy.toFixed(1) + 'px) scale(0.8)' }
+        ], { duration: 520, delay: 290, easing: EASE_OUT }));
+      });
+    };
+  }
+
+  /* --- 8) Kapanis kuculup solma + 1) Acilis kontrolu --- */
+  const origOpenExtWizard = window.openExtWizard;
+  if (typeof origOpenExtWizard === 'function') {
+    window.openExtWizard = async function (isAuto) {
+      let shouldSplash = false;
+      if (isAuto && !animState.splashShown && !onbReduced()) {
+        animState.splashShown = true;
+        let startedMin = false;
+        try {
+          if (typeof onbInvoke === 'function') {
+            startedMin = Boolean(await onbInvoke('was_started_minimized'));
+          }
+        } catch (e) {}
+        shouldSplash = !startedMin;
+      }
+      if (shouldSplash) playSplashOverlay();
+      animState.closing = false;
+      animState.doneFlags = { ext: false, codec: false, done: false };
+      const bd = document.getElementById('extw-backdrop');
+      const card = bd ? bd.querySelector('.extw-card') : null;
+      if (bd) bd.style.opacity = '';
+      if (card) { card.style.opacity = ''; card.style.transform = ''; card.style.height = ''; }
+      const ret = await origOpenExtWizard.apply(this, arguments);
+      requestAnimationFrame(() => {
+        if (typeof onbState !== 'undefined' && onbState.stage === 'lang') syncLangIndicator(false);
+        else syncBrowserIndicator(false);
+      });
+      return ret;
+    };
+  }
+
+  const origFinish = window.extwFinish;
+  if (typeof origFinish === 'function') {
+    window.extwFinish = async function (markDone) {
+      const bd = document.getElementById('extw-backdrop');
+      const card = bd ? bd.querySelector('.extw-card') : null;
+      if (!bd || !bd.classList.contains('open')) return origFinish.apply(this, arguments);
+      if (animState.closing) return;
+      animState.closing = true;
+      cancelNavAnims();
+      clearKbdTimers();
+
+      if (onbReduced() || !card) {
+        animState.closing = false;
+        return origFinish.apply(this, arguments);
+      }
+
+      const aBd = wa(bd, [{ opacity: 1 }, { opacity: 0 }], { duration: 220, easing: EASE_IN, fill: 'forwards' });
+      const aCard = wa(card, [
+        { opacity: 1, transform: 'scale(1) translateY(0)' },
+        { opacity: 0, transform: 'scale(0.94) translateY(8px)' }
+      ], { duration: 220, easing: EASE_IN, fill: 'forwards' });
+
+      await new Promise((resolve) => {
+        let done = false;
+        const fin = () => { if (!done) { done = true; resolve(); } };
+        if (aCard) aCard.onfinish = fin;
+        setTimeout(fin, 260);
+      });
+
+      if (aBd) { try { aBd.cancel(); } catch (e) {} }
+      if (aCard) { try { aCard.cancel(); } catch (e) {} }
+      bd.style.opacity = '';
+      card.style.opacity = '';
+      card.style.transform = '';
+      card.style.height = '';
+      animState.closing = false;
+      return origFinish.apply(this, arguments);
+    };
+  }
+
+  // Adim 3 kutusuna gelince Alt+D / Ctrl+V / Enter tus animasyonu
+  const step3Desc = document.getElementById('extw-step3-desc');
+  if (step3Desc) {
+    const step3Card = step3Desc.closest('.extw-step');
+    if (step3Card) step3Card.addEventListener('mouseenter', () => pulseStep3Kbds(false));
+  }
+
+  // Pencere boyutu degisince kayan cerceveleri hizala
+  window.addEventListener('resize', () => {
+    const bd = document.getElementById('extw-backdrop');
+    if (!bd || !bd.classList.contains('open')) return;
+    if (typeof onbState !== 'undefined' && onbState.stage === 'lang') syncLangIndicator(false);
+    else if (typeof onbState !== 'undefined' && onbState.stage === 'ext') syncBrowserIndicator(false);
+  });
+
+  ensureStepperTrack();
+})();
 </script>
 </body>
 </html>

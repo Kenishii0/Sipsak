@@ -19,7 +19,7 @@ use tauri::{AppHandle, Emitter, Manager, State, WindowEvent};
 
 
 const CREATE_NO_WINDOW: u32 = 0x08000000;
-const CURRENT_VERSION: &str = "1.12.47";
+const CURRENT_VERSION: &str = "1.12.48";
 const GITHUB_REPO: &str = "Kenishii0/Sipsak";
 const BRIDGE_ADDR: &str = "127.0.0.1:45820";
 const MAX_FINISHED_QUEUE_ITEMS: usize = 60;
@@ -667,6 +667,13 @@ fn show_main_window(app: &AppHandle) {
         let _ = w.unminimize();
         let _ = w.set_focus();
     }
+}
+
+struct StartMinimizedFlag(bool);
+
+#[tauri::command]
+fn was_started_minimized(flag: State<'_, StartMinimizedFlag>) -> bool {
+    flag.0
 }
 
 #[tauri::command]
@@ -7502,6 +7509,7 @@ fn main() {
         .manage(app_settings)
         .manage(exit_flag)
         .manage(update_state)
+        .manage(StartMinimizedFlag(start_minimized))
         .setup(move |app| {
             append_log("INFO", &format!("Şipşak v{} başlatıldı.", CURRENT_VERSION));
             start_queue_worker(app.handle().clone(), b_worker, q_worker);
@@ -7591,6 +7599,7 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             get_app_version,
+            was_started_minimized,
             get_app_settings,
             set_close_to_tray,
             set_autostart,
