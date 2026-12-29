@@ -6308,83 +6308,75 @@ document.addEventListener('keydown', (e) => {
     prevRowStatus.set(entry.idStr, it.status);
   }
 
+  const origRenderQueue = window.renderQueue;
+  const seenQueueIds = new Set();
+  let hadFirstQueueSync = false;
+
   window.renderQueue = function (items) {
-    queueItems = Array.isArray(items) ? items : [];
-    const list = document.getElementById('queue-list');
-    const clearBtn = document.getElementById('clear-finished-btn');
-    if (!list) return;
-
-    const isInitialLoad = !queueInitDone;
-    const activeCount = queueItems.filter((it) => it.status === 'active' || it.status === 'queued').length;
-    const finishedCount = queueItems.filter((it) => it.status === 'done' || it.status === 'error' || it.status === 'cancelled').length;
-    updateQueueCountUI(activeCount, queueItems.length, finishedCount);
-    if (clearBtn) clearBtn.classList.toggle('hidden', finishedCount === 0);
-
-    let hasNewDone = false;
-    queueItems.forEach((it) => {
-      if (it.status === 'done' && !prevDoneIds.has(it.id)) {
-        prevDoneIds.add(it.id);
-        if (queueInitDone) hasNewDone = true;
-      }
-    });
-    queueInitDone = true;
-    if (hasNewDone && typeof scheduleLibraryRefresh === 'function') scheduleLibraryRefresh();
-
-    // Ilk calismada eski (yonetilmeyen) satir varsa temizle
-    if (queueRowMap.size === 0) {
-      Array.from(list.querySelectorAll('.q-row')).forEach((el) => el.remove());
-    }
-
-    const empty = ensureQueueEmpty(list);
-    const liveIds = new Set();
-    let cursor = empty.nextSibling;
-
-    queueItems.forEach((it) => {
-      const idStr = String(it.id);
-      liveIds.add(idStr);
-      if (removingIds.has(idStr)) return;
-
-      let entry = queueRowMap.get(idStr);
-      const isNew = !entry;
-      if (isNew) {
-        entry = createRowEntry(idStr);
-        queueRowMap.set(idStr, entry);
-      }
-      updateRowEntry(entry, it, isInitialLoad);
-
-      if (entry.row !== cursor) {
-        list.insertBefore(entry.row, cursor);
-      } else {
-        cursor = cursor.nextSibling;
-      }
-
-      if (isNew && !isInitialLoad && !isCalm()) {
-        const h = entry.row.offsetHeight;
-        if (h > 0) {
-          const anim = wa(entry.row, [
-            { height: '0px', opacity: 0 },
-            { height: h + 'px', opacity: 1 }
-          ], { duration: 380, easing: EASE_OUT });
-          if (anim) {
-            anim.onfinish = () => { entry.row.style.height = ''; entry.row.style.opacity = ''; };
+    const ret = (typeof origRenderQueue === 'function')
+      ? origRenderQueue.apply(this, arguments)
+      : undefined;
+    try {
+      const arr = Array.isArray(items)
+        ? items
+        : (items && Array.isArray(items.items) ? items.items : []);
+      const list = document.getElementById('queue-list');
+      if (list) {
+        const rows = Array.from(list.querySelectorAll('.q-row'));
+        queueRowMap.clear();
+        rows.forEach((row, idx) => {
+          const it = (row.dataset.id
+            ? arr.find((x) => x && x.id !== undefined && String(x.id) === row.dataset.id)
+            : null) || arr[idx];
+          const idStr = row.dataset.id || (it && it.id !== undefined ? String(it.id) : '');
+          if (idStr) {
+            queueRowMap.set(idStr, { row });
+            if (!row.dataset.id) row.dataset.id = idStr;
           }
-        }
+          if (it) {
+            const st = String(it.status || '').toLowerCase();
+            const isPaused = Boolean((typeof queuePaused !== 'undefined' && queuePaused) || it.stage === 'Duraklat\u0131ld\u0131');
+            row.classList.remove('q-is-running', 'q-is-paused', 'q-is-done', 'q-is-err');
+            if (st === 'active' || st === 'downloading') {
+              row.classList.add(isPaused ? 'q-is-paused' : 'q-is-running');
+            } else if (st === 'done' || st === 'completed') {
+              row.classList.add('q-is-done');
+            } else if (st === 'error' || st === 'failed') {
+              row.classList.add('q-is-err');
+            }
+            const prevSt = idStr ? prevRowStatus.get(idStr) : undefined;
+            if (hadFirstQueueSync && idStr && !seenQueueIds.has(idStr) && !isCalm()) {
+              const h = row.offsetHeight;
+              if (h > 0) {
+                wa(row, [{ height: '0px', opacity: 0 }, { height: h + 'px', opacity: 1 }], { duration: 360, easing: EASE_OUT });
+              }
+            }
+            if (hadFirstQueueSync && idStr && prevSt !== st && !isCalm()) {
+              if (st === 'done' || st === 'completed') {
+                wa(row, [
+                  { backgroundColor: 'color-mix(in srgb, var(--ok) 26%, transparent)' },
+                  { backgroundColor: 'transparent' }
+                ], { duration: 900, easing: EASE_OUT });
+              } else if (st === 'error' || st === 'failed') {
+                wa(row, [
+                  { backgroundColor: 'color-mix(in srgb, var(--err) 26%, transparent)' },
+                  { backgroundColor: 'transparent' }
+                ], { duration: 900, easing: EASE_OUT });
+              }
+            }
+            if (idStr) {
+              seenQueueIds.add(idStr);
+              prevRowStatus.set(idStr, st);
+            }
+          }
+        });
       }
-    });
-
-    // Artik listede olmayan satirlari kaldir (cikis animasyonu devam edenleri bekle)
-    for (const [idStr, entry] of Array.from(queueRowMap.entries())) {
-      if (!liveIds.has(idStr) && !removingIds.has(idStr)) {
-        entry.row.remove();
-        queueRowMap.delete(idStr);
-        prevRowStatus.delete(idStr);
-      }
+      hadFirstQueueSync = true;
+    } catch (e) {
+      if (window.console && console.warn) console.warn('[main-anim] renderQueue:', e);
     }
-
-    const showEmpty = queueItems.length === 0 && removingIds.size === 0;
-    empty.classList.toggle('hidden', !showEmpty);
+    return ret;
   };
-
   /* --- 8) Kaldirilan satir saga kayip kapanir (backend istegini bekletmez) --- */
   const origRemoveQueueItem = window.removeQueueItem;
   window.removeQueueItem = function (id) {
