@@ -5206,5 +5206,1288 @@ document.addEventListener('keydown', (e) => {
   ensureStepperTrack();
 })();
 </script>
+<style id="main-anim-style">
+  /* Dokunsal buton tepkisi */
+  .app-shell .btn,
+  .app-shell .btn-paste,
+  .app-shell .lib-act,
+  .app-shell .lib-pill,
+  .app-shell .lib-refresh-btn {
+    transition: transform 0.12s cubic-bezier(0.2, 0.8, 0.2, 1), background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+  }
+  .app-shell .btn:active:not(:disabled),
+  .app-shell .btn-paste:active,
+  .app-shell .lib-act:active,
+  .app-shell .lib-pill:active,
+  .app-shell .lib-refresh-btn:active {
+    transform: scale(0.96);
+  }
+
+  /* 1) Logonun hiz cizgileri (mevcut sipsak-logo.png korunur) */
+  .top-brand {
+    position: relative;
+  }
+  .ma-spd-lines {
+    position: absolute;
+    left: -14px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 18px;
+    height: 20px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    pointer-events: none;
+    z-index: 2;
+  }
+  .ma-spd {
+    display: block;
+    height: 2px;
+    border-radius: 999px;
+    background: var(--accent);
+    opacity: 0;
+    transform-origin: right center;
+  }
+  .ma-spd:nth-child(1) { width: 12px; margin-left: 4px; }
+  .ma-spd:nth-child(2) { width: 18px; }
+  .ma-spd:nth-child(3) { width: 10px; margin-left: 6px; }
+
+  /* 2) Sol menu kayan secili sayfa gostergesi */
+  .sidebar {
+    position: relative;
+  }
+  #nav-ind {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    height: 44px;
+    border-left: 3px solid var(--accent);
+    background: var(--active-nav);
+    pointer-events: none;
+    z-index: 0;
+    transform: translateY(0);
+    transition: transform 0.36s cubic-bezier(0.3, 1.4, 0.5, 1), height 0.25s ease;
+  }
+  .sidebar .nav-btn {
+    position: relative;
+    z-index: 1;
+    background: transparent !important;
+    border-left-color: transparent !important;
+  }
+  .sidebar .nav-btn:hover {
+    background: transparent !important;
+    color: var(--accent);
+  }
+  .sidebar .side-footer {
+    position: relative;
+    z-index: 1;
+  }
+
+  /* 2) Indir disindaki sayfalarda sag panelin kayarak kapanmasi */
+  .app-shell .main-area {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 240px;
+    grid-template-rows: minmax(0, 1fr);
+    overflow: hidden;
+    transition: grid-template-columns 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .app-shell .main-area.ma-wide {
+    grid-template-columns: minmax(0, 1fr) 0px;
+  }
+  .app-shell .main-area > .page.active {
+    grid-column: 1;
+    grid-row: 1;
+    min-width: 0;
+    min-height: 0;
+  }
+  .app-shell .main-area #tab-local.active {
+    display: flex;
+    flex-direction: column;
+    padding: 0;
+    overflow: hidden;
+  }
+  .app-shell .main-area #tab-local .queue-col {
+    flex: 1;
+    min-height: 0;
+  }
+  .app-shell .main-area > .options-panel {
+    grid-column: 2;
+    grid-row: 1;
+    width: auto;
+    min-width: 0;
+    padding: 0;
+    overflow: hidden;
+    border-left: 1px solid var(--border);
+    display: block;
+    background: var(--panel);
+    transition: border-left-color 0.3s ease, visibility 0.4s;
+  }
+  .app-shell .main-area.ma-wide > .options-panel {
+    border-left-color: transparent;
+    visibility: hidden;
+    pointer-events: none;
+  }
+  .options-panel-inner {
+    width: 240px;
+    height: 100%;
+    padding: 14px;
+    overflow-y: auto;
+    overflow-x: hidden;
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+  }
+  @media (max-width: 900px) {
+    .app-shell .main-area {
+      grid-template-columns: minmax(0, 1fr) 216px;
+    }
+    .app-shell .main-area.ma-wide {
+      grid-template-columns: minmax(0, 1fr) 0px;
+    }
+    .options-panel-inner {
+      width: 216px;
+      padding: 12px;
+    }
+  }
+
+  /* 3) Sag panelin ustundeki video onizlemesi */
+  .options-panel-inner #preview-strip {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 7px;
+    padding: 0 0 11px 0;
+    border: 0;
+    border-bottom: 1px solid var(--border);
+    background: transparent;
+    overflow: hidden;
+    flex-shrink: 0;
+  }
+  .options-panel-inner #preview-strip .preview-thumb {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 16 / 9;
+    border-radius: var(--radius);
+    font-size: 11.5px;
+  }
+  .options-panel-inner #preview-strip .preview-info {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .options-panel-inner #preview-strip .preview-title {
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    font-size: 12.5px;
+    line-height: 1.3;
+  }
+  .options-panel-inner #preview-strip .preview-meta {
+    font-size: 11.5px;
+  }
+  .options-panel-inner #preview-strip .preview-clear {
+    position: absolute;
+    top: 5px;
+    right: 5px;
+    width: 22px;
+    height: 22px;
+    font-size: 14px;
+    line-height: 1;
+    background: var(--panel);
+    opacity: 0.92;
+  }
+
+  /* 4) Kuyruga ucan etiket */
+  .ma-ghost {
+    position: fixed;
+    left: 0;
+    top: 0;
+    max-width: 260px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    pointer-events: none;
+    background: var(--accent);
+    color: var(--accent-fg);
+    padding: 5px 10px;
+    border-radius: var(--radius);
+    font-size: 12.5px;
+    font-weight: 600;
+    z-index: 1600;
+  }
+
+  /* 5, 6, 7, 8) Kuyruk satiri, akan cizgiler, duraklatma, tik ve parlama */
+  .q-row {
+    position: relative;
+    overflow: hidden;
+    flex: none;
+  }
+  .q-row > .q-flash {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0;
+    z-index: 0;
+  }
+  .q-row > .q-row-top,
+  .q-row > .q-err-line,
+  .q-row > .q-track {
+    position: relative;
+    z-index: 1;
+  }
+  .q-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-variant-numeric: tabular-nums;
+  }
+  .q-tick {
+    width: 14px;
+    height: 14px;
+    flex-shrink: 0;
+    fill: none;
+    stroke: var(--ok);
+    stroke-width: 2.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .q-tick path {
+    stroke-dasharray: 18;
+    stroke-dashoffset: 0;
+  }
+  .q-track {
+    transition: height 0.4s 0.6s cubic-bezier(0.2, 0.8, 0.2, 1),
+                opacity 0.4s 0.6s ease,
+                margin-top 0.4s 0.6s ease;
+  }
+  .q-row.q-is-done .q-track {
+    height: 0;
+    opacity: 0;
+    margin-top: -6px;
+  }
+  .q-row.q-no-trans .q-track {
+    transition: none !important;
+  }
+  .q-fill {
+    position: relative;
+    overflow: hidden;
+    transition: width 0.14s linear, opacity 0.2s ease, background-color 0.2s ease;
+  }
+  .q-row.q-is-running .q-fill::after,
+  .q-row.q-is-paused .q-fill::after {
+    content: "";
+    position: absolute;
+    inset: 0 0 0 -20px;
+    background: repeating-linear-gradient(
+      90deg,
+      transparent 0 12px,
+      var(--accent-fg) 12px 20px
+    );
+    opacity: 0.35;
+    animation: maStripeRun 0.4s linear infinite;
+  }
+  .q-row.q-is-paused .q-fill {
+    opacity: 0.4;
+  }
+  .q-row.q-is-paused .q-fill::after {
+    animation-play-state: paused;
+  }
+  @keyframes maStripeRun {
+    to { transform: translateX(20px); }
+  }
+  .ma-qnum {
+    display: inline-block;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* 8) Sikistir tiki yaylanmasi */
+  #cmp-enabled {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 17px;
+    height: 17px;
+    margin: 0;
+    border: 1.5px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--input);
+    display: inline-grid;
+    place-items: center;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background-color 0.18s ease, border-color 0.18s ease;
+  }
+  #cmp-enabled::after {
+    content: "";
+    width: 9px;
+    height: 5px;
+    border-left: 2px solid var(--accent-fg);
+    border-bottom: 2px solid var(--accent-fg);
+    transform: translateY(-1px) rotate(-45deg) scale(0);
+    transition: transform 0.3s cubic-bezier(0.3, 1.8, 0.5, 1);
+  }
+  #cmp-enabled:hover {
+    border-color: var(--accent);
+  }
+  #cmp-enabled:checked {
+    background: var(--accent);
+    border-color: var(--accent);
+  }
+  #cmp-enabled:checked::after {
+    transform: translateY(-1px) rotate(-45deg) scale(1);
+  }
+  #cmp-enabled:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  /* 9) Tur secimine gore yumusakca acilip kapanan secenekler */
+  .ma-fold {
+    display: grid;
+    grid-template-rows: 1fr;
+    opacity: 1;
+    margin-top: 0;
+    transition: grid-template-rows 0.3s cubic-bezier(0.2, 0.8, 0.2, 1),
+                opacity 0.25s ease,
+                margin-top 0.3s cubic-bezier(0.2, 0.8, 0.2, 1),
+                visibility 0.3s;
+  }
+  .ma-fold > .ma-fold-inner {
+    overflow: hidden;
+    min-height: 0;
+  }
+  .ma-fold.is-off {
+    grid-template-rows: 0fr;
+    opacity: 0;
+    margin-top: -11px;
+    visibility: hidden;
+    pointer-events: none;
+  }
+  .ma-fold.ma-gap-9.is-off {
+    margin-top: -9px;
+  }
+  .ma-fold.ma-no-trans {
+    transition: none !important;
+  }
+
+  /* 10) Klasoru ac bildirimi */
+  #ma-toast {
+    position: fixed;
+    left: 50%;
+    bottom: 24px;
+    transform: translateX(-50%);
+    background: var(--accent);
+    color: var(--accent-fg);
+    padding: 9px 15px;
+    border-radius: var(--radius);
+    font-size: 13px;
+    font-weight: 600;
+    opacity: 0;
+    pointer-events: none;
+    z-index: 1500;
+    white-space: nowrap;
+  }
+
+  /* Sistem "animasyonlari azalt" ayari */
+  @media (prefers-reduced-motion: reduce) {
+    .app-shell .main-area,
+    #nav-ind,
+    .ma-fold,
+    .q-track,
+    .q-fill,
+    #cmp-enabled,
+    #cmp-enabled::after,
+    .app-shell .btn,
+    .app-shell .btn-paste,
+    .app-shell .lib-act,
+    .app-shell .lib-pill,
+    .app-shell .lib-refresh-btn,
+    .app-shell .main-area > .options-panel {
+      transition: none !important;
+    }
+    .q-row.q-is-running .q-fill::after,
+    .q-row.q-is-paused .q-fill::after {
+      animation: none !important;
+      opacity: 0 !important;
+    }
+  }
+</style>
+<script id="main-anim-script">
+(function () {
+  const EASE_OUT = 'cubic-bezier(0.2, 0.8, 0.2, 1)';
+  const isCalm = () => Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const wa = (el, frames, opts) => {
+    if (!el || typeof el.animate !== 'function') return null;
+    try { return el.animate(frames, opts); } catch (e) { return null; }
+  };
+
+  let introPlayed = false;
+  let activeTabId = 'local';
+  let pauseInited = false;
+  let lastPaused = false;
+  let lastCountSig = '';
+  let lastCountNums = [];
+  let pvSeq = 0;
+  let pvClosing = false;
+  let pvAnim = null;
+  let pvThumbAnim = null;
+  let toastAnim = null;
+  let toastTimer = null;
+
+  const queueRowMap = new Map();
+  const prevRowStatus = new Map();
+  const removingIds = new Set();
+  const foldMap = new Map();
+
+  /* --- DOM duzen hazirligi (mevcut ID/handler/metinlere dokunmadan) --- */
+  function setupSpeedLines() {
+    const brand = document.querySelector('.top-brand');
+    if (!brand || brand.querySelector('.ma-spd-lines')) return;
+    const wrap = document.createElement('span');
+    wrap.className = 'ma-spd-lines';
+    wrap.setAttribute('aria-hidden', 'true');
+    for (let i = 0; i < 3; i++) {
+      const ln = document.createElement('span');
+      ln.className = 'ma-spd';
+      wrap.appendChild(ln);
+    }
+    brand.insertBefore(wrap, brand.firstChild);
+  }
+
+  function setupMainLayoutAndPreview() {
+    const mainArea = document.querySelector('.main-area');
+    const localTab = document.getElementById('tab-local');
+    const panel = document.querySelector('.options-panel');
+    if (!mainArea || !localTab || !panel) return;
+
+    if (panel.parentElement !== mainArea) {
+      const inner = document.createElement('div');
+      inner.className = 'options-panel-inner';
+      while (panel.firstChild) inner.appendChild(panel.firstChild);
+      panel.appendChild(inner);
+      mainArea.appendChild(panel);
+    }
+
+    const inner = panel.querySelector('.options-panel-inner') || panel;
+    const preview = document.getElementById('preview-strip');
+    const heading = inner.querySelector('h2');
+    if (preview && preview.parentElement !== inner) {
+      if (heading && heading.nextSibling) inner.insertBefore(preview, heading.nextSibling);
+      else inner.appendChild(preview);
+    }
+  }
+
+  function ensureNavIndicator() {
+    const sidebar = document.querySelector('.sidebar');
+    if (!sidebar) return null;
+    let ind = document.getElementById('nav-ind');
+    if (!ind) {
+      ind = document.createElement('span');
+      ind.id = 'nav-ind';
+      ind.setAttribute('aria-hidden', 'true');
+      sidebar.insertBefore(ind, sidebar.firstChild);
+    }
+    return ind;
+  }
+
+  function alignNavIndicator(animate) {
+    const ind = ensureNavIndicator();
+    const activeBtn = document.querySelector('.sidebar .nav-btn.active');
+    if (!ind || !activeBtn) return;
+    if (!animate || isCalm()) {
+      const prevTrans = ind.style.transition;
+      ind.style.transition = 'none';
+      ind.style.transform = 'translateY(' + activeBtn.offsetTop + 'px)';
+      ind.style.height = activeBtn.offsetHeight + 'px';
+      void ind.offsetHeight;
+      ind.style.transition = prevTrans;
+    } else {
+      ind.style.transform = 'translateY(' + activeBtn.offsetTop + 'px)';
+      ind.style.height = activeBtn.offsetHeight + 'px';
+    }
+  }
+
+  function wrapFoldable(id, gapClass) {
+    const el = document.getElementById(id);
+    if (!el) return null;
+    if (foldMap.has(id)) return foldMap.get(id);
+    const wrap = document.createElement('div');
+    wrap.className = 'ma-fold' + (gapClass ? (' ' + gapClass) : '');
+    const inner = document.createElement('div');
+    inner.className = 'ma-fold-inner';
+    el.parentNode.insertBefore(wrap, el);
+    inner.appendChild(el);
+    wrap.appendChild(inner);
+    el.classList.remove('hidden');
+    foldMap.set(id, wrap);
+    return wrap;
+  }
+
+  function setFoldOpen(id, open, instant) {
+    const wrap = foldMap.get(id);
+    if (!wrap) return;
+    if (instant || isCalm()) {
+      wrap.classList.add('ma-no-trans');
+      wrap.classList.toggle('is-off', !open);
+      void wrap.offsetHeight;
+      wrap.classList.remove('ma-no-trans');
+    } else {
+      wrap.classList.toggle('is-off', !open);
+    }
+  }
+
+  function setupFoldables() {
+    wrapFoldable('quality-wrap', '');
+    wrapFoldable('audio-wrap', '');
+    wrapFoldable('gif-wrap', '');
+    wrapFoldable('fps-wrap', '');
+    wrapFoldable('compress-box', '');
+    wrapFoldable('cmp-opts', 'ma-gap-9');
+    wrapFoldable('cmp-mb-wrap', 'ma-gap-9');
+    syncFolds(true);
+  }
+
+  function syncFolds(instant) {
+    const m = (typeof mode !== 'undefined') ? mode : 'video';
+    setFoldOpen('quality-wrap', m === 'video', instant);
+    setFoldOpen('fps-wrap', m === 'video', instant);
+    setFoldOpen('audio-wrap', m === 'audio', instant);
+    setFoldOpen('gif-wrap', m === 'gif', instant);
+    setFoldOpen('compress-box', m === 'video', instant);
+
+    const cmpEn = document.getElementById('cmp-enabled');
+    const cmpOpen = m === 'video' && Boolean(cmpEn && cmpEn.checked);
+    setFoldOpen('cmp-opts', cmpOpen, instant);
+
+    const presetEl = document.getElementById('cmp-preset');
+    setFoldOpen('cmp-mb-wrap', Boolean(presetEl && presetEl.value === 'target_mb'), instant);
+  }
+
+  function ensureToast() {
+    let el = document.getElementById('ma-toast');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'ma-toast';
+      el.setAttribute('role', 'status');
+      el.setAttribute('aria-live', 'polite');
+      document.body.appendChild(el);
+    }
+    return el;
+  }
+
+  function showToast(text) {
+    const el = ensureToast();
+    el.textContent = text;
+    if (toastAnim) { try { toastAnim.cancel(); } catch (e) {} toastAnim = null; }
+    if (toastTimer) { clearTimeout(toastTimer); toastTimer = null; }
+
+    if (isCalm()) {
+      el.style.opacity = '1';
+      el.style.transform = 'translateX(-50%)';
+      toastTimer = setTimeout(() => { el.style.opacity = '0'; toastTimer = null; }, 1600);
+      return;
+    }
+
+    toastAnim = wa(el, [
+      { opacity: 0, transform: 'translate(-50%, 12px)' },
+      { opacity: 1, transform: 'translate(-50%, 0)', offset: 0.14 },
+      { opacity: 1, transform: 'translate(-50%, 0)', offset: 0.8 },
+      { opacity: 0, transform: 'translate(-50%, 0)' }
+    ], { duration: 1800, easing: EASE_OUT });
+    if (toastAnim) {
+      toastAnim.onfinish = () => { toastAnim = null; };
+    }
+  }
+
+  /* --- 1) Acilis animasyonu (toplam <= 1 sn; tepside baslarsa oynamaz) --- */
+  function playMainIntro() {
+    if (introPlayed || isCalm()) return;
+    introPlayed = true;
+
+    const topbar = document.querySelector('.topbar');
+    const navBtns = Array.from(document.querySelectorAll('.sidebar .nav-btn'));
+    const ind = document.getElementById('nav-ind');
+    const panel = document.querySelector('.options-panel');
+    const activePage = document.querySelector('.main-area > .page.active');
+    const spds = Array.from(document.querySelectorAll('.top-brand .ma-spd'));
+
+    if (topbar) {
+      wa(topbar, [
+        { transform: 'translateY(-100%)' },
+        { transform: 'none' }
+      ], { duration: 420, easing: EASE_OUT, fill: 'backwards' });
+    }
+    spds.forEach((ln, i) => {
+      wa(ln, [
+        { transform: 'translateX(-22px) scaleX(0.35)', opacity: 0 },
+        { transform: 'translateX(0) scaleX(1)', opacity: 0.9, offset: 0.55 },
+        { transform: 'translateX(6px) scaleX(0.6)', opacity: 0 }
+      ], { duration: 420, delay: 220 + i * 75, easing: EASE_OUT });
+    });
+    navBtns.forEach((b, i) => {
+      wa(b, [
+        { transform: 'translateX(-100%)', opacity: 0 },
+        { transform: 'none', opacity: 1 }
+      ], { duration: 380, delay: 110 + i * 60, easing: EASE_OUT, fill: 'backwards' });
+    });
+    if (ind) {
+      wa(ind, [
+        { opacity: 0 },
+        { opacity: 1 }
+      ], { duration: 380, delay: 110, easing: EASE_OUT, fill: 'backwards' });
+    }
+    if (panel) {
+      wa(panel, [
+        { transform: 'translateX(100%)' },
+        { transform: 'none' }
+      ], { duration: 440, delay: 150, easing: EASE_OUT, fill: 'backwards' });
+    }
+    if (activePage) {
+      wa(activePage, [
+        { opacity: 0 },
+        { opacity: 1 }
+      ], { duration: 400, delay: 260, easing: EASE_OUT, fill: 'backwards' });
+    }
+  }
+
+  /* --- 2) Sekme gecisleri --- */
+  const origOpenTab = window.openTab;
+  window.openTab = function (id) {
+    const changed = id !== activeTabId;
+    activeTabId = id;
+    if (typeof origOpenTab === 'function') origOpenTab.apply(this, arguments);
+
+    const mainArea = document.querySelector('.main-area');
+    if (mainArea) mainArea.classList.toggle('ma-wide', id !== 'local');
+    alignNavIndicator(true);
+
+    if (changed && !isCalm()) {
+      const page = document.getElementById('tab-' + id);
+      if (page) {
+        wa(page, [
+          { opacity: 0, transform: 'translateY(14px)' },
+          { opacity: 1, transform: 'none' }
+        ], { duration: 320, easing: EASE_OUT });
+      }
+    }
+  };
+
+  /* --- 3) Onizleme yumusak acilis / kapanis (harf harf yazma yok) --- */
+  function cancelPreviewAnims() {
+    if (pvAnim) { try { pvAnim.cancel(); } catch (e) {} pvAnim = null; }
+    if (pvThumbAnim) { try { pvThumbAnim.cancel(); } catch (e) {} pvThumbAnim = null; }
+  }
+
+  const origFetchPreview = window.fetchPreview;
+  window.fetchPreview = function (urlVal) {
+    const strip = document.getElementById('preview-strip');
+    const wasHidden = !strip || strip.classList.contains('hidden') || pvClosing;
+    pvSeq++;
+    pvClosing = false;
+    cancelPreviewAnims();
+    if (strip) {
+      strip.style.height = '';
+      strip.style.opacity = '';
+      strip.style.overflow = '';
+    }
+    const ret = (typeof origFetchPreview === 'function') ? origFetchPreview.apply(this, arguments) : undefined;
+    if (strip && wasHidden && !isCalm()) {
+      const h = strip.offsetHeight;
+      if (h > 0) {
+        strip.style.overflow = 'hidden';
+        pvAnim = wa(strip, [
+          { height: '0px', opacity: 0 },
+          { height: h + 'px', opacity: 1 }
+        ], { duration: 360, easing: EASE_OUT });
+        if (pvAnim) {
+          pvAnim.onfinish = () => {
+            strip.style.height = '';
+            strip.style.opacity = '';
+            strip.style.overflow = '';
+            pvAnim = null;
+          };
+        }
+      }
+      const thumb = document.getElementById('preview-thumb');
+      if (thumb) {
+        pvThumbAnim = wa(thumb, [
+          { opacity: 0.2 },
+          { opacity: 0.6 },
+          { opacity: 0.2 },
+          { opacity: 1 }
+        ], { duration: 700, easing: 'linear' });
+      }
+    }
+    return ret;
+  };
+
+  const origClearPreview = window.clearPreview;
+  window.clearPreview = function () {
+    const strip = document.getElementById('preview-strip');
+    const wasOpen = strip && !strip.classList.contains('hidden') && !pvClosing;
+    const prevH = wasOpen ? strip.offsetHeight : 0;
+    const ret = (typeof origClearPreview === 'function') ? origClearPreview.apply(this, arguments) : undefined;
+    if (!strip || !wasOpen || isCalm() || prevH <= 0) {
+      cancelPreviewAnims();
+      pvClosing = false;
+      if (strip) {
+        strip.style.height = '';
+        strip.style.opacity = '';
+        strip.style.overflow = '';
+      }
+      return ret;
+    }
+    const seq = ++pvSeq;
+    pvClosing = true;
+    cancelPreviewAnims();
+    strip.classList.remove('hidden');
+    strip.style.overflow = 'hidden';
+    pvAnim = wa(strip, [
+      { height: prevH + 'px', opacity: 1 },
+      { height: '0px', opacity: 0 }
+    ], { duration: 240, easing: EASE_OUT, fill: 'forwards' });
+    if (pvAnim) {
+      pvAnim.onfinish = () => {
+        if (seq !== pvSeq) return;
+        pvClosing = false;
+        pvAnim = null;
+        strip.classList.add('hidden');
+        strip.style.height = '';
+        strip.style.opacity = '';
+        strip.style.overflow = '';
+      };
+    }
+    return ret;
+  };
+
+  /* --- 4) Link ekle: bos kutu sallama, ucan etiket (indirmeyi bekletmez) --- */
+  function shakeUrlInput() {
+    const wrap = document.querySelector('.url-wrap') || document.getElementById('url');
+    if (!wrap || isCalm()) return;
+    wa(wrap, [
+      { transform: 'none' },
+      { transform: 'translateX(-7px)' },
+      { transform: 'translateX(7px)' },
+      { transform: 'translateX(-4px)' },
+      { transform: 'none' }
+    ], { duration: 260, easing: EASE_OUT });
+  }
+
+  function flyLinkToQueue(labelText) {
+    if (isCalm()) return;
+    const srcEl = document.querySelector('.url-wrap') || document.getElementById('url');
+    const dstEl = document.getElementById('queue-count');
+    if (!srcEl || !dstEl) return;
+    const a = srcEl.getBoundingClientRect();
+    const b = dstEl.getBoundingClientRect();
+    if (a.width <= 0 || b.width <= 0) return;
+
+    const g = document.createElement('span');
+    g.className = 'ma-ghost';
+    g.textContent = labelText;
+    document.body.appendChild(g);
+
+    const anim = wa(g, [
+      { transform: 'translate3d(' + (a.left + 8) + 'px,' + (a.top + 8) + 'px,0) scale(1)', opacity: 1 },
+      { transform: 'translate3d(' + (b.left + 12) + 'px,' + (b.bottom + 8) + 'px,0) scale(0.9)', opacity: 0.2 }
+    ], { duration: 420, easing: EASE_OUT, fill: 'forwards' });
+    if (anim) {
+      anim.onfinish = () => g.remove();
+      anim.oncancel = () => g.remove();
+    } else {
+      g.remove();
+    }
+  }
+
+  const origEnqueueFromUI = window.enqueueFromUI;
+  window.enqueueFromUI = function () {
+    const urlEl = document.getElementById('url');
+    const urlVal = urlEl ? urlEl.value.trim() : '';
+    if (!urlVal) {
+      shakeUrlInput();
+      return (typeof origEnqueueFromUI === 'function') ? origEnqueueFromUI.apply(this, arguments) : undefined;
+    }
+    if (activeTabId !== 'local') window.openTab('local');
+    const label = (typeof currentPreview !== 'undefined' && currentPreview && urlVal === lastPreviewUrl && currentPreview.title)
+      ? currentPreview.title
+      : urlVal.replace(/^https?:\/\//i, '');
+    flyLinkToQueue(label);
+    return (typeof origEnqueueFromUI === 'function') ? origEnqueueFromUI.apply(this, arguments) : undefined;
+  };
+
+  /* --- 6) Duraklat / Devam et gecisi --- */
+  const origSyncPauseUI = window.syncPauseUI;
+  window.syncPauseUI = function (paused) {
+    const next = Boolean(paused);
+    const changed = pauseInited && next !== lastPaused;
+    pauseInited = true;
+    lastPaused = next;
+    if (typeof origSyncPauseUI === 'function') origSyncPauseUI.apply(this, arguments);
+    if (changed && !isCalm()) {
+      const btn = document.getElementById('pause-btn');
+      if (btn) {
+        wa(btn, [
+          { opacity: 0, transform: 'translateY(6px)' },
+          { opacity: 1, transform: 'none' }
+        ], { duration: 220, easing: EASE_OUT });
+      }
+    }
+  };
+
+  /* --- 5, 7, 8) Artimli kuyruk guncellemesi (liste bastan cizilmez!) --- */
+  function createTickSvg() {
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('class', 'q-tick');
+    svg.setAttribute('viewBox', '0 0 16 16');
+    svg.setAttribute('aria-hidden', 'true');
+    const path = document.createElementNS(ns, 'path');
+    path.setAttribute('d', 'M3 8.2L6.3 11.5L13 4.8');
+    svg.appendChild(path);
+    return svg;
+  }
+
+  function flashRow(entry, colorVar) {
+    if (isCalm() || !entry || !entry.flashEl) return;
+    entry.flashEl.style.background = colorVar;
+    wa(entry.flashEl, [
+      { opacity: 0.26 },
+      { opacity: 0 }
+    ], { duration: 1000, easing: EASE_OUT });
+  }
+
+  function updateQueueCountUI(activeCount, totalCount, finishedCount) {
+    const countEl = document.getElementById('queue-count');
+    if (!countEl) return;
+    const en = (typeof appIsEn === 'function') && appIsEn();
+    const parts = [];
+    const nums = [];
+    if (activeCount > 0) {
+      parts.push((en ? 'Queue: ' : 'Kuyruk: ') + '<span class="ma-qnum">' + activeCount + '</span>' + (en ? ' active/queued' : ' aktif/s\u0131rada'));
+      nums.push(activeCount);
+      if (finishedCount > 0) {
+        parts.push(' \u00b7 <span class="ma-qnum">' + finishedCount + '</span>' + (en ? ' finished' : ' biten'));
+        nums.push(finishedCount);
+      }
+    } else {
+      parts.push((en ? 'Queue: ' : 'Kuyruk: ') + '<span class="ma-qnum">' + totalCount + '</span>');
+      nums.push(totalCount);
+    }
+    const sig = (en ? 'en' : 'tr') + '|' + activeCount + '|' + totalCount + '|' + finishedCount;
+    if (sig === lastCountSig) return;
+    const hadPrev = lastCountSig !== '';
+    const prevNums = lastCountNums.slice();
+    lastCountSig = sig;
+    lastCountNums = nums;
+    countEl.innerHTML = parts.join('');
+    if (hadPrev && !isCalm()) {
+      const spans = countEl.querySelectorAll('.ma-qnum');
+      spans.forEach((sp, idx) => {
+        if (prevNums[idx] !== nums[idx]) {
+          wa(sp, [
+            { transform: 'translateY(-8px) scale(1.5)' },
+            { transform: 'none' }
+          ], { duration: 320, easing: EASE_OUT });
+        }
+      });
+    }
+  }
+
+  function ensureQueueEmpty(list) {
+    let empty = document.getElementById('queue-empty');
+    if (!empty) {
+      empty = document.createElement('div');
+      empty.id = 'queue-empty';
+      empty.className = 'queue-empty';
+      list.appendChild(empty);
+    }
+    const en = (typeof appIsEn === 'function') && appIsEn();
+    const html = en
+      ? 'No downloads in queue. Paste a link above and click <b>Add link</b>.'
+      : 'Kuyrukta indirme yok. Yukar\u0131ya bir link yap\u0131\u015ft\u0131r\u0131p <b>Link ekle</b>\'ye bas.';
+    if (empty.innerHTML !== html) empty.innerHTML = html;
+    return empty;
+  }
+
+  function createRowEntry(idStr) {
+    const row = document.createElement('div');
+    row.className = 'q-row';
+    row.dataset.id = idStr;
+
+    const flashEl = document.createElement('span');
+    flashEl.className = 'q-flash';
+    flashEl.setAttribute('aria-hidden', 'true');
+
+    const top = document.createElement('div');
+    top.className = 'q-row-top';
+
+    const titleWrap = document.createElement('div');
+    titleWrap.className = 'q-title-wrap';
+    const titleEl = document.createElement('span');
+    titleEl.className = 'q-title';
+    const tagEl = document.createElement('span');
+    tagEl.className = 'q-tag';
+    titleWrap.appendChild(titleEl);
+    titleWrap.appendChild(tagEl);
+
+    const right = document.createElement('div');
+    right.className = 'q-right';
+    const stEl = document.createElement('span');
+    stEl.className = 'q-status';
+    const stTxtEl = document.createElement('span');
+    stEl.appendChild(stTxtEl);
+    const actionsEl = document.createElement('span');
+    actionsEl.style.display = 'inline-flex';
+    actionsEl.style.alignItems = 'center';
+    actionsEl.style.gap = '6px';
+    right.appendChild(stEl);
+    right.appendChild(actionsEl);
+
+    top.appendChild(titleWrap);
+    top.appendChild(right);
+
+    const errEl = document.createElement('div');
+    errEl.className = 'q-err-line hidden';
+
+    const trackEl = document.createElement('div');
+    trackEl.className = 'q-track';
+    const fillEl = document.createElement('div');
+    fillEl.className = 'q-fill';
+    trackEl.appendChild(fillEl);
+
+    row.appendChild(flashEl);
+    row.appendChild(top);
+    row.appendChild(errEl);
+    row.appendChild(trackEl);
+
+    return {
+      idStr, row, flashEl, titleEl, tagEl, stEl, stTxtEl, actionsEl, errEl, trackEl, fillEl,
+      btnBucket: '', tickSvg: null, status: '', lastText: ''
+    };
+  }
+
+  function syncRowActions(entry, it) {
+    const en = (typeof appIsEn === 'function') && appIsEn();
+    const bucket = (it.status === 'queued' || it.status === 'active')
+      ? ('live|' + (en ? 'en' : 'tr'))
+      : ((it.status === 'error' || it.status === 'cancelled')
+        ? ('retry|' + (en ? 'en' : 'tr'))
+        : ('done|' + (en ? 'en' : 'tr')));
+    if (entry.btnBucket === bucket) return;
+    entry.btnBucket = bucket;
+    entry.actionsEl.innerHTML = '';
+
+    if (it.status === 'queued' || it.status === 'active') {
+      const cbtn = document.createElement('button');
+      cbtn.type = 'button';
+      cbtn.className = 'btn btn-sm btn-danger';
+      cbtn.textContent = '\u0130ptal';
+      cbtn.onclick = () => cancelQueueItem(it.id, cbtn);
+      entry.actionsEl.appendChild(cbtn);
+    } else {
+      if (it.status === 'error' || it.status === 'cancelled') {
+        const rbtn = document.createElement('button');
+        rbtn.type = 'button';
+        rbtn.className = 'btn btn-sm';
+        rbtn.textContent = en ? 'Retry' : 'Tekrar dene';
+        rbtn.onclick = () => retryQueueItem(it.id, rbtn);
+        entry.actionsEl.appendChild(rbtn);
+      }
+      const xbtn = document.createElement('button');
+      xbtn.type = 'button';
+      xbtn.className = 'btn btn-sm';
+      xbtn.textContent = '\u00d7';
+      xbtn.title = en ? 'Remove from list' : 'Listeden kald\u0131r';
+      xbtn.onclick = () => window.removeQueueItem(it.id);
+      entry.actionsEl.appendChild(xbtn);
+    }
+  }
+
+  function updateRowEntry(entry, it, isInitialLoad) {
+    const titleStr = it.title || it.url || ('\u0130\u015f #' + it.id);
+    if (entry.titleEl.textContent !== titleStr) entry.titleEl.textContent = titleStr;
+    const titleHint = it.url || it.title || '';
+    if (entry.titleEl.title !== titleHint) entry.titleEl.title = titleHint;
+    const tagStr = (typeof itemTag === 'function') ? itemTag(it) : '';
+    if (entry.tagEl.textContent !== tagStr) entry.tagEl.textContent = tagStr;
+
+    const pct = Math.max(0, Math.min(100, Number(it.percent || 0)));
+    const prevSt = prevRowStatus.get(entry.idStr);
+    const pausedRow = Boolean((typeof queuePaused !== 'undefined' && queuePaused) || it.stage === 'Duraklat\u0131ld\u0131');
+
+    let stCls = 'q-status';
+    let stText = '';
+    let fillCls = 'q-fill';
+    let fillPct = pct;
+
+    entry.row.classList.remove('q-is-running', 'q-is-paused', 'q-is-done', 'q-is-err');
+
+    if (it.status === 'queued') {
+      stText = (typeof queuePaused !== 'undefined' && queuePaused) ? 'Bekliyor (duraklat\u0131ld\u0131)' : 'S\u0131rada';
+      fillCls = 'q-fill muted';
+      fillPct = 0;
+    } else if (it.status === 'active') {
+      const parts = [];
+      if (pausedRow) {
+        entry.row.classList.add('q-is-paused');
+        stCls += ' warn';
+        fillCls += ' warn';
+        parts.push('Duraklat\u0131ld\u0131');
+        parts.push('%' + pct.toFixed(0));
+      } else {
+        entry.row.classList.add('q-is-running');
+        const stg = it.stage || '\u0130ndiriliyor';
+        if (stg && stg !== '\u0130ndiriliyor' && stg !== '\u0130ndiriliyor...') parts.push(stg);
+        parts.push('%' + pct.toFixed(0));
+        if (it.speed && it.speed !== '-') parts.push(it.speed);
+        if (it.eta && it.eta !== '-' && it.eta !== '0s') parts.push(it.eta);
+      }
+      stText = parts.join(' \u00b7 ');
+    } else if (it.status === 'done') {
+      entry.row.classList.add('q-is-done');
+      stCls += ' ok';
+      fillCls += ' done';
+      stText = 'Tamamland\u0131';
+      fillPct = 100;
+      if (isInitialLoad) {
+        entry.row.classList.add('q-no-trans');
+        requestAnimationFrame(() => entry.row.classList.remove('q-no-trans'));
+      }
+      if (!entry.tickSvg) {
+        entry.tickSvg = createTickSvg();
+        entry.stEl.insertBefore(entry.tickSvg, entry.stTxtEl);
+      }
+      if (!isInitialLoad && prevSt !== 'done') {
+        flashRow(entry, 'var(--ok)');
+        const path = entry.tickSvg.querySelector('path');
+        if (path && !isCalm()) {
+          wa(path, [{ strokeDashoffset: 18 }, { strokeDashoffset: 0 }], { duration: 450, delay: 100, easing: EASE_OUT, fill: 'backwards' });
+        }
+      }
+    } else if (it.status === 'cancelled') {
+      fillCls += ' muted';
+      stText = '\u0130ptal edildi';
+    } else {
+      entry.row.classList.add('q-is-err');
+      stCls += ' err';
+      fillCls += ' err';
+      stText = 'Hata';
+      fillPct = pct > 0 ? pct : 100;
+      if (!isInitialLoad && prevSt !== 'error') {
+        flashRow(entry, 'var(--err)');
+      }
+    }
+
+    if (it.status !== 'done' && entry.tickSvg) {
+      entry.tickSvg.remove();
+      entry.tickSvg = null;
+    }
+
+    if (entry.stEl.className !== stCls) entry.stEl.className = stCls;
+    if (entry.lastText !== stText) {
+      entry.lastText = stText;
+      entry.stTxtEl.textContent = stText;
+    }
+    if (entry.fillEl.className !== fillCls) entry.fillEl.className = fillCls;
+    entry.fillEl.style.width = fillPct + '%';
+
+    if (it.status === 'error' && it.error) {
+      const errTxt = (typeof shortError === 'function') ? shortError(it.error) : String(it.error);
+      if (entry.errEl.textContent !== errTxt) entry.errEl.textContent = errTxt;
+      entry.errEl.title = it.error;
+      entry.errEl.classList.remove('hidden');
+    } else {
+      entry.errEl.classList.add('hidden');
+    }
+
+    syncRowActions(entry, it);
+    entry.status = it.status;
+    prevRowStatus.set(entry.idStr, it.status);
+  }
+
+  window.renderQueue = function (items) {
+    queueItems = Array.isArray(items) ? items : [];
+    const list = document.getElementById('queue-list');
+    const clearBtn = document.getElementById('clear-finished-btn');
+    if (!list) return;
+
+    const isInitialLoad = !queueInitDone;
+    const activeCount = queueItems.filter((it) => it.status === 'active' || it.status === 'queued').length;
+    const finishedCount = queueItems.filter((it) => it.status === 'done' || it.status === 'error' || it.status === 'cancelled').length;
+    updateQueueCountUI(activeCount, queueItems.length, finishedCount);
+    if (clearBtn) clearBtn.classList.toggle('hidden', finishedCount === 0);
+
+    let hasNewDone = false;
+    queueItems.forEach((it) => {
+      if (it.status === 'done' && !prevDoneIds.has(it.id)) {
+        prevDoneIds.add(it.id);
+        if (queueInitDone) hasNewDone = true;
+      }
+    });
+    queueInitDone = true;
+    if (hasNewDone && typeof scheduleLibraryRefresh === 'function') scheduleLibraryRefresh();
+
+    // Ilk calismada eski (yonetilmeyen) satir varsa temizle
+    if (queueRowMap.size === 0) {
+      Array.from(list.querySelectorAll('.q-row')).forEach((el) => el.remove());
+    }
+
+    const empty = ensureQueueEmpty(list);
+    const liveIds = new Set();
+    let cursor = empty.nextSibling;
+
+    queueItems.forEach((it) => {
+      const idStr = String(it.id);
+      liveIds.add(idStr);
+      if (removingIds.has(idStr)) return;
+
+      let entry = queueRowMap.get(idStr);
+      const isNew = !entry;
+      if (isNew) {
+        entry = createRowEntry(idStr);
+        queueRowMap.set(idStr, entry);
+      }
+      updateRowEntry(entry, it, isInitialLoad);
+
+      if (entry.row !== cursor) {
+        list.insertBefore(entry.row, cursor);
+      } else {
+        cursor = cursor.nextSibling;
+      }
+
+      if (isNew && !isInitialLoad && !isCalm()) {
+        const h = entry.row.offsetHeight;
+        if (h > 0) {
+          const anim = wa(entry.row, [
+            { height: '0px', opacity: 0 },
+            { height: h + 'px', opacity: 1 }
+          ], { duration: 380, easing: EASE_OUT });
+          if (anim) {
+            anim.onfinish = () => { entry.row.style.height = ''; entry.row.style.opacity = ''; };
+          }
+        }
+      }
+    });
+
+    // Artik listede olmayan satirlari kaldir (cikis animasyonu devam edenleri bekle)
+    for (const [idStr, entry] of Array.from(queueRowMap.entries())) {
+      if (!liveIds.has(idStr) && !removingIds.has(idStr)) {
+        entry.row.remove();
+        queueRowMap.delete(idStr);
+        prevRowStatus.delete(idStr);
+      }
+    }
+
+    const showEmpty = queueItems.length === 0 && removingIds.size === 0;
+    empty.classList.toggle('hidden', !showEmpty);
+  };
+
+  /* --- 8) Kaldirilan satir saga kayip kapanir (backend istegini bekletmez) --- */
+  const origRemoveQueueItem = window.removeQueueItem;
+  window.removeQueueItem = function (id) {
+    const idStr = String(id);
+    const entry = queueRowMap.get(idStr);
+    if (!entry || isCalm()) {
+      return (typeof origRemoveQueueItem === 'function') ? origRemoveQueueItem.apply(this, arguments) : undefined;
+    }
+    if (removingIds.has(idStr)) return;
+    removingIds.add(idStr);
+    const row = entry.row;
+    const h = row.offsetHeight;
+
+    const anim = wa(row, [
+      { height: h + 'px', opacity: 1, transform: 'translateX(0)' },
+      { height: '0px', opacity: 0, transform: 'translateX(70px)' }
+    ], { duration: 320, easing: EASE_OUT, fill: 'forwards' });
+
+    const reqPromise = (typeof origRemoveQueueItem === 'function')
+      ? Promise.resolve(origRemoveQueueItem.apply(this, arguments))
+      : Promise.resolve();
+
+    let failed = false;
+    reqPromise.catch(() => {
+      failed = true;
+      removingIds.delete(idStr);
+      if (anim) { try { anim.cancel(); } catch (e) {} }
+      row.style.height = '';
+      row.style.opacity = '';
+      row.style.transform = '';
+    });
+
+    if (anim) {
+      anim.onfinish = () => {
+        if (failed) return;
+        row.remove();
+        queueRowMap.delete(idStr);
+        prevRowStatus.delete(idStr);
+        removingIds.delete(idStr);
+        const list = document.getElementById('queue-list');
+        if (list) {
+          const empty = ensureQueueEmpty(list);
+          empty.classList.toggle('hidden', !(queueItems.length === 0 && removingIds.size === 0));
+        }
+      };
+    } else {
+      row.remove();
+      queueRowMap.delete(idStr);
+      prevRowStatus.delete(idStr);
+      removingIds.delete(idStr);
+    }
+    return reqPromise;
+  };
+
+  /* --- 9) Tur / sikistirma degisince secenekler yumusakca kapanir --- */
+  window.setMode = function (m) {
+    mode = (m === 'audio' || m === 'gif') ? m : 'video';
+    const sel = document.getElementById('dl-mode');
+    if (sel && sel.value !== mode) sel.value = mode;
+    syncFolds(false);
+    if (typeof updateCompressEstimate === 'function') updateCompressEstimate();
+  };
+  window.toggleCompressOpts = function () {
+    syncFolds(false);
+    if (typeof updateCompressEstimate === 'function') updateCompressEstimate();
+  };
+  window.toggleTargetMb = function () {
+    syncFolds(false);
+    if (typeof updateCompressEstimate === 'function') updateCompressEstimate();
+  };
+
+  /* --- 10) Klasoru ac: altta kisa bildirim --- */
+  const origOpenDownloads = window.openDownloads;
+  window.openDownloads = function () {
+    const en = (typeof appIsEn === 'function') && appIsEn();
+    showToast(en ? 'Opening downloads folder' : '\u0130ndirilenler klas\u00f6r\u00fc a\u00e7\u0131l\u0131yor');
+    return (typeof origOpenDownloads === 'function') ? origOpenDownloads.apply(this, arguments) : undefined;
+  };
+
+  /* --- Baslat --- */
+  setupSpeedLines();
+  setupMainLayoutAndPreview();
+  ensureNavIndicator();
+  alignNavIndicator(false);
+  setupFoldables();
+  ensureToast();
+
+  window.addEventListener('resize', () => alignNavIndicator(false));
+
+  (async function checkAndPlayIntro() {
+    let startedMin = false;
+    try {
+      if (typeof callTauri === 'function') {
+        startedMin = Boolean(await callTauri('was_started_minimized'));
+      }
+    } catch (e) {}
+    if (startedMin || document.hidden) {
+      introPlayed = true;
+      return;
+    }
+    playMainIntro();
+  })();
+})();
+</script>
 </body>
 </html>
