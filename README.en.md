@@ -14,16 +14,17 @@
 </p>
 
 <p align="center">
-  <a href="[https://github.com/Kenishii0/Sipsak/releases/latest](https://github.com/Kenishii0/Sipsak/releases/latest)">
-    <img src="[https://img.shields.io/github/v/release/Kenishii0/Sipsak?label=release&amp;color=6e1420](https://img.shields.io/github/v/release/Kenishii0/Sipsak?label=release&amp;color=6e1420)" alt="Latest release" />
+  <a href="https://github.com/Kenishii0/Sipsak/releases/latest">
+    <img src="https://img.shields.io/github/v/release/Kenishii0/Sipsak?label=release&amp;color=6e1420" alt="Latest release" />
   </a>
-  <a href="[https://github.com/Kenishii0/Sipsak/releases](https://github.com/Kenishii0/Sipsak/releases)">
-    <img src="[https://img.shields.io/github/downloads/Kenishii0/Sipsak/total?label=downloads&amp;color=12804a](https://img.shields.io/github/downloads/Kenishii0/Sipsak/total?label=downloads&amp;color=12804a)" alt="Total downloads" />
+  <a href="https://github.com/Kenishii0/Sipsak/releases">
+    <img src="https://img.shields.io/github/downloads/Kenishii0/Sipsak/total?label=downloads&amp;color=12804a" alt="Total downloads" />
   </a>
-  <img src="[https://img.shields.io/badge/platform-Windows%2010%2F11-0078D6?logo=windows&amp;logoColor=white](https://img.shields.io/badge/platform-Windows%2010%2F11-0078D6?logo=windows&amp;logoColor=white)" alt="Windows" />
-  <img src="[https://img.shields.io/badge/Tauri%20v2-Rust-24C8DB?logo=tauri&amp;logoColor=white](https://img.shields.io/badge/Tauri%20v2-Rust-24C8DB?logo=tauri&amp;logoColor=white)" alt="Tauri v2 &amp; Rust" />
-  <img src="[https://img.shields.io/badge/language-TR%20%7C%20EN-5b6673](https://img.shields.io/badge/language-TR%20%7C%20EN-5b6673)" alt="TR | EN" />
+  <img src="https://img.shields.io/badge/platform-Windows%2010%2F11-0078D6?logo=windows&amp;logoColor=white" alt="Windows" />
+  <img src="https://img.shields.io/badge/Tauri%20v2-Rust-24C8DB?logo=tauri&amp;logoColor=white" alt="Tauri v2 &amp; Rust" />
+  <img src="https://img.shields.io/badge/language-TR%20%7C%20EN-5b6673" alt="TR | EN" />
 </p>
+
 
 <p align="center">
   <a href="[https://github.com/Kenishii0/Sipsak/releases/latest](https://github.com/Kenishii0/Sipsak/releases/latest)"><strong>Download Latest (.exe)</strong></a>
