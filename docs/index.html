@@ -1287,7 +1287,7 @@ let lang = (savedLang === 'tr' || savedLang === 'en') ? savedLang : 'en';
           }
           const assets = Array.isArray(data.assets) ? data.assets : [];
           const exe = assets.find((a) => typeof a.name === 'string' && /\.exe$/i.test(a.name));
-          if (exe && typeof exe.browser_download_url === 'string' && exe.browser_download_url.startsWith('https://github.com/Kenishii0/Sipsak/')) {
+          if (exe && typeof exe.browser_download_url === 'string' && exe.browser_download_url.startsWith('https://github.com/YagliAyran/Sipsak/')) {
             document.getElementById('hero-dl-btn').href = exe.browser_download_url;
           }
         } catch (_) {}
