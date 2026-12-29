@@ -16,6 +16,7 @@
 <p align="center">
   <a href="https://github.com/Kenishii0/Sipsak/releases/latest"><img src="https://img.shields.io/github/v/release/Kenishii0/Sipsak?label=release&amp;color=6e1420" alt="Latest release" /></a>
   <a href="https://github.com/Kenishii0/Sipsak/releases"><img src="https://img.shields.io/github/downloads/Kenishii0/Sipsak/total?label=downloads&amp;color=12804a" alt="Total downloads" /></a>
+  <a href="https://www.virustotal.com/gui/file/24f4e94ba1abe2a3630b570bae0ca1540f9bec8ecf9fcb79106a1a95fdb31585"><img src="https://img.shields.io/badge/VirusTotal-1%2F66%20(false%20positive)-12804a?logo=virustotal&amp;logoColor=white" alt="VirusTotal" /></a>
   <img src="https://img.shields.io/badge/platform-Windows%2010%2F11-0078D6?logo=windows&amp;logoColor=white" alt="Windows" />
   <img src="https://img.shields.io/badge/Tauri%20v2-Rust-24C8DB?logo=tauri&amp;logoColor=white" alt="Tauri v2 &amp; Rust" />
   <img src="https://img.shields.io/badge/language-TR%20%7C%20EN-5b6673" alt="TR | EN" />
@@ -76,12 +77,20 @@ Uncomment after placing screenshots inside docs/assets/:
 2. Click **Load Temporary Add-on** and select `manifest.json` from the extension folder.
    *(Temporary add-ons are unloaded when Firefox closes and must be reloaded after a restart.)*
 
+## Security &amp; Verification
+
+Because the installer is not signed with a commercial code-signing certificate yet, each release's **SHA-256** checksum and official **VirusTotal** report are shared on the [Releases](https://github.com/Kenishii0/Sipsak/releases/latest) page.
+
+* **Last scanned release (`v1.12.50` — `Sipsak-win-Setup.exe`):**
+  * **SHA-256:** `24f4e94ba1abe2a3630b570bae0ca1540f9bec8ecf9fcb79106a1a95fdb31585`
+  * **VirusTotal:** [1/66](https://www.virustotal.com/gui/file/24f4e94ba1abe2a3630b570bae0ca1540f9bec8ecf9fcb79106a1a95fdb31585) — Likely false positive due to the unsigned NSIS installer bundling `yt-dlp` and `ffmpeg`.
+
 ## FAQ
 
 <details>
 <summary><strong>Windows SmartScreen shows "Windows protected your PC"</strong></summary>
 
-Because the installer is not signed with a commercial code-signing certificate yet, SmartScreen may display a warning. If you downloaded it directly from this repository's [Releases](https://github.com/Kenishii0/Sipsak/releases/latest) page, click **More info → Run anyway**.
+Because the installer is not signed with a commercial code-signing certificate yet, SmartScreen may display a warning. If you downloaded it directly from this repository's [Releases](https://github.com/Kenishii0/Sipsak/releases/latest) page, check the **SHA-256** / **VirusTotal** report and click **More info → Run anyway**.
 </details>
 
 <details>
