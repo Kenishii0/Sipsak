@@ -1,0 +1,1300 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Şipşak — Windows Video, Ses ve GIF İndirici</title>
+  <meta name="description" content="Şipşak: Tauri v2 ve Rust ile geliştirilmiş, tarayıcı eklentili, hızlı ve hafif Windows video, ses ve GIF indirici." />
+  <meta property="og:title" content="Şipşak — Windows Video, Ses ve GIF İndirici" />
+  <meta property="og:description" content="YouTube, TikTok, Instagram, X, Reddit ve HTML5 sitelerden MP4, MP3 ve GIF indir. H.264/H.265 sıkıştırma ve tarayıcı eklentisi dahil." />
+  <meta property="og:type" content="website" />
+  <link rel="icon" type="image/png" href="assets/sipsak-logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" />
+  <style>
+    :root {
+      --bg: #0a0b0e;
+      --bg-elev: #111319;
+      --bar: #14161c;
+      --line: #272a33;
+      --fg: #eceef2;
+      --mute: #969daa;
+      --ac: #eceef2;
+      --ac-fg: #101218;
+      --brand: #6e1420;
+      --brand-hi: #8e1e2d;
+      --cream: #f4ece0;
+      --ok: #3ccf82;
+      --shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+      color-scheme: dark;
+    }
+    [data-theme="light"] {
+      --bg: #f6f7f9;
+      --bg-elev: #ffffff;
+      --bar: #eef0f3;
+      --line: #cfd4da;
+      --fg: #17202a;
+      --mute: #5b6673;
+      --ac: #17202a;
+      --ac-fg: #ffffff;
+      --brand: #6e1420;
+      --brand-hi: #8b1c2a;
+      --cream: #f4ece0;
+      --ok: #12804a;
+      --shadow: 0 20px 50px rgba(23, 32, 42, 0.14);
+      color-scheme: light;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background:
+        radial-gradient(900px 420px at 80% -10%, color-mix(in srgb, var(--brand) 24%, transparent), transparent 65%),
+        radial-gradient(640px 340px at 10% 8%, color-mix(in srgb, var(--ok) 9%, transparent), transparent 60%),
+        var(--bg);
+      color: var(--fg);
+      font: 15px/1.55 "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: inherit; }
+    button { font: inherit; color: inherit; }
+    :focus-visible { outline: 2px solid var(--cream); outline-offset: 2px; }
+    [data-theme="light"] :focus-visible { outline-color: var(--brand); }
+
+    .container {
+      width: min(1140px, 100% - 32px);
+      margin-inline: auto;
+    }
+
+    /* Header */
+    .nav {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      background: color-mix(in srgb, var(--bg) 82%, transparent);
+      border-bottom: 1px solid var(--line);
+    }
+    .nav-inner {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      height: 62px;
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      font-weight: 700;
+      font-size: 16px;
+      letter-spacing: -0.02em;
+    }
+    .brand img, .brand svg {
+      width: 30px;
+      height: 30px;
+      border-radius: 7px;
+      display: block;
+    }
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      margin-left: 16px;
+      font-size: 14px;
+      color: var(--mute);
+    }
+    .nav-links a {
+      text-decoration: none;
+      transition: color 0.15s ease;
+    }
+    .nav-links a:hover { color: var(--fg); }
+    .nav-actions {
+      margin-left: auto;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .icon-btn {
+      height: 34px;
+      padding: 0 11px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: var(--bg-elev);
+      cursor: pointer;
+      font-size: 12.5px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      text-decoration: none;
+      transition: border-color 0.15s, transform 0.12s;
+    }
+    .icon-btn:hover { border-color: var(--fg); }
+    .icon-btn:active { transform: scale(0.96); }
+
+    /* Hero */
+    .hero {
+      padding: 58px 0 46px;
+    }
+    .hero-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
+      gap: 40px;
+      align-items: center;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 12px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: var(--bg-elev);
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--mute);
+      text-decoration: none;
+      margin-bottom: 18px;
+    }
+    .pill-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 999px;
+      background: var(--ok);
+    }
+    .pill strong { color: var(--fg); font-weight: 600; }
+    h1 {
+      margin: 0 0 16px;
+      font-size: clamp(34px, 5vw, 52px);
+      line-height: 1.08;
+      letter-spacing: -0.035em;
+      font-weight: 700;
+    }
+    .lead {
+      margin: 0 0 26px;
+      color: var(--mute);
+      font-size: 16.5px;
+      max-width: 48ch;
+    }
+    .cta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 44px;
+      padding: 0 20px;
+      border-radius: 7px;
+      border: 1px solid var(--line);
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 14.5px;
+      cursor: pointer;
+      transition: transform 0.12s ease, background-color 0.2s ease, border-color 0.2s ease;
+    }
+    .btn:active { transform: scale(0.97); }
+    .btn-primary {
+      background: var(--ac);
+      color: var(--ac-fg);
+      border-color: var(--ac);
+    }
+    .btn-primary:hover { opacity: 0.9; }
+    .btn-secondary {
+      background: var(--bg-elev);
+      color: var(--fg);
+    }
+    .btn-secondary:hover { border-color: var(--fg); }
+    .hero-meta {
+      font-size: 12.5px;
+      color: var(--mute);
+    }
+
+    /* Interactive App + Extension Mockup */
+    .stage {
+      position: relative;
+      padding-bottom: 22px;
+    }
+    .app-mock {
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: var(--bg-elev);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+    .mock-head {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 12px;
+      background: var(--bar);
+      border-bottom: 1px solid var(--line);
+      font-size: 12px;
+    }
+    .mock-brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .mock-brand svg { width: 18px; height: 18px; border-radius: 4px; }
+    .mock-url {
+      flex: 1;
+      min-width: 0;
+      padding: 5px 9px;
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      background: var(--bg);
+      color: var(--mute);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .mock-add {
+      padding: 5px 10px;
+      border-radius: 4px;
+      background: var(--ac);
+      color: var(--ac-fg);
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .mock-body {
+      display: grid;
+      grid-template-columns: 112px minmax(0, 1fr) 162px;
+      min-height: 274px;
+      transition: grid-template-columns 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+    .mock-body.is-wide {
+      grid-template-columns: 112px minmax(0, 1fr) 0px;
+    }
+    .mock-nav {
+      position: relative;
+      background: var(--bar);
+      border-right: 1px solid var(--line);
+      display: flex;
+      flex-direction: column;
+    }
+    .mock-ind {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 0;
+      height: 36px;
+      border-left: 3px solid var(--ac);
+      background: color-mix(in srgb, var(--fg) 8%, transparent);
+      transition: transform 0.34s cubic-bezier(0.3, 1.4, 0.5, 1);
+      pointer-events: none;
+    }
+    .mock-nav button {
+      position: relative;
+      z-index: 1;
+      border: 0;
+      border-bottom: 1px solid var(--line);
+      background: transparent;
+      height: 36px;
+      padding: 0 10px;
+      text-align: left;
+      font-size: 12px;
+      cursor: pointer;
+      color: var(--mute);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .mock-nav button.is-active { color: var(--fg); font-weight: 600; }
+    .mock-ver {
+      margin-top: auto;
+      padding: 8px 10px;
+      font-size: 10.5px;
+      color: var(--mute);
+      font-variant-numeric: tabular-nums;
+    }
+    .mock-main {
+      padding: 12px;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .mock-kicker {
+      font-size: 11.5px;
+      color: var(--mute);
+      border-bottom: 1px solid var(--line);
+      padding-bottom: 6px;
+    }
+    .mock-row {
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 9px 10px;
+      background: var(--bg);
+      font-size: 12px;
+    }
+    .mock-row-top {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 6px;
+    }
+    .mock-row-top strong {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-size: 11.8px;
+    }
+    .mock-st {
+      color: var(--mute);
+      font-size: 11px;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+    .mock-st.ok { color: var(--ok); font-weight: 600; }
+    .mock-bar {
+      height: 5px;
+      border-radius: 999px;
+      background: var(--line);
+      overflow: hidden;
+    }
+    .mock-fill {
+      position: relative;
+      height: 100%;
+      width: 62%;
+      background: var(--ac);
+      overflow: hidden;
+    }
+    .mock-fill::after {
+      content: "";
+      position: absolute;
+      inset: 0 0 0 -20px;
+      background: repeating-linear-gradient(90deg, transparent 0 12px, var(--ac-fg) 12px 20px);
+      opacity: 0.38;
+      animation: stripeRun 0.55s linear infinite;
+    }
+    @keyframes stripeRun { to { transform: translateX(20px); } }
+    .mock-aside {
+      overflow: hidden;
+      background: var(--bar);
+      border-left: 1px solid var(--line);
+      transition: border-left-color 0.25s;
+    }
+    .mock-body.is-wide .mock-aside { border-left-color: transparent; }
+    .mock-aside-in {
+      width: 162px;
+      padding: 11px;
+      font-size: 11.5px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .mock-aside-title { font-weight: 700; margin-bottom: 2px; }
+    .mock-sel {
+      width: 100%;
+      padding: 5px 6px;
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      background: var(--bg);
+      color: var(--fg);
+      font: inherit;
+      font-size: 11.5px;
+    }
+    .mock-field {
+      display: grid;
+      grid-template-rows: 1fr;
+      opacity: 1;
+      transition: grid-template-rows 0.28s ease, opacity 0.22s ease;
+    }
+    .mock-field > div { overflow: hidden; min-height: 0; }
+    .mock-field.is-off { grid-template-rows: 0fr; opacity: 0; }
+    .mock-field label { display: block; color: var(--mute); font-size: 10.5px; margin-bottom: 2px; }
+    .mock-check {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11.5px;
+      cursor: pointer;
+      margin-top: 2px;
+    }
+    .mock-check input { accent-color: var(--brand); margin: 0; }
+    .mock-alt-page {
+      padding: 14px 4px;
+      color: var(--mute);
+      font-size: 12.5px;
+    }
+    .ext-card {
+      position: absolute;
+      right: -10px;
+      bottom: 0;
+      width: 224px;
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      background: var(--bg-elev);
+      box-shadow: var(--shadow);
+      padding: 11px;
+      font-size: 11.5px;
+    }
+    .ext-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-bottom: 8px;
+      font-weight: 700;
+    }
+    .ext-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: color-mix(in srgb, var(--ok) 15%, transparent);
+      color: var(--ok);
+      font-size: 10.5px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .ext-btn {
+      width: 100%;
+      text-align: center;
+      padding: 6px 8px;
+      border-radius: 5px;
+      background: var(--ac);
+      color: var(--ac-fg);
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
+    .ext-prog-top {
+      display: flex;
+      justify-content: space-between;
+      color: var(--mute);
+      font-size: 10.5px;
+      margin-bottom: 4px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Platforms bar */
+    .platforms {
+      border-block: 1px solid var(--line);
+      background: color-mix(in srgb, var(--bar) 55%, transparent);
+      padding: 18px 0;
+    }
+    .plat-inner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 10px 26px;
+      color: var(--mute);
+      font-size: 13.5px;
+      font-weight: 600;
+    }
+    .plat-label {
+      font-weight: 400;
+      font-size: 12.5px;
+      opacity: 0.85;
+    }
+
+    /* Sections */
+    section.block {
+      padding: 64px 0;
+    }
+    .sec-head {
+      margin-bottom: 30px;
+      max-width: 60ch;
+    }
+    .sec-head h2 {
+      margin: 0 0 8px;
+      font-size: clamp(24px, 3.2vw, 32px);
+      letter-spacing: -0.025em;
+    }
+    .sec-head p {
+      margin: 0;
+      color: var(--mute);
+    }
+    .feat-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+    }
+    .card {
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      background: var(--bg-elev);
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .card-ic {
+      width: 34px;
+      height: 34px;
+      border-radius: 7px;
+      background: color-mix(in srgb, var(--brand) 22%, var(--bar));
+      color: var(--cream);
+      display: grid;
+      place-items: center;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+    [data-theme="light"] .card-ic { color: var(--brand); background: color-mix(in srgb, var(--brand) 12%, transparent); }
+    .card h3 {
+      margin: 0;
+      font-size: 16px;
+      letter-spacing: -0.015em;
+    }
+    .card p {
+      margin: 0;
+      color: var(--mute);
+      font-size: 14px;
+    }
+
+    /* Install tabs */
+    .install-box {
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: var(--bg-elev);
+      overflow: hidden;
+    }
+    .tab-row {
+      display: flex;
+      flex-wrap: wrap;
+      border-bottom: 1px solid var(--line);
+      background: var(--bar);
+    }
+    .tab-btn {
+      border: 0;
+      border-right: 1px solid var(--line);
+      background: transparent;
+      padding: 12px 18px;
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--mute);
+      cursor: pointer;
+      transition: color 0.15s, background-color 0.15s;
+    }
+    .tab-btn.is-active {
+      color: var(--fg);
+      background: var(--bg-elev);
+      box-shadow: inset 0 -2px 0 var(--brand-hi);
+    }
+    .tab-body {
+      padding: 22px;
+      display: grid;
+      gap: 14px;
+    }
+    .url-copy {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: var(--bg);
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: 13px;
+    }
+    .url-copy span {
+      flex: 1;
+      overflow-x: auto;
+      white-space: nowrap;
+    }
+    .copy-btn {
+      padding: 5px 11px;
+      border: 1px solid var(--line);
+      border-radius: 5px;
+      background: var(--bar);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .steps {
+      margin: 0;
+      padding-left: 20px;
+      color: var(--fg);
+      display: grid;
+      gap: 7px;
+      font-size: 14.5px;
+    }
+    .note {
+      margin: 0;
+      font-size: 13px;
+      color: var(--mute);
+    }
+
+    /* FAQ */
+    .faq {
+      display: grid;
+      gap: 10px;
+      max-width: 820px;
+    }
+    details {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--bg-elev);
+      padding: 14px 18px;
+    }
+    summary {
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 15px;
+      list-style-position: outside;
+    }
+    details p {
+      margin: 10px 0 0;
+      color: var(--mute);
+      font-size: 14px;
+    }
+
+    /* Footer */
+    footer {
+      border-top: 1px solid var(--line);
+      padding: 28px 0 42px;
+      color: var(--mute);
+      font-size: 13.5px;
+    }
+    .foot-inner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .foot-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+    .foot-links a { text-decoration: none; }
+    .foot-links a:hover { color: var(--fg); }
+
+    @media (max-width: 960px) {
+      .hero-grid { grid-template-columns: 1fr; }
+      .stage { padding-bottom: 0; }
+      .ext-card { position: static; width: 100%; margin-top: 12px; }
+      .feat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 640px) {
+      .nav-links { display: none; }
+      .mock-body { grid-template-columns: 92px minmax(0, 1fr); }
+      .mock-body .mock-aside { display: none; }
+      .feat-grid { grid-template-columns: 1fr; }
+      .hero { padding-top: 36px; }
+      section.block { padding: 46px 0; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      .mock-fill::after { animation: none !important; opacity: 0 !important; }
+      .mock-body, .mock-ind, .mock-field, .btn, .icon-btn, .tab-btn { transition: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <header class="nav">
+    <div class="container nav-inner">
+      <a class="brand" href="#top">
+        <img src="assets/sipsak-logo.png" alt="Şipşak" onerror="this.style.display='none';this.nextElementSibling.style.display='block'" />
+        <svg viewBox="0 0 64 64" style="display:none" aria-hidden="true">
+          <rect width="64" height="64" rx="10" fill="#6e1420"/>
+          <g stroke="#f4ece0" stroke-width="4" stroke-linecap="round"><path d="M12 23h14"/><path d="M8 32h18"/><path d="M14 41h12"/></g>
+          <path d="M31 19l22 13-22 13z" fill="#f4ece0"/>
+        </svg>
+        <span>Şipşak</span>
+      </a>
+      <nav class="nav-links" aria-label="Menü">
+        <a href="#features" data-i18n="navFeatures">Özellikler</a>
+        <a href="#extension" data-i18n="navExtension">Eklenti</a>
+        <a href="#faq" data-i18n="navFaq">SSS</a>
+      </nav>
+      <div class="nav-actions">
+        <button class="icon-btn" id="lang-toggle" type="button" aria-label="Dil değiştir">EN</button>
+        <button class="icon-btn" id="theme-toggle" type="button" aria-label="Tema değiştir">☀</button>
+        <a class="icon-btn" href="https://github.com/Kenishii0/Sipsak" target="_blank" rel="noopener">GitHub</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="hero">
+      <div class="container hero-grid">
+        <div>
+          <a class="pill" href="https://github.com/Kenishii0/Sipsak/releases/latest" target="_blank" rel="noopener">
+            <span class="pill-dot" aria-hidden="true"></span>
+            <strong id="release-tag">Son sürüm</strong>
+            <span data-i18n="pillText">Windows 10/11 · Tauri v2</span>
+          </a>
+          <h1 data-i18n="heroTitle">Linki yapıştır,<br/>şipşak indir.</h1>
+          <p class="lead" data-i18n="heroLead">
+            Windows için hafif, hızlı ve tarayıcı eklentili video, ses ve GIF indirici. 4K kalite, H.264/H.265 sıkıştırma ve canlı kuyruk tek pencerede.
+          </p>
+          <div class="cta-row">
+            <a class="btn btn-primary" id="hero-dl-btn" href="https://github.com/Kenishii0/Sipsak/releases/latest" target="_blank" rel="noopener">
+              <span data-i18n="ctaDownload">Windows için İndir</span>
+            </a>
+            <a class="btn btn-secondary" href="https://github.com/Kenishii0/Sipsak" target="_blank" rel="noopener">
+              <span data-i18n="ctaGithub">GitHub'da İncele</span>
+            </a>
+          </div>
+          <div class="hero-meta" data-i18n="heroMeta">
+            yt-dlp &amp; FFmpeg dahil · Türkçe / English · Sistem tepsisinde çalışır
+          </div>
+        </div>
+
+        <div class="stage" aria-label="Etkileşimli Şipşak önizlemesi">
+          <div class="app-mock">
+            <div class="mock-head">
+              <span class="mock-brand">
+                <svg viewBox="0 0 64 64" aria-hidden="true">
+                  <rect width="64" height="64" rx="10" fill="#6e1420"/>
+                  <g stroke="#f4ece0" stroke-width="4" stroke-linecap="round"><path d="M12 23h14"/><path d="M8 32h18"/><path d="M14 41h12"/></g>
+                  <path d="M31 19l22 13-22 13z" fill="#f4ece0"/>
+                </svg>
+                Şipşak
+              </span>
+              <span class="mock-url" data-i18n="mockPlaceholder">YouTube, TikTok, Instagram, X, Reddit linki...</span>
+              <span class="mock-add" data-i18n="mockAdd">Link ekle</span>
+            </div>
+            <div class="mock-body" id="mock-body">
+              <div class="mock-nav">
+                <span class="mock-ind" id="mock-ind" aria-hidden="true"></span>
+                <button type="button" class="is-active" data-tab="0" data-i18n="mTab0">İndir</button>
+                <button type="button" data-tab="1" data-i18n="mTab1">Geçmiş</button>
+                <button type="button" data-tab="2" data-i18n="mTab2">Eklenti</button>
+                <button type="button" data-tab="3" data-i18n="mTab3">Ayarlar</button>
+                <span class="mock-ver" id="mock-ver">Windows</span>
+              </div>
+              <div class="mock-main" id="mock-main">
+                <div id="mock-dl-view">
+                  <div class="mock-kicker" data-i18n="mockQueue">Kuyruk: 1 aktif · 1 biten</div>
+                  <div class="mock-row" style="margin-top:8px">
+                    <div class="mock-row-top">
+                      <strong>sample-video-1080p.mp4</strong>
+                      <span class="mock-st">62% · 11.4 MiB/s</span>
+                    </div>
+                    <div class="mock-bar"><div class="mock-fill"></div></div>
+                  </div>
+                  <div class="mock-row" style="margin-top:8px">
+                    <div class="mock-row-top">
+                      <strong>clip-highlights.mp4</strong>
+                      <span class="mock-st ok" data-i18n="mockDone">✓ Tamamlandı</span>
+                    </div>
+                  </div>
+                </div>
+                <div class="mock-alt-page" id="mock-alt-view" hidden></div>
+              </div>
+              <aside class="mock-aside">
+                <div class="mock-aside-in">
+                  <div class="mock-aside-title" data-i18n="mockOpts">İndirme seçenekleri</div>
+                  <div>
+                    <label for="mock-kind" style="display:block;color:var(--mute);font-size:10.5px;margin-bottom:2px" data-i18n="mockType">Tür</label>
+                    <select class="mock-sel" id="mock-kind">
+                      <option value="video">Video (MP4)</option>
+                      <option value="audio" data-i18n="optAudio">Ses (MP3)</option>
+                      <option value="gif">GIF</option>
+                    </select>
+                  </div>
+                  <div class="mock-field" id="mf-q"><div>
+                    <label data-i18n="mockQuality">Kalite</label>
+                    <select class="mock-sel" aria-label="Kalite"><option>1080p H.264</option><option>4K</option><option>720p</option></select>
+                  </div></div>
+                  <div class="mock-field" id="mf-fps"><div>
+                    <label>FPS</label>
+                    <select class="mock-sel" aria-label="FPS"><option data-i18n="optBest">En Yüksek</option><option>60</option><option>30</option></select>
+                  </div></div>
+                  <div class="mock-field" id="mf-cmp"><div>
+                    <label class="mock-check"><input type="checkbox" checked /> <span data-i18n="mockCompress">Sıkıştır (H.264)</span></label>
+                  </div></div>
+                </div>
+              </aside>
+            </div>
+          </div>
+
+          <div class="ext-card" aria-hidden="true">
+            <div class="ext-top">
+              <span>Şipşak</span>
+              <span class="ext-badge">● <span id="mock-ext-status" data-i18n="extConnected">Bağlı</span> <span id="mock-ext-ver"></span></span>
+            </div>
+            <div class="ext-btn" data-i18n="extBtn">Bilgisayara İndir</div>
+            <div class="ext-prog-top">
+              <span data-i18n="extDownloading">İndiriliyor...</span>
+              <span>62%</span>
+            </div>
+            <div class="mock-bar"><div class="mock-fill"></div></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="platforms">
+      <div class="container plat-inner">
+        <span class="plat-label" data-i18n="platLabel">Desteklenen kaynaklar:</span>
+        <span>YouTube &amp; Shorts</span>
+        <span>TikTok</span>
+        <span>Instagram</span>
+        <span>X</span>
+        <span>Reddit</span>
+        <span>HTML5 Video</span>
+      </div>
+    </div>
+
+    <section class="block" id="features">
+      <div class="container">
+        <div class="sec-head">
+          <h2 data-i18n="featTitle">İhtiyacın olan her şey, gereksiz yük yok.</h2>
+          <p data-i18n="featSub">Arka planda yt-dlp ve FFmpeg gücünü Rust tabanlı hafif bir masaüstü arayüzüyle birleştirir.</p>
+        </div>
+        <div class="feat-grid">
+          <article class="card">
+            <div class="card-ic">4K</div>
+            <h3 data-i18n="f1t">MP4, MP3 &amp; GIF</h3>
+            <p data-i18n="f1d">4K'ya kadar kalite, FPS seçimi, kırpma ve altyazı desteğiyle videoyu istediğin formatta kaydet.</p>
+          </article>
+          <article class="card">
+            <div class="card-ic">H.265</div>
+            <h3 data-i18n="f2t">Akıllı Sıkıştırma</h3>
+            <p data-i18n="f2d">H.264 ve H.265 arasında seçim yap; CRF veya 2 geçişli hedef MB moduyla indirmeden önce boyutu tahmin et.</p>
+          </article>
+          <article class="card">
+            <div class="card-ic">↗</div>
+            <h3 data-i18n="f3t">Tarayıcı Eklentisi</h3>
+            <p data-i18n="f3d">Desteklenen sitelerde tek tıkla indirme butonu, site bazlı aç/kapat ayarları ve canlı ilerleme takibi.</p>
+          </article>
+          <article class="card">
+            <div class="card-ic">≡</div>
+            <h3 data-i18n="f4t">Canlı Kuyruk &amp; Geçmiş</h3>
+            <p data-i18n="f4d">İndirmeleri duraklat, devam ettir, tekrar dene ve tamamlanan dosyaları Geçmiş sekmesinden yönet.</p>
+          </article>
+          <article class="card">
+            <div class="card-ic">◐</div>
+            <h3 data-i18n="f5t">Hafif &amp; Özelleştirilebilir</h3>
+            <p data-i18n="f5d">Tauri v2 ile düşük bellek kullanımı, 8 hazır tema + özel renk, TR/EN arayüz ve sistem tepsisi desteği.</p>
+          </article>
+          <article class="card">
+            <div class="card-ic">↻</div>
+            <h3 data-i18n="f6t">Otomatik Bakım</h3>
+            <p data-i18n="f6d">Otomatik yt-dlp / FFmpeg kurulumu, uygulama içi güncelleme ve ilk açılışta VP9/AV1/HEVC kodek kontrolü.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="block" id="extension">
+      <div class="container">
+        <div class="sec-head">
+          <h2 data-i18n="extSecTitle">Tarayıcı eklentisini 30 saniyede kur.</h2>
+          <p data-i18n="extSecSub">Önce masaüstü uygulamayı aç, ardından kullandığın tarayıcıya göre aşağıdaki adımları izle.</p>
+        </div>
+        <div class="install-box">
+          <div class="tab-row" role="tablist">
+            <button type="button" class="tab-btn is-active" data-browser="chrome">Chrome / Brave / Vivaldi</button>
+            <button type="button" class="tab-btn" data-browser="edge">Edge</button>
+            <button type="button" class="tab-btn" data-browser="opera">Opera / Opera GX</button>
+            <button type="button" class="tab-btn" data-browser="firefox">Firefox</button>
+          </div>
+          <div class="tab-body">
+            <div class="url-copy">
+              <span id="br-url">chrome://extensions</span>
+              <button type="button" class="copy-btn" id="copy-br-url" data-i18n="copyBtn">Kopyala</button>
+            </div>
+            <ol class="steps" id="br-steps"></ol>
+            <p class="note" id="br-note" hidden></p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="block" id="faq">
+      <div class="container">
+        <div class="sec-head">
+          <h2 data-i18n="faqTitle">Sık Sorulan Sorular</h2>
+        </div>
+        <div class="faq">
+          <details>
+            <summary data-i18n="q1">Windows SmartScreen uyarısı çıkarsa ne yapmalıyım?</summary>
+            <p data-i18n="a1">Kurulum dosyası ücretli kod imzalama sertifikasıyla imzalanmadığı için Windows uyarı verebilir. Dosyayı yalnızca GitHub Releases üzerinden indirdiysen "Ek bilgi → Yine de çalıştır" seçeneğiyle kurabilirsin.</p>
+          </details>
+          <details>
+            <summary data-i18n="q2">Video sadece ses çalıyorsa veya 4K oynatılmıyorsa?</summary>
+            <p data-i18n="a2">Sade veya LTSC Windows sürümlerinde VP9, AV1 ya da HEVC uzantıları eksik olabilir. Kurulum sihirbazındaki kodek kontrolünü tamamlayabilir, H.264 seçebilir veya VLC / mpv / MPC-HC / PotPlayer kullanabilirsin.</p>
+          </details>
+          <details>
+            <summary data-i18n="q3">Tarayıcı eklentisi neden "Bağlı" görünmüyor?</summary>
+            <p data-i18n="a3">Şipşak masaüstü uygulamasının açık veya sistem tepsisinde çalışıyor olması gerekir. Uygulamayı başlattığında eklenti yerel bağlantı üzerinden otomatik bağlanır.</p>
+          </details>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container foot-inner">
+      <span><strong>Şipşak</strong> · <span data-i18n="footNote">Tauri v2 &amp; Rust ile geliştirildi</span></span>
+      <div class="foot-links">
+        <a href="https://github.com/Kenishii0/Sipsak" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://github.com/Kenishii0/Sipsak/releases/latest" target="_blank" rel="noopener">Releases</a>
+        <a href="https://github.com/Kenishii0/Sipsak/issues" target="_blank" rel="noopener">Issues</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      const I18N = {
+        tr: {
+          pageTitle: 'Şipşak — Windows Video, Ses ve GIF İndirici',
+          navFeatures: 'Özellikler',
+          navExtension: 'Eklenti',
+          navFaq: 'SSS',
+          releaseDefault: 'Son sürüm',
+          pillText: 'Windows 10/11 · Tauri v2',
+          heroTitle: 'Linki yapıştır,<br/>şipşak indir.',
+          heroLead: 'Windows için hafif, hızlı ve tarayıcı eklentili video, ses ve GIF indirici. 4K kalite, H.264/H.265 sıkıştırma ve canlı kuyruk tek pencerede.',
+          ctaDownload: 'Windows için İndir',
+          ctaGithub: "GitHub'da İncele",
+          heroMeta: 'yt-dlp & FFmpeg dahil · Türkçe / English · Sistem tepsisinde çalışır',
+          mockPlaceholder: 'YouTube, TikTok, Instagram, X, Reddit linki...',
+          mockAdd: 'Link ekle',
+          mTab0: 'İndir', mTab1: 'Geçmiş', mTab2: 'Eklenti', mTab3: 'Ayarlar',
+          mockQueue: 'Kuyruk: 1 aktif · 1 biten',
+          mockDone: '✓ Tamamlandı',
+          mockOpts: 'İndirme seçenekleri',
+          mockType: 'Tür',
+          optAudio: 'Ses (MP3)',
+          mockQuality: 'Kalite',
+          optBest: 'En Yüksek',
+          mockCompress: 'Sıkıştır (H.264)',
+          extConnected: 'Bağlı',
+          extBtn: 'Bilgisayara İndir',
+          extDownloading: 'İndiriliyor...',
+          altPages: [
+            '',
+            'İndirilen dosyalar burada listelenir; önizleme, açma ve klasörde gösterme tek tıkta.',
+            'Eklenti klasör yolunu kopyala ve ilk kurulum rehberini buradan tekrar aç.',
+            '8 hazır tema, özel renk, dil, sistem tepsisi ve Windows başlangıç ayarları.'
+          ],
+          platLabel: 'Desteklenen kaynaklar:',
+          featTitle: 'İhtiyacın olan her şey, gereksiz yük yok.',
+          featSub: 'Arka planda yt-dlp ve FFmpeg gücünü Rust tabanlı hafif bir masaüstü arayüzüyle birleştirir.',
+          f1t: 'MP4, MP3 & GIF',
+          f1d: "4K'ya kadar kalite, FPS seçimi, kırpma ve altyazı desteğiyle videoyu istediğin formatta kaydet.",
+          f2t: 'Akıllı Sıkıştırma',
+          f2d: 'H.264 ve H.265 arasında seçim yap; CRF veya 2 geçişli hedef MB moduyla indirmeden önce boyutu tahmin et.',
+          f3t: 'Tarayıcı Eklentisi',
+          f3d: 'Desteklenen sitelerde tek tıkla indirme butonu, site bazlı aç/kapat ayarları ve canlı ilerleme takibi.',
+          f4t: 'Canlı Kuyruk & Geçmiş',
+          f4d: 'İndirmeleri duraklat, devam ettir, tekrar dene ve tamamlanan dosyaları Geçmiş sekmesinden yönet.',
+          f5t: 'Hafif & Özelleştirilebilir',
+          f5d: 'Tauri v2 ile düşük bellek kullanımı, 8 hazır tema + özel renk, TR/EN arayüz ve sistem tepsisi desteği.',
+          f6t: 'Otomatik Bakım',
+          f6d: 'Otomatik yt-dlp / FFmpeg kurulumu, uygulama içi güncelleme ve ilk açılışta VP9/AV1/HEVC kodek kontrolü.',
+          extSecTitle: 'Tarayıcı eklentisini 30 saniyede kur.',
+          extSecSub: 'Önce masaüstü uygulamayı aç, ardından kullandığın tarayıcıya göre aşağıdaki adımları izle.',
+          copyBtn: 'Kopyala',
+          copiedBtn: 'Kopyalandı ✓',
+          faqTitle: 'Sık Sorulan Sorular',
+          q1: 'Windows SmartScreen uyarısı çıkarsa ne yapmalıyım?',
+          a1: 'Kurulum dosyası ücretli kod imzalama sertifikasıyla imzalanmadığı için Windows uyarı verebilir. Dosyayı yalnızca GitHub Releases üzerinden indirdiysen "Ek bilgi → Yine de çalıştır" seçeneğiyle kurabilirsin.',
+          q2: 'Video sadece ses çalıyorsa veya 4K oynatılmıyorsa?',
+          a2: 'Sade veya LTSC Windows sürümlerinde VP9, AV1 ya da HEVC uzantıları eksik olabilir. Kurulum sihirbazındaki kodek kontrolünü tamamlayabilir, H.264 seçebilir veya VLC / mpv / MPC-HC / PotPlayer kullanabilirsin.',
+          q3: 'Tarayıcı eklentisi neden "Bağlı" görünmüyor?',
+          a3: 'Şipşak masaüstü uygulamasının açık veya sistem tepsisinde çalışıyor olması gerekir. Uygulamayı başlattığında eklenti yerel bağlantı üzerinden otomatik bağlanır.',
+          footNote: 'Tauri v2 & Rust ile geliştirildi',
+          browsers: {
+            chrome: {
+              url: 'chrome://extensions',
+              steps: [
+                'Şipşak uygulamasında Tarayıcı eklentisi sekmesinden klasör yolunu kopyala.',
+                'Yukarıdaki adresi tarayıcıda aç (Brave için brave://extensions, Vivaldi için vivaldi://extensions).',
+                'Sağ üstteki Geliştirici modunu etkinleştir.',
+                'Paketlenmemiş öğe yükle seçeneğine tıklayıp kopyaladığın klasörü seç.'
+              ],
+              note: ''
+            },
+            edge: {
+              url: 'edge://extensions',
+              steps: [
+                'Şipşak uygulamasında Tarayıcı eklentisi sekmesinden klasör yolunu kopyala.',
+                'edge://extensions adresini aç.',
+                'Sol panelden Geliştirici modunu etkinleştir.',
+                'Paketlenmemiş öğeyi yükle seçeneğiyle klasörü seç.'
+              ],
+              note: ''
+            },
+            opera: {
+              url: 'opera://extensions',
+              steps: [
+                'Şipşak uygulamasında Tarayıcı eklentisi sekmesinden klasör yolunu kopyala.',
+                'opera://extensions adresini aç.',
+                'Sağ üstteki Geliştirici modunu aç.',
+                'Paketlenmemiş öğe yükle seçeneğiyle klasörü seç.'
+              ],
+              note: ''
+            },
+            firefox: {
+              url: 'about:debugging#/runtime/this-firefox',
+              steps: [
+                'Şipşak uygulamasında Tarayıcı eklentisi sekmesinden klasör yolunu kopyala.',
+                'Yukarıdaki adresi Firefox adres çubuğuna yapıştırıp aç.',
+                'Geçici eklenti yükle butonuna bas.',
+                'Eklenti klasöründeki manifest.json dosyasını seç.'
+              ],
+              note: 'Not: Firefox kapanınca geçici eklenti kaldırılır; yeniden açtığında tekrar yüklemen gerekir.'
+            }
+          }
+        },
+        en: {
+          pageTitle: 'Şipşak — Windows Video, Audio & GIF Downloader',
+          navFeatures: 'Features',
+          navExtension: 'Extension',
+          navFaq: 'FAQ',
+          releaseDefault: 'Latest release',
+          pillText: 'Windows 10/11 · Tauri v2',
+          heroTitle: 'Paste a link,<br/>download in a snap.',
+          heroLead: 'A fast, lightweight video, audio, and GIF downloader for Windows with a browser extension. 4K quality, H.264/H.265 compression, and a live queue in one window.',
+          ctaDownload: 'Download for Windows',
+          ctaGithub: 'View on GitHub',
+          heroMeta: 'yt-dlp & FFmpeg built in · Turkish / English · Runs in system tray',
+          mockPlaceholder: 'Paste YouTube, TikTok, Instagram, X, Reddit link...',
+          mockAdd: 'Add link',
+          mTab0: 'Download', mTab1: 'History', mTab2: 'Extension', mTab3: 'Settings',
+          mockQueue: 'Queue: 1 active · 1 done',
+          mockDone: '✓ Completed',
+          mockOpts: 'Download options',
+          mockType: 'Type',
+          optAudio: 'Audio (MP3)',
+          mockQuality: 'Quality',
+          optBest: 'Highest',
+          mockCompress: 'Compress (H.264)',
+          extConnected: 'Connected',
+          extBtn: 'Download to PC',
+          extDownloading: 'Downloading...',
+          altPages: [
+            '',
+            'Downloaded files appear here for instant preview, playback, and folder access.',
+            'Copy the extension folder path and reopen the setup wizard anytime.',
+            '8 preset themes, custom colors, language, system tray, and Windows startup options.'
+          ],
+          platLabel: 'Supported sources:',
+          featTitle: 'Everything you need, zero bloat.',
+          featSub: 'Combines yt-dlp and FFmpeg under the hood with a crisp, Rust-powered desktop interface.',
+          f1t: 'MP4, MP3 & GIF',
+          f1d: 'Save videos up to 4K with FPS control, trimming, and subtitle support in the format you want.',
+          f2t: 'Smart Compression',
+          f2d: 'Pick H.264 or H.265 with CRF or 2-pass target MB mode and live output size estimation.',
+          f3t: 'Browser Extension',
+          f3d: 'One-click on-page download buttons, per-site toggles, and live download progress tracking.',
+          f4t: 'Live Queue & History',
+          f4d: 'Pause, resume, cancel, or retry downloads and manage finished files from the History tab.',
+          f5t: 'Light & Customizable',
+          f5d: 'Low memory footprint with Tauri v2, 8 preset themes + custom colors, TR/EN UI, and tray support.',
+          f6t: 'Automatic Upkeep',
+          f6d: 'Automatic yt-dlp / FFmpeg setup, in-app updates, and first-run VP9/AV1/HEVC codec checks.',
+          extSecTitle: 'Install the browser extension in 30 seconds.',
+          extSecSub: 'Launch the desktop app first, then follow the steps for your browser below.',
+          copyBtn: 'Copy',
+          copiedBtn: 'Copied ✓',
+          faqTitle: 'Frequently Asked Questions',
+          q1: 'Why does Windows SmartScreen show a warning?',
+          a1: 'Because the installer is not signed with a commercial certificate yet, Windows may flag it. If you downloaded it directly from GitHub Releases, click "More info → Run anyway".',
+          q2: 'Video plays audio only or 4K will not open?',
+          a2: 'Minimal or LTSC Windows installs may lack VP9, AV1, or HEVC codecs. Use the setup wizard codec check, select H.264, or play files with VLC / mpv / MPC-HC / PotPlayer.',
+          q3: 'Why does the browser extension not show "Connected"?',
+          a3: 'The Şipşak desktop app needs to be open or running in the system tray. Once launched, the extension connects automatically over localhost.',
+          footNote: 'Built with Tauri v2 & Rust',
+          browsers: {
+            chrome: {
+              url: 'chrome://extensions',
+              steps: [
+                'Copy the extension folder path from the Extension tab in Şipşak.',
+                'Open the address above (brave://extensions on Brave, vivaldi://extensions on Vivaldi).',
+                'Enable Developer mode in the top right.',
+                'Click Load unpacked and pick the copied folder.'
+              ],
+              note: ''
+            },
+            edge: {
+              url: 'edge://extensions',
+              steps: [
+                'Copy the extension folder path from the Extension tab in Şipşak.',
+                'Open edge://extensions.',
+                'Enable Developer mode in the left sidebar.',
+                'Click Load unpacked and pick the folder.'
+              ],
+              note: ''
+            },
+            opera: {
+              url: 'opera://extensions',
+              steps: [
+                'Copy the extension folder path from the Extension tab in Şipşak.',
+                'Open opera://extensions.',
+                'Turn on Developer mode in the top right.',
+                'Click Load unpacked and pick the folder.'
+              ],
+              note: ''
+            },
+            firefox: {
+              url: 'about:debugging#/runtime/this-firefox',
+              steps: [
+                'Copy the extension folder path from the Extension tab in Şipşak.',
+                'Paste the address above into Firefox.',
+                'Click Load Temporary Add-on.',
+                'Select manifest.json inside the extension folder.'
+              ],
+              note: 'Note: Firefox removes temporary add-ons on restart, so it must be reloaded after closing Firefox.'
+            }
+          }
+        }
+      };
+
+      const savedLang = localStorage.getItem('sipsak-lang');
+      let lang = (savedLang === 'tr' || savedLang === 'en')
+        ? savedLang
+        : ((navigator.language || '').toLowerCase().startsWith('tr') ? 'tr' : 'en');
+      let activeBrowser = 'chrome';
+      let activeMockTab = 0;
+      let latestTag = '';
+
+      const savedTheme = localStorage.getItem('sipsak-theme');
+      const initialTheme = (savedTheme === 'light' || savedTheme === 'dark') ? savedTheme : 'dark';
+      document.documentElement.setAttribute('data-theme', initialTheme);
+
+      function syncThemeBtn() {
+        const isLight = document.documentElement.getAttribute('data-theme') === 'light';
+        document.getElementById('theme-toggle').textContent = isLight ? '☾' : '☀';
+      }
+
+      function renderBrowserTab() {
+        const data = I18N[lang].browsers[activeBrowser];
+        document.getElementById('br-url').textContent = data.url;
+        const ol = document.getElementById('br-steps');
+        ol.innerHTML = '';
+        data.steps.forEach((s) => {
+          const li = document.createElement('li');
+          li.textContent = s;
+          ol.appendChild(li);
+        });
+        const note = document.getElementById('br-note');
+        note.textContent = data.note || '';
+        note.hidden = !data.note;
+        document.getElementById('copy-br-url').textContent = I18N[lang].copyBtn;
+      }
+
+      function applyLang() {
+        const t = I18N[lang];
+        document.documentElement.lang = lang;
+        document.title = t.pageTitle;
+        document.getElementById('lang-toggle').textContent = lang === 'tr' ? 'EN' : 'TR';
+        document.querySelectorAll('[data-i18n]').forEach((el) => {
+          const key = el.getAttribute('data-i18n');
+          if (!(key in t)) return;
+          if (key === 'heroTitle') el.innerHTML = t[key];
+          else el.textContent = t[key];
+        });
+        document.getElementById('release-tag').textContent = latestTag || t.releaseDefault;
+        if (activeMockTab > 0) {
+          document.getElementById('mock-alt-view').textContent = t.altPages[activeMockTab];
+        }
+        renderBrowserTab();
+      }
+
+      document.getElementById('lang-toggle').addEventListener('click', () => {
+        lang = lang === 'tr' ? 'en' : 'tr';
+        localStorage.setItem('sipsak-lang', lang);
+        applyLang();
+      });
+
+      document.getElementById('theme-toggle').addEventListener('click', () => {
+        const cur = document.documentElement.getAttribute('data-theme');
+        const next = cur === 'light' ? 'dark' : 'light';
+        document.documentElement.setAttribute('data-theme', next);
+        localStorage.setItem('sipsak-theme', next);
+        syncThemeBtn();
+      });
+
+      /* Mock sidebar interaction */
+      const mockBtns = Array.from(document.querySelectorAll('.mock-nav button'));
+      mockBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const idx = Number(btn.dataset.tab || 0);
+          activeMockTab = idx;
+          mockBtns.forEach((b) => b.classList.toggle('is-active', b === btn));
+          document.getElementById('mock-ind').style.transform = 'translateY(' + (idx * 36) + 'px)';
+          document.getElementById('mock-body').classList.toggle('is-wide', idx > 0);
+          document.getElementById('mock-dl-view').hidden = idx !== 0;
+          const alt = document.getElementById('mock-alt-view');
+          alt.hidden = idx === 0;
+          alt.textContent = I18N[lang].altPages[idx] || '';
+        });
+      });
+
+      /* Mock type selector folding */
+      document.getElementById('mock-kind').addEventListener('change', (e) => {
+        const v = e.target.value;
+        document.getElementById('mf-q').classList.toggle('is-off', v !== 'video');
+        document.getElementById('mf-fps').classList.toggle('is-off', v !== 'video');
+        document.getElementById('mf-cmp').classList.toggle('is-off', v !== 'video');
+      });
+
+      /* Browser install tabs & copy button */
+      const tabBtns = Array.from(document.querySelectorAll('.tab-btn'));
+      tabBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          activeBrowser = btn.dataset.browser || 'chrome';
+          tabBtns.forEach((b) => b.classList.toggle('is-active', b === btn));
+          renderBrowserTab();
+        });
+      });
+
+      document.getElementById('copy-br-url').addEventListener('click', async () => {
+        const url = document.getElementById('br-url').textContent;
+        const btn = document.getElementById('copy-br-url');
+        try {
+          await navigator.clipboard.writeText(url);
+        } catch (_) {
+          const ta = document.createElement('textarea');
+          ta.value = url;
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          ta.remove();
+        }
+        btn.textContent = I18N[lang].copiedBtn;
+        setTimeout(() => { btn.textContent = I18N[lang].copyBtn; }, 1400);
+      });
+
+      syncThemeBtn();
+      applyLang();
+
+      /* Live GitHub release lookup */
+      (async () => {
+        try {
+          const res = await fetch('https://api.github.com/repos/Kenishii0/Sipsak/releases/latest', {
+            headers: { Accept: 'application/vnd.github+json' }
+          });
+          if (!res.ok) return;
+          const data = await res.json();
+          const tag = typeof data.tag_name === 'string' ? data.tag_name.trim() : '';
+          if (tag) {
+            latestTag = tag;
+            document.getElementById('release-tag').textContent = tag;
+            document.getElementById('mock-ver').textContent = tag;
+            document.getElementById('mock-ext-ver').textContent = tag;
+          }
+          const assets = Array.isArray(data.assets) ? data.assets : [];
+          const exe = assets.find((a) => typeof a.name === 'string' && /\.exe$/i.test(a.name));
+          if (exe && typeof exe.browser_download_url === 'string' && exe.browser_download_url.startsWith('https://github.com/Kenishii0/Sipsak/')) {
+            document.getElementById('hero-dl-btn').href = exe.browser_download_url;
+          }
+        } catch (_) {}
+      })();
+    })();
+  </script>
+</body>
+</html>
