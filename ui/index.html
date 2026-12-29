@@ -827,6 +827,122 @@
 .hw-fmt-apply:hover { filter: brightness(1.08); }
 .hw-fmt-apply.applied { opacity: 0.72; }
 </style>
+<style id="cmp-smart-style">
+.cmp-enc-hint {
+  grid-column: 1 / -1;
+  font-size: 11px;
+  opacity: 0.8;
+  margin-top: 2px;
+}
+.cmp-live-panel {
+  grid-column: 1 / -1;
+  width: 100%;
+  box-sizing: border-box;
+  margin-top: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--accent, #0f7b6c) 40%, rgba(127, 127, 127, 0.25));
+  background: color-mix(in srgb, var(--accent, #0f7b6c) 8%, var(--panel, transparent));
+  font-size: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.cmp-live-panel.hidden { display: none !important; }
+.cmp-live-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.cmp-live-track {
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(127, 127, 127, 0.25);
+  overflow: hidden;
+}
+.cmp-live-bar {
+  height: 100%;
+  width: 0%;
+  background: var(--accent, #0f7b6c);
+  transition: width 0.2s linear;
+}
+.cmp-cancel-btn {
+  border: none;
+  border-radius: 7px;
+  background: #b91c1c;
+  color: #fff;
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 4px 10px;
+  cursor: pointer;
+}
+.cmp-cancel-btn:hover { filter: brightness(1.1); }
+.cmp-cancel-btn:disabled { opacity: 0.5; cursor: default; }
+.cmp-close-btn {
+  border: 1px solid rgba(127, 127, 127, 0.3);
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font-size: 11px;
+  padding: 2px 7px;
+  cursor: pointer;
+}
+.cmp-res-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 99999;
+  background: rgba(0, 0, 0, 0.62);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+.cmp-res-modal.hidden { display: none !important; }
+.cmp-res-card {
+  width: min(430px, 100%);
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: var(--panel, #18181b);
+  color: var(--fg, #f4f4f5);
+  padding: 20px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.45);
+}
+.cmp-res-card h3 {
+  margin: 0 0 8px;
+  font-size: 16px;
+}
+.cmp-res-card p {
+  margin: 0 0 14px;
+  font-size: 13px;
+  line-height: 1.45;
+  opacity: 0.88;
+}
+.cmp-res-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.cmp-res-btn-primary {
+  padding: 10px 12px;
+  border-radius: 9px;
+  border: none;
+  background: var(--accent, #0f7b6c);
+  color: #fff;
+  font-weight: 700;
+  cursor: pointer;
+}
+.cmp-res-btn-sec {
+  padding: 10px 12px;
+  border-radius: 9px;
+  border: 1px solid rgba(127, 127, 127, 0.35);
+  background: transparent;
+  color: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.cmp-res-btn-primary:hover, .cmp-res-btn-sec:hover { filter: brightness(1.08); }
+</style>
 </head>
 <body>
 <div class="app-shell">
@@ -987,6 +1103,7 @@
               <label class="fld" for="cmp-preset">Sıkıştırma seviyesi</label>
               <select id="cmp-preset" onchange="toggleTargetMb()">
                 <option value="crf23">Hafif (CRF 23)</option>
+                <option value="crf27">Kaliteli H&#305;zl&#305; (CRF 27)</option>
                 <option value="crf28" selected>Orta (CRF 28)</option>
                 <option value="crf32">Güçlü (CRF 32)</option>
                 <option value="target_mb">Hedef boyut (MB, 2 geçişli)</option>
@@ -1875,6 +1992,7 @@ function appTrStaticUI() {
   appSetEl('#compress-box .check-row span', en ? 'Compress' : 'Sıkıştır');
   appSetEl('label[for="cmp-preset"]', en ? 'Compression level' : 'Sıkıştırma seviyesi');
   appSetEl('#cmp-preset option[value="crf23"]', en ? 'Light (CRF 23)' : 'Hafif (CRF 23)');
+  appSetEl('#cmp-preset option[value="crf27"]', en ? 'Quality Fast (CRF 27)' : 'Kaliteli H\u0131zl\u0131 (CRF 27)');
   appSetEl('#cmp-preset option[value="crf28"]', en ? 'Balanced (CRF 28)' : 'Orta (CRF 28)');
   appSetEl('#cmp-preset option[value="crf32"]', en ? 'Strong (CRF 32)' : 'Güçlü (CRF 32)');
   appSetEl('#cmp-preset option[value="target_mb"]', en ? 'Target size (MB, 2-pass)' : 'Hedef boyut (MB, 2 geçişli)');
@@ -6885,6 +7003,270 @@ document.addEventListener('keydown', (e) => {
     document.addEventListener('DOMContentLoaded', bindUi);
   } else {
     bindUi();
+  }
+})();
+</script>
+<script id="cmp-smart-script">
+(() => {
+  let probedHw = null;
+  let modalOpenPromise = null;
+
+  function isEn() {
+    try { return typeof appIsEn === 'function' && appIsEn(); } catch { return false; }
+  }
+
+  function encLabel(code) {
+    if (code === 'h264_nvenc') return 'NVIDIA NVENC (h264_nvenc)';
+    if (code === 'h264_amf') return 'AMD AMF (h264_amf)';
+    if (code === 'h264_qsv') return 'Intel QSV (h264_qsv)';
+    return 'CPU (libx264)';
+  }
+
+  function fmtEta(sec) {
+    if (sec == null || !Number.isFinite(sec)) {
+      return isEn() ? 'calculating...' : 'hesaplan\u0131yor...';
+    }
+    const s = Math.max(0, Math.round(sec));
+    const m = Math.floor(s / 60);
+    const r = s % 60;
+    if (isEn()) return m > 0 ? m + 'm ' + r + 's' : r + 's';
+    return m > 0 ? m + ' dk ' + r + ' sn' : r + ' sn';
+  }
+
+  function ensureElements() {
+    const box = document.getElementById('compress-box');
+    if (box && !document.getElementById('cmp-enc-hint')) {
+      const hint = document.createElement('div');
+      hint.id = 'cmp-enc-hint';
+      hint.className = 'cmp-enc-hint';
+      box.appendChild(hint);
+    }
+
+    if (box && !document.getElementById('cmp-live-panel')) {
+      const panel = document.createElement('div');
+      panel.id = 'cmp-live-panel';
+      panel.className = 'cmp-live-panel hidden';
+      panel.innerHTML = [
+        '<div class="cmp-live-row">',
+        '  <span id="cmp-live-enc" style="font-weight:700;"></span>',
+        '  <span style="display:inline-flex;align-items:center;gap:6px;">',
+        '    <span id="cmp-live-pct">0%</span>',
+        '    <button type="button" id="cmp-live-close" class="cmp-close-btn hidden">x</button>',
+        '  </span>',
+        '</div>',
+        '<div class="cmp-live-track"><div id="cmp-live-bar" class="cmp-live-bar"></div></div>',
+        '<div class="cmp-live-row">',
+        '  <span id="cmp-live-eta" style="opacity:.86;"></span>',
+        '  <button type="button" id="cmp-cancel-btn" class="cmp-cancel-btn"></button>',
+        '</div>'
+      ].join('');
+      box.appendChild(panel);
+
+      const cancelBtn = document.getElementById('cmp-cancel-btn');
+      if (cancelBtn) {
+        cancelBtn.textContent = isEn() ? 'Cancel' : '\u0130ptal';
+        cancelBtn.addEventListener('click', async () => {
+          cancelBtn.disabled = true;
+          const etaEl = document.getElementById('cmp-live-eta');
+          if (etaEl) etaEl.textContent = isEn() ? 'Cancelling...' : '\u0130ptal ediliyor...';
+          try {
+            if (typeof window.__cmpOrigCallTauri === 'function') {
+              await window.__cmpOrigCallTauri('cancel_compress');
+            } else if (typeof callTauri === 'function') {
+              await callTauri('cancel_compress');
+            }
+          } catch {}
+        });
+      }
+
+      const closeBtn = document.getElementById('cmp-live-close');
+      if (closeBtn) {
+        closeBtn.addEventListener('click', () => panel.classList.add('hidden'));
+      }
+    }
+
+    if (!document.getElementById('cmp-res-modal')) {
+      const modal = document.createElement('div');
+      modal.id = 'cmp-res-modal';
+      modal.className = 'cmp-res-modal hidden';
+      modal.innerHTML = [
+        '<div class="cmp-res-card">',
+        '  <h3 id="cmp-res-title"></h3>',
+        '  <p id="cmp-res-desc"></p>',
+        '  <div class="cmp-res-actions">',
+        '    <button type="button" id="cmp-res-1080" class="cmp-res-btn-primary"></button>',
+        '    <button type="button" id="cmp-res-keep" class="cmp-res-btn-sec"></button>',
+        '  </div>',
+        '</div>'
+      ].join('');
+      document.body.appendChild(modal);
+    }
+  }
+
+  function updateEncHint() {
+    const el = document.getElementById('cmp-enc-hint');
+    if (!el || !probedHw) return;
+    const en = isEn();
+    const lbl = encLabel(probedHw.encoder);
+    el.textContent = en ? ('Active encoder: ' + lbl) : ('Aktif kodlay\u0131c\u0131: ' + lbl);
+  }
+
+  async function refreshEncoderProbe() {
+    try {
+      const inv = window.__cmpOrigCallTauri || window.callTauri;
+      if (typeof inv !== 'function') return;
+      const hw = await inv('get_hardware_profile');
+      if (hw && typeof hw === 'object') {
+        probedHw = hw;
+        updateEncHint();
+      }
+    } catch {}
+  }
+
+  function detectTargetShortSide(req) {
+    const q = String(req.quality || '').toLowerCase();
+    if (q === '4320' || q === '8k') return 4320;
+    if (q === '2160' || q === '4k') return 2160;
+    if (q === '1440' || q === '2k') return 1440;
+    if (q === 'best') {
+      const pv = (typeof currentPreview !== 'undefined') ? currentPreview : null;
+      if (pv && pv.width && pv.height) {
+        return Math.min(Number(pv.width), Number(pv.height));
+      }
+    }
+    const n = Number(q);
+    return Number.isFinite(n) ? n : 0;
+  }
+
+  function askResolutionModal(shortSide) {
+    ensureElements();
+    if (modalOpenPromise) return modalOpenPromise;
+    modalOpenPromise = new Promise((resolve) => {
+      const modal = document.getElementById('cmp-res-modal');
+      const title = document.getElementById('cmp-res-title');
+      const desc = document.getElementById('cmp-res-desc');
+      const b1080 = document.getElementById('cmp-res-1080');
+      const bKeep = document.getElementById('cmp-res-keep');
+      if (!modal || !b1080 || !bKeep) {
+        modalOpenPromise = null;
+        resolve(false);
+        return;
+      }
+      const en = isEn();
+      title.textContent = en ? 'High Resolution Video Detected' : 'Y\u00fcksek \u00c7\u00f6z\u00fcn\u00fcrl\u00fckl\u00fc Video';
+      desc.textContent = en
+        ? ('This video is ' + shortSide + 'p. Choose how to compress:')
+        : ('Bu video ' + shortSide + 'p \u00e7\u00f6z\u00fcn\u00fcrl\u00fckte. Ba\u015flamadan \u00f6nce hedef \u00e7\u00f6z\u00fcn\u00fcrl\u00fc\u011f\u00fc se\u00e7:');
+      b1080.textContent = en
+        ? 'Downscale to 1080p (much faster & smaller)'
+        : "1080p'ye k\u00fc\u00e7\u00fclt (\u00e7ok daha h\u0131zl\u0131 ve k\u00fc\u00e7\u00fck)";
+      bKeep.textContent = en ? 'Keep resolution' : '\u00c7\u00f6z\u00fcn\u00fcrl\u00fc\u011f\u00fc koru';
+
+      modal.classList.remove('hidden');
+      const finish = (downscale) => {
+        modal.classList.add('hidden');
+        modalOpenPromise = null;
+        resolve(downscale);
+      };
+      b1080.onclick = () => finish(true);
+      bKeep.onclick = () => finish(false);
+    });
+    return modalOpenPromise;
+  }
+
+  function applyProgress(payload) {
+    if (!payload) return;
+    ensureElements();
+    const panel = document.getElementById('cmp-live-panel');
+    const encEl = document.getElementById('cmp-live-enc');
+    const pctEl = document.getElementById('cmp-live-pct');
+    const barEl = document.getElementById('cmp-live-bar');
+    const etaEl = document.getElementById('cmp-live-eta');
+    const cancelBtn = document.getElementById('cmp-cancel-btn');
+    const closeBtn = document.getElementById('cmp-live-close');
+    if (!panel) return;
+
+    const en = isEn();
+    const pct = Math.max(0, Math.min(100, Number(payload.pct || 0)));
+    panel.classList.remove('hidden');
+    if (encEl) encEl.textContent = (en ? 'Encoder: ' : 'Kodlay\u0131c\u0131: ') + (payload.encoder || '\u2014');
+    if (pctEl) pctEl.textContent = pct.toFixed(1) + '%';
+    if (barEl) barEl.style.width = pct.toFixed(1) + '%';
+
+    if (pct >= 100) {
+      if (etaEl) etaEl.textContent = payload.stage || (en ? 'Done' : 'Tamamland\u0131');
+      if (cancelBtn) cancelBtn.disabled = true;
+      if (closeBtn) closeBtn.classList.remove('hidden');
+    } else {
+      const spd = payload.speed && payload.speed !== '-' ? (' (' + payload.speed + ')') : '';
+      if (etaEl) etaEl.textContent = (en ? 'ETA: ' : 'Kalan s\u00fcre: ') + fmtEta(payload.etaSec) + spd;
+      if (cancelBtn) {
+        cancelBtn.disabled = false;
+        cancelBtn.textContent = en ? 'Cancel' : '\u0130ptal';
+      }
+      if (closeBtn) closeBtn.classList.add('hidden');
+    }
+  }
+
+  function installHooks() {
+    ensureElements();
+
+    if (typeof window.callTauri === 'function' && !window.callTauri.__cmpWrapped) {
+      const origCall = window.callTauri;
+      window.__cmpOrigCallTauri = origCall;
+      const wrappedCall = async function (cmd, args) {
+        if (cmd === 'enqueue_download' && args && args.req && typeof args.req === 'object') {
+          const req = args.req;
+          const isVideo = !req.format || req.format === 'video';
+          const cmpOn = Boolean(req.compressEnabled || req.compress_enabled);
+          if (isVideo && cmpOn) {
+            const shortSide = detectTargetShortSide(req);
+            if (shortSide >= 1440) {
+              const downscale = await askResolutionModal(shortSide);
+              if (downscale) {
+                if (typeof req.quality === 'string') {
+                  const ql = req.quality.toLowerCase();
+                  if (ql === '1440' || ql === '2160' || ql === '4320' || ql === '2k' || ql === '4k' || ql === '8k' || ql === 'best') {
+                    req.quality = '1080';
+                  }
+                }
+                if (typeof req.compressPreset === 'string' && req.compressPreset !== 'target_mb' && !req.compressPreset.endsWith('_1080')) {
+                  req.compressPreset = req.compressPreset + '_1080';
+                }
+                if (typeof req.compress_preset === 'string' && req.compress_preset !== 'target_mb' && !req.compress_preset.endsWith('_1080')) {
+                  req.compress_preset = req.compress_preset + '_1080';
+                }
+              }
+            }
+          }
+        }
+        return origCall.apply(this, arguments);
+      };
+      wrappedCall.__cmpWrapped = true;
+      window.callTauri = wrappedCall;
+    }
+
+    if (typeof window.openExtWizard === 'function' && !window.openExtWizard.__cmpProbeWrapped) {
+      const origWiz = window.openExtWizard;
+      const wrappedWiz = function () {
+        refreshEncoderProbe();
+        return origWiz.apply(this, arguments);
+      };
+      wrappedWiz.__cmpProbeWrapped = true;
+      window.openExtWizard = wrappedWiz;
+    }
+
+    if (window.__TAURI__ && window.__TAURI__.event && typeof window.__TAURI__.event.listen === 'function') {
+      window.__TAURI__.event.listen('compress-progress', (ev) => applyProgress(ev.payload)).catch(() => {});
+    }
+
+    refreshEncoderProbe();
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', installHooks);
+  } else {
+    installHooks();
   }
 })();
 </script>

@@ -19,7 +19,7 @@ use tauri::{AppHandle, Emitter, Manager, State, WindowEvent};
 
 
 const CREATE_NO_WINDOW: u32 = 0x08000000;
-const CURRENT_VERSION: &str = "1.12.52";
+const CURRENT_VERSION: &str = "1.12.53";
 const GITHUB_REPO: &str = "Kenishii0/Sipsak";
 const BRIDGE_ADDR: &str = "127.0.0.1:45820";
 const MAX_FINISHED_QUEUE_ITEMS: usize = 60;
@@ -1847,8 +1847,13 @@ fn trim_audio_file(
 fn normalize_compress_preset(raw: Option<&str>) -> String {
     match raw.unwrap_or("crf28").trim() {
         "crf23" => "crf23".to_string(),
+        "crf27" => "crf27".to_string(),
         "crf28" => "crf28".to_string(),
         "crf32" => "crf32".to_string(),
+        "crf23_1080" => "crf23_1080".to_string(),
+        "crf27_1080" => "crf27_1080".to_string(),
+        "crf28_1080" => "crf28_1080".to_string(),
+        "crf32_1080" => "crf32_1080".to_string(),
         "target_mb" => "target_mb".to_string(),
         _ => "crf28".to_string(),
     }
@@ -2355,114 +2360,69 @@ fn compress_video_after_download(
             }
         }
     } else {
-        let (crf, crf_num): (&str, u8) = match preset_norm.as_str() {
-            "crf23" => ("23", 23),
-            "crf32" => ("32", 32),
-            _ => ("28", 28),
+        // SIPSAK_SMART_CMP_BLOCK
+        let downscale_to_1080 = preset_norm.ends_with("_1080");
+        let base_preset = preset_norm
+            .strip_suffix("_1080")
+            .unwrap_or(preset_norm.as_str());
+        let crf_num: u8 = match base_preset {
+            "crf23" => 23,
+            "crf27" => 27,
+            "crf32" => 32,
+            _ => 28,
         };
         let codec_label = if use_h265 { "H.265" } else { "H.264" };
+        let ffprobe_name = if cfg!(target_os = "windows") { "ffprobe.exe" } else { "ffprobe" };
+        let ffprobe_path = if ffmpeg_path.parent().map(|p| !p.as_os_str().is_empty()).unwrap_or(false) {
+            ffmpeg_path.with_file_name(ffprobe_name)
+        } else {
+            PathBuf::from(ffprobe_name)
+        };
+        let cancel_h = get_compress_cancel();
+        cancel_h.reset();
         append_log(
             "INFO",
-            &format!("[cmp] crf={} codec={} backend={}", crf, codec_norm, gpu_backend.label()),
+            &format!(
+                "[cmp] smart crf={} codec={} downscale_1080={}",
+                crf_num, codec_norm, downscale_to_1080
+            ),
         );
-        let run_cpu_crf = || -> Result<(), String> {
-            update_job_progress(
-                app,
-                bridge,
-                queue,
-                job_id,
-                &format!("Video sıkıştırılıyor ({} CRF {} • CPU)...", codec_label, crf),
-                98.0,
-                "-",
-                "-",
-                true,
-            );
-            let mut cmd = silent_cmd(&ffmpeg_path);
-            cmd.arg("-y").arg("-i").arg(input_path).args(["-map", "0:v:0", "-map", "0:a:0?"]);
-            if use_h265 {
-                cmd.args([
-                    "-c:v", "libx265",
-                    "-tag:v", "hvc1",
-                    "-preset", "medium",
-                    "-crf", crf,
-                    "-x265-params", "log-level=error",
-                    "-pix_fmt", "yuv420p",
-                    "-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2",
-                ]);
-            } else {
-                cmd.args([
-                    "-c:v", "libx264",
-                    "-preset", "medium",
-                    "-crf", crf,
-                    "-pix_fmt", "yuv420p",
-                    "-profile:v", "high",
-                    "-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2",
-                ]);
-            }
-            if has_audio {
-                cmd.args(["-c:a", "aac", "-b:a", "128k"]);
-            }
-            cmd.args(["-movflags", "+faststart"]).arg(&tmp_out);
-            let (ok, err_raw) = match run_ffmpeg_cancellable(cmd, queue, job_id) {
-                Ok(r) => r,
-                Err(e) => {
-                    let _ = fs::remove_file(&tmp_out);
-                    return Err(e);
-                }
-            };
-            if !ok || !tmp_out.exists() {
-                let _ = fs::remove_file(&tmp_out);
-                return Err(format!("Sıkıştırma hatası: {}", tail_utf8(&err_raw, 240)));
-            }
-            Ok(())
-        };
-
-        if gpu_backend != gpu_encode::GpuBackend::Cpu {
-            let cq_val = crf_num.saturating_add(2).min(51);
-            update_job_progress(
-                app,
-                bridge,
-                queue,
-                job_id,
-                &format!("Video sıkıştırılıyor ({} CQ {} • {})...", codec_label, cq_val, gpu_backend.label()),
-                98.0,
-                "-",
-                "-",
-                true,
-            );
-            let mut gcmd = silent_cmd(&ffmpeg_path);
-            gcmd.arg("-y").arg("-i").arg(input_path).args(["-map", "0:v:0", "-map", "0:a:0?"]);
-            let enc_args = gpu_encode::build_video_encoder_args(gpu_backend, use_h265, crf_num, None);
-            gcmd.args(&enc_args);
-            gcmd.args(["-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2"]);
-            if has_audio {
-                gcmd.args(["-c:a", "aac", "-b:a", "128k"]);
-            }
-            gcmd.args(["-movflags", "+faststart"]).arg(&tmp_out);
-            let (gok, gerr) = match run_ffmpeg_cancellable(gcmd, queue, job_id) {
-                Ok(r) => r,
-                Err(e) => {
-                    let _ = fs::remove_file(&tmp_out);
-                    return Err(e);
-                }
-            };
-            let gok_size = tmp_out.metadata().map(|m| m.len() > 0).unwrap_or(false);
-            if !gok || !gok_size {
-                let _ = fs::remove_file(&tmp_out);
-                append_log(
-                    "WARN",
-                    &format!(
-                        "[cmp] {} başarısız oldu, CPU CRF'e düşülüyor: {}",
-                        gpu_backend.label(),
-                        tail_utf8(&gerr, 180)
-                    ),
+        let outcome = gpu_encode::run_smart_compress_to_temp(
+            &ffmpeg_path,
+            &ffprobe_path,
+            input_path,
+            &tmp_out,
+            crf_num,
+            use_h265,
+            downscale_to_1080,
+            cancel_h,
+            |prog| {
+                { use tauri::Emitter as _; let _ = app.emit("compress-progress", &prog); }
+                let eta_str = match prog.eta_sec {
+                    Some(s) if s >= 60 => format!("{} dk {} sn", s / 60, s % 60),
+                    Some(s) => format!("{} sn", s),
+                    None => "-".to_string(),
+                };
+                let stage_lbl = format!(
+                    "S\u{0131}k\u{0131}\u{015f}t\u{0131}r\u{0131}l\u{0131}yor ({} CRF {} \u{2022} {})...",
+                    codec_label, crf_num, prog.encoder
                 );
-                used_backend = gpu_encode::GpuBackend::Cpu;
-                run_cpu_crf()?;
-            }
-        } else {
-            used_backend = gpu_encode::GpuBackend::Cpu;
-            run_cpu_crf()?;
+                update_job_progress(
+                    app,
+                    bridge,
+                    queue,
+                    job_id,
+                    &stage_lbl,
+                    prog.pct as f32,
+                    &prog.speed,
+                    &eta_str,
+                    false,
+                );
+            },
+        )?;
+        used_backend = outcome.backend();
+        if outcome.kept_original {
+            return Ok((input_path.to_path_buf(), outcome.message));
         }
     }
 
@@ -5130,6 +5090,20 @@ fn normalize_format_mode(raw: Option<&str>) -> String {
 static MISSING_CODECS_CACHE: std::sync::OnceLock<
     std::sync::Mutex<Option<(std::time::Instant, Vec<String>)>>,
 > = std::sync::OnceLock::new();
+
+static COMPRESS_CANCEL: std::sync::OnceLock<std::sync::Arc<gpu_encode::CancelHandle>> =
+    std::sync::OnceLock::new();
+
+fn get_compress_cancel() -> std::sync::Arc<gpu_encode::CancelHandle> {
+    COMPRESS_CANCEL
+        .get_or_init(|| std::sync::Arc::new(gpu_encode::CancelHandle::default()))
+        .clone()
+}
+
+#[tauri::command]
+fn cancel_compress() {
+    get_compress_cancel().cancel();
+}
 
 fn store_missing_codecs_cache(list: Vec<String>) {
     let cache = MISSING_CODECS_CACHE.get_or_init(|| std::sync::Mutex::new(None));
@@ -7927,6 +7901,7 @@ fn main() {
             }
         })
         .invoke_handler(tauri::generate_handler![
+            cancel_compress,
             get_hardware_profile,
             get_app_version,
             was_started_minimized,
