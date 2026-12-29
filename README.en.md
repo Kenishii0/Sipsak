@@ -10,27 +10,27 @@
 </p>
 
 <p align="center">
-  <a href="README.md">Türkçe</a> · <strong>English</strong>
+  <a href="[https://github.com/Kenishii0/Sipsak](https://github.com/Kenishii0/Sipsak)">Türkçe</a> · <strong>English</strong>
 </p>
 
 <p align="center">
-  <a href="https://github.com/Kenishii0/Sipsak/releases/latest">
-    <img src="https://img.shields.io/github/v/release/Kenishii0/Sipsak?label=release&color=6e1420" alt="Latest release" />
+  <a href="[https://github.com/Kenishii0/Sipsak/releases/latest](https://github.com/Kenishii0/Sipsak/releases/latest)">
+    <img src="[https://img.shields.io/github/v/release/Kenishii0/Sipsak?label=release&amp;color=6e1420](https://img.shields.io/github/v/release/Kenishii0/Sipsak?label=release&amp;color=6e1420)" alt="Latest release" />
   </a>
-  <a href="https://github.com/Kenishii0/Sipsak/releases">
-    <img src="https://img.shields.io/github/downloads/Kenishii0/Sipsak/total?label=downloads&color=12804a" alt="Total downloads" />
+  <a href="[https://github.com/Kenishii0/Sipsak/releases](https://github.com/Kenishii0/Sipsak/releases)">
+    <img src="[https://img.shields.io/github/downloads/Kenishii0/Sipsak/total?label=downloads&amp;color=12804a](https://img.shields.io/github/downloads/Kenishii0/Sipsak/total?label=downloads&amp;color=12804a)" alt="Total downloads" />
   </a>
-  <img src="https://img.shields.io/badge/platform-Windows%2010%2F11-0078D6?logo=windows&logoColor=white" alt="Windows" />
-  <img src="https://img.shields.io/badge/Tauri%20v2-Rust-24C8DB?logo=tauri&logoColor=white" alt="Tauri v2 & Rust" />
-  <img src="https://img.shields.io/badge/language-TR%20%7C%20EN-5b6673" alt="TR | EN" />
+  <img src="[https://img.shields.io/badge/platform-Windows%2010%2F11-0078D6?logo=windows&amp;logoColor=white](https://img.shields.io/badge/platform-Windows%2010%2F11-0078D6?logo=windows&amp;logoColor=white)" alt="Windows" />
+  <img src="[https://img.shields.io/badge/Tauri%20v2-Rust-24C8DB?logo=tauri&amp;logoColor=white](https://img.shields.io/badge/Tauri%20v2-Rust-24C8DB?logo=tauri&amp;logoColor=white)" alt="Tauri v2 &amp; Rust" />
+  <img src="[https://img.shields.io/badge/language-TR%20%7C%20EN-5b6673](https://img.shields.io/badge/language-TR%20%7C%20EN-5b6673)" alt="TR | EN" />
 </p>
 
 <p align="center">
-  <a href="https://github.com/Kenishii0/Sipsak/releases/latest"><strong>Download Latest (.exe)</strong></a>
+  <a href="[https://github.com/Kenishii0/Sipsak/releases/latest](https://github.com/Kenishii0/Sipsak/releases/latest)"><strong>Download Latest (.exe)</strong></a>
   &nbsp;·&nbsp;
-  <a href="https://kenishii0.github.io/Sipsak/"><strong>Website</strong></a>
+  <a href="[https://kenishii0.github.io/Sipsak/](https://kenishii0.github.io/Sipsak/)"><strong>Website</strong></a>
   &nbsp;·&nbsp;
-  <a href="https://github.com/Kenishii0/Sipsak/issues"><strong>Report an Issue</strong></a>
+  <a href="[https://github.com/Kenishii0/Sipsak/issues](https://github.com/Kenishii0/Sipsak/issues)"><strong>Report an Issue</strong></a>
 </p>
 
 ---
@@ -46,6 +46,8 @@ Uncomment after placing screenshots inside docs/assets/:
   <img src="docs/assets/extension.png" alt="Browser extension" width="49%" />
 </p>
 -->
+
+> **Transparency note:** Roughly 99% of this project's code was written with AI assistance. Feature decisions, testing, and daily use are handled by me. If you spot a bug or have a cleaner approach, feel free to open an [issue](https://github.com/Kenishii0/Sipsak/issues) or a pull request.
 
 ## Features
 
@@ -103,7 +105,7 @@ Make sure the Şipşak desktop app is running (or minimized in the system tray).
 Prerequisites: **Rust**, **Tauri CLI**, and `yt-dlp.exe`, `ffmpeg.exe`, `ffprobe.exe` placed inside `resources/bin/`.
 
 ```powershell
-git clone [https://github.com/Kenishii0/Sipsak.git](https://github.com/Kenishii0/Sipsak.git)
+git clone https://github.com/Kenishii0/Sipsak.git
 cd Sipsak
 
 # Run in development mode
@@ -111,3 +113,10 @@ cargo tauri dev
 
 # Build release NSIS installer
 cargo tauri build
+```
+
+---
+
+<p align="center">
+  Found a bug or have a suggestion? Open an issue in <a href="[https://github.com/Kenishii0/Sipsak/issues](https://github.com/Kenishii0/Sipsak/issues)">Issues</a>.
+</p>
