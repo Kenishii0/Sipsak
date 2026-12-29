@@ -1,12 +1,12 @@
 <!doctype html>
-<html lang="tr">
+<html lang="en">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>Şipşak — Windows Video, Ses ve GIF İndirici</title>
-  <meta name="description" content="Şipşak: Tauri v2 ve Rust ile geliştirilmiş, tarayıcı eklentili, hızlı ve hafif Windows video, ses ve GIF indirici." />
-  <meta property="og:title" content="Şipşak — Windows Video, Ses ve GIF İndirici" />
-  <meta property="og:description" content="YouTube, TikTok, Instagram, X, Reddit ve HTML5 sitelerden MP4, MP3 ve GIF indir. H.264/H.265 sıkıştırma ve tarayıcı eklentisi dahil." />
+  <title>Şipşak — Windows Video, Audio &amp; GIF Downloader</title>
+  <meta name="description" content="Şipşak: A fast, lightweight video, audio, and GIF downloader for Windows powered by Tauri v2 and Rust, with a browser extension." />
+  <meta property="og:title" content="Şipşak — Windows Video, Audio &amp; GIF Downloader" />
+  <meta property="og:description" content="Download MP4, MP3, and GIF from YouTube, TikTok, Instagram, X, Reddit, and HTML5 sites. Includes H.264/H.265 compression and a browser extension." />
   <meta property="og:type" content="website" />
   <link rel="icon" type="image/png" href="assets/sipsak-logo.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -1153,10 +1153,8 @@
         }
       };
 
-      const savedLang = localStorage.getItem('sipsak-lang');
-      let lang = (savedLang === 'tr' || savedLang === 'en')
-        ? savedLang
-        : ((navigator.language || '').toLowerCase().startsWith('tr') ? 'tr' : 'en');
+    const savedLang = localStorage.getItem('sipsak-lang');
+let lang = (savedLang === 'tr' || savedLang === 'en') ? savedLang : 'en';
       let activeBrowser = 'chrome';
       let activeMockTab = 0;
       let latestTag = '';
