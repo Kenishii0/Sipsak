@@ -16,6 +16,7 @@
 <p align="center">
   <a href="https://github.com/Kenishii0/Sipsak/releases/latest"><img src="https://img.shields.io/github/v/release/Kenishii0/Sipsak?label=s%C3%BCr%C3%BCm&amp;color=6e1420" alt="Son sürüm" /></a>
   <a href="https://github.com/Kenishii0/Sipsak/releases"><img src="https://img.shields.io/github/downloads/Kenishii0/Sipsak/total?label=indirme&amp;color=12804a" alt="Toplam indirme" /></a>
+  <a href="https://www.virustotal.com/gui/file/24f4e94ba1abe2a3630b570bae0ca1540f9bec8ecf9fcb79106a1a95fdb31585"><img src="https://img.shields.io/badge/VirusTotal-1%2F66%20(false%20positive)-12804a?logo=virustotal&amp;logoColor=white" alt="VirusTotal" /></a>
   <img src="https://img.shields.io/badge/platform-Windows%2010%2F11-0078D6?logo=windows&amp;logoColor=white" alt="Windows" />
   <img src="https://img.shields.io/badge/Tauri%20v2-Rust-24C8DB?logo=tauri&amp;logoColor=white" alt="Tauri v2 &amp; Rust" />
   <img src="https://img.shields.io/badge/dil-TR%20%7C%20EN-5b6673" alt="TR | EN" />
@@ -76,12 +77,20 @@ Ekran görüntülerini docs/assets/ klasörüne ekledikten sonra aşağıdaki yo
 2. **Geçici eklenti yükle**ye basıp klasördeki `manifest.json` dosyasını seç.
    *(Firefox kapanınca geçici eklenti kaldırılır; yeniden açıldığında tekrar yüklenmesi gerekir.)*
 
+## Güvenlik &amp; Doğrulama
+
+Kurulum dosyası henüz ücretli kod imzalama sertifikasıyla imzalanmadığı için her sürümün **SHA-256** özeti ve resmi **VirusTotal** raporu [Releases](https://github.com/Kenishii0/Sipsak/releases/latest) sayfasında paylaşılır.
+
+* **Son taranan sürüm (`v1.12.50` — `Sipsak-win-Setup.exe`):**
+  * **SHA-256:** `24f4e94ba1abe2a3630b570bae0ca1540f9bec8ecf9fcb79106a1a95fdb31585`
+  * **VirusTotal:** [1/66](https://www.virustotal.com/gui/file/24f4e94ba1abe2a3630b570bae0ca1540f9bec8ecf9fcb79106a1a95fdb31585) — İmzalanmamış NSIS kurulum dosyası ve gömülü `yt-dlp`/`ffmpeg` nedeniyle muhtemel yanlış pozitif (false positive).
+
 ## Sık Sorulan Sorular
 
 <details>
 <summary><strong>Windows SmartScreen "Bilgisayarınız korundu" uyarısı veriyor</strong></summary>
 
-Kurulum dosyası henüz ücretli kod imzalama sertifikasıyla imzalanmadığı için Windows bu uyarıyı gösterebilir. Dosyayı yalnızca bu deponun [Releases](https://github.com/Kenishii0/Sipsak/releases/latest) sayfasından indirdiysen **Ek bilgi → Yine de çalıştır** diyerek devam edebilirsin.
+Kurulum dosyası henüz ücretli kod imzalama sertifikasıyla imzalanmadığı için Windows bu uyarıyı gösterebilir. Dosyayı yalnızca bu deponun [Releases](https://github.com/Kenishii0/Sipsak/releases/latest) sayfasından indirdiysen **SHA-256** / **VirusTotal** raporunu kontrol edip **Ek bilgi → Yine de çalıştır** diyerek devam edebilirsin.
 </details>
 
 <details>
