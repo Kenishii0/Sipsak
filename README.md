@@ -25,7 +25,7 @@
 <p align="center">
   <a href="https://github.com/Kenishii0/Sipsak/releases/latest"><strong>Son Sürümü İndir (.exe)</strong></a>
   &nbsp;·&nbsp;
-  <a href="https://kenishii0.github.io/Sipsak/"><strong>Tanıtım Sitesi</strong></a>
+  <a href="https://YagliAyran.github.io/Sipsak/"><strong>Tanıtım Sitesi</strong></a>
   &nbsp;·&nbsp;
   <a href="https://github.com/Kenishii0/Sipsak/issues"><strong>Hata Bildir</strong></a>
 </p>
