@@ -3,3 +3,4 @@ _yedek/
 resources/bin/*.exe
 resources/bin/*.zip
 *.log
+_yedek*/

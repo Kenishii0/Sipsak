@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Şipşak",
   "version": "1.5.0",
-  "description": "YouTube, TikTok, Instagram, X, Reddit, Pornhub, Rule34 ve tüm video sitelerinde temaya uyumlu İndir butonu ve animasyonlu ilerleme çubuğu.",
+  "description": "YouTube, TikTok, Instagram, X, Reddit ve tüm video sitelerinde temaya uyumlu İndir butonu ve animasyonlu ilerleme çubuğu.",
   "icons": {
     "32": "icon32.png",
     "128": "icon128.png"

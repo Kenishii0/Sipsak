@@ -637,7 +637,7 @@ setInterval(() => {
 }, 2500);
 checkConn();
 
-const SITE_KEYS = ["instagram", "x", "reddit", "rule34", "pornhub", "youtube", "tiktok", "spotify", "apple_music"];
+const SITE_KEYS = ["instagram", "x", "reddit", "youtube", "tiktok", "spotify", "apple_music"];
 
 function normalizeBtnCfg(raw) {
   const src = raw && typeof raw === "object" ? raw : {};

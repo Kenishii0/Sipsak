@@ -241,8 +241,6 @@
     "instagram",
     "x",
     "reddit",
-    "rule34",
-    "pornhub",
     "tiktok",
     "spotify",
     "apple_music",
@@ -255,8 +253,6 @@
       instagram: true,
       x: true,
       reddit: true,
-      rule34: true,
-      pornhub: true,
       youtube: true,
       tiktok: true,
       spotify: true,
@@ -359,8 +355,6 @@
     if (h.includes("instagram.com")) return /^\/reels?(\/|$)/.test(location.pathname) ? "instagram_reels" : "instagram";
     if (h.includes("x.com") || h.includes("twitter.com")) return "x";
     if (h.includes("reddit.com")) return "reddit";
-    if (h.includes("rule34")) return "rule34";
-    if (h.includes("pornhub.")) return "pornhub";
     if (h.includes("tiktok.com")) return "tiktok";
     if (h === "open.spotify.com" || h.endsWith(".spotify.com")) return "spotify";
     if (h === "music.apple.com") return "apple_music";
@@ -477,7 +471,6 @@
 
   function clearInjectedNonYt() {
     document.querySelectorAll("[data-bdv-injected]:not(.bdv-yt-main):not(.bdv-yt-short)").forEach((el) => el.remove());
-    document.querySelectorAll(".bdv-rule34-bar").forEach((el) => el.remove());
     redditInjected.forEach((wrap) => wrap.remove());
     redditInjected.clear();
     igFeedIcons.forEach((_info, wrap) => wrap.remove());
@@ -623,15 +616,12 @@
     if (h.includes("instagram.com")) return "bdv-site-instagram";
     if (h.includes("tiktok.com")) return "bdv-site-tiktok";
     if (h.includes("reddit.com")) return "bdv-site-reddit";
-    if (h.includes("pornhub.")) return "bdv-site-pornhub";
-    if (h.includes("rule34")) return "bdv-site-rule34";
     return "bdv-site-generic";
   }
 
   function isLightPage() {
     const h = location.hostname;
     if (h.includes("youtube.com")) return !document.documentElement.hasAttribute("dark");
-    if (h.includes("rule34")) return true;
     try {
       const bg = getComputedStyle(document.body).backgroundColor;
       const m = bg.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
@@ -1726,14 +1716,6 @@
     return null;
   }
 
-  function resolveRule34Url(media) {
-    const origLink = Array.from(document.querySelectorAll("a")).find(
-      (a) => /^\s*original\s+(image|file|video)\s*$/i.test(a.textContent || "") && /^https?:\/\//i.test(a.href || "")
-    );
-    if (origLink?.href) return origLink.href;
-    return directMediaSrc(media) || location.href;
-  }
-
   function resolveVideoUrl(video, extraCard = null) {
     const host = location.hostname;
     if (host.includes("youtube.com")) {
@@ -1785,8 +1767,6 @@
       }
       return directMediaSrc(video) || "";
     }
-    if (host.includes("rule34")) return resolveRule34Url(video);
-    if (host.includes("pornhub.")) return location.href;
     return directMediaSrc(video) || location.href;
   }
 
@@ -2337,53 +2317,13 @@
     return injectedAny;
   }
 
-  function getRule34Media() {
-    return (
-      document.querySelector("#gelcomVideoPlayer") ||
-      document.querySelector("#image") ||
-      document.querySelector("#post-view video") ||
-      document.querySelector(".content video")
-    );
-  }
-
-  function injectRule34Bar() {
-    const media = getRule34Media();
-    if (!media) return false;
-    if (document.querySelector(".bdv-rule34-bar")) return true;
-    const holder = document.createElement("div");
-    holder.className = "bdv-rule34-bar";
-    const wrap = createButton(() => resolveRule34Url(media), { compact: true, isGif: isGifMedia(media) });
-    holder.appendChild(wrap);
-
-    const postView = document.querySelector("#post-view");
-    const contentEl = document.querySelector("#content");
-    if (postView) postView.insertBefore(holder, postView.firstChild);
-    else if (contentEl) contentEl.insertBefore(holder, contentEl.firstChild);
-    else if (media.parentElement) media.parentElement.insertBefore(holder, media);
-    else return false;
-    return true;
-  }
-
-  function injectPornhubBar() {
-    if (document.querySelector("[data-bdv-injected].bdv-ph-bar")) return true;
-    const actionRow =
-      document.querySelector(".video-actions-menu, .video-actions-tabs, #player + .video-wrapper .video-actions-menu") ||
-      Array.from(document.querySelectorAll("div, ul")).find((el) => {
-        const t = (el.textContent || "").toLowerCase();
-        return el.children.length >= 2 && el.children.length <= 12 && (t.includes("share") || t.includes("paylaş")) && (t.includes("favorite") || t.includes("favori"));
-      });
-    if (!actionRow) return false;
-    actionRow.appendChild(createButton(() => location.href, { compact: true, extraClass: "bdv-ph-bar" }));
-    return true;
-  }
-
   function hasSiteButtonCovering(el) {
     if (getEffectivePosMode() !== "auto") return false;
     const gKey = getToggleSiteKey();
     if (gKey === "youtube" && location.pathname.startsWith("/watch")) return true;
-    const container = el.closest?.("article, shreddit-post, .thing, ytd-reel-video-renderer, #post-view");
+    const container = el.closest?.("article, shreddit-post, .thing, ytd-reel-video-renderer");
     if (container) {
-      if (container.querySelector?.("[data-bdv-injected]:not(.bdv-overlay), .bdv-rule34-bar")) return true;
+      if (container.querySelector?.("[data-bdv-injected]:not(.bdv-overlay)")) return true;
       if (redditInjected.has(container) && redditInjected.get(container)?.isConnected) return true;
     }
     return false;
@@ -3325,10 +3265,6 @@
       injectXBar();
     } else if (gKey === "reddit") {
       injectRedditBar();
-    } else if (gKey === "rule34") {
-      injectRule34Bar();
-    } else if (gKey === "pornhub") {
-      injectPornhubBar();
     } else if (gKey === "spotify") {
       injectSpotifyBar();
     } else if (gKey === "apple_music") {
