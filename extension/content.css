@@ -1074,3 +1074,173 @@
 }
 .bdv-toast.ok { border-color: rgba(74, 222, 128, 0.55); }
 .bdv-toast.err { border-color: rgba(248, 113, 113, 0.65); }
+/* === SIPSAK_HW_STEP2_CSS === */
+.bdv-menu.bdv-step2 {
+  min-width: 298px;
+  max-width: 342px;
+  padding: 8px;
+  gap: 6px;
+}
+
+.bdv-menu button.bdv-fmt-reopen {
+  justify-content: center;
+  padding: 5px 8px;
+  font-size: 11px;
+  font-weight: 500;
+  color: #a1a1aa;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px dashed rgba(255, 255, 255, 0.16);
+  border-radius: 8px;
+  margin: 2px 0 4px;
+}
+.bdv-menu button.bdv-fmt-reopen:hover {
+  color: #f4f4f5;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.bdv-step-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.bdv-menu button.bdv-step-back {
+  width: auto;
+  flex-shrink: 0;
+  padding: 4px 8px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #d4d4d8;
+  background: rgba(255, 255, 255, 0.07);
+  border-radius: 7px;
+}
+.bdv-menu button.bdv-step-back:hover {
+  background: rgba(255, 255, 255, 0.15);
+  color: #fafafa;
+}
+
+.bdv-step-title {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #f4f4f5;
+  text-align: right;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bdv-hw-pill {
+  font-size: 11px;
+  font-weight: 500;
+  color: #d4d4d8;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 8px;
+  padding: 5px 9px;
+}
+
+.bdv-fmt-loading {
+  font-size: 11px;
+  color: #a1a1aa;
+  padding: 1px 4px;
+}
+
+.bdv-fmt-warn {
+  font-size: 11px;
+  line-height: 1.35;
+  color: #fde68a;
+  background: rgba(217, 119, 6, 0.14);
+  border: 1px solid rgba(245, 158, 11, 0.34);
+  border-radius: 8px;
+  padding: 6px 8px;
+}
+
+.bdv-fmt-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.bdv-menu button.bdv-fmt-card {
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 3px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+.bdv-menu button.bdv-fmt-card:hover {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.24);
+}
+.bdv-menu button.bdv-fmt-card.is-rec {
+  background: rgba(34, 197, 94, 0.14);
+  border-color: rgba(74, 222, 128, 0.45);
+}
+.bdv-menu button.bdv-fmt-card.is-rec:hover {
+  background: rgba(34, 197, 94, 0.22);
+}
+.bdv-menu button.bdv-fmt-card.is-slow {
+  opacity: 0.85;
+}
+
+.bdv-fmt-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.bdv-fmt-card-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: #f4f4f5;
+}
+.bdv-fmt-badges {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+.bdv-fmt-badge-rec {
+  font-size: 9.5px;
+  font-weight: 700;
+  padding: 2px 5px;
+  border-radius: 999px;
+  background: #22c55e;
+  color: #052e16;
+}
+.bdv-fmt-badge-tag {
+  font-size: 9.5px;
+  font-weight: 700;
+  padding: 2px 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  color: #e4e4e7;
+}
+.bdv-fmt-card-desc {
+  font-size: 10.5px;
+  line-height: 1.3;
+  color: #a1a1aa;
+  font-weight: 400;
+}
+
+.bdv-fmt-skip-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 2px 1px;
+  font-size: 10.5px;
+  color: #a1a1aa;
+  cursor: pointer;
+  user-select: none;
+}
+.bdv-fmt-skip-row input {
+  margin: 0;
+  accent-color: #22c55e;
+  cursor: pointer;
+}

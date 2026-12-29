@@ -122,6 +122,19 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     return true;
   }
 
+  if (msg.type === "HARDWARE") {
+    fetchJson(`${LOCAL_API}/api/hardware`, {}, 4000)
+      .then((r) => {
+        if (r.ok && r.data && typeof r.data === "object") {
+          sendResponse({ ok: true, data: r.data });
+        } else {
+          sendResponse({ ok: false });
+        }
+      })
+      .catch((err) => sendResponse({ ok: false, timeout: isAbortErr(err) }));
+    return true;
+  }
+
   if (msg.type === "QUALITIES") {
     const encoded = encodeURIComponent(String(msg.url || ""));
     fetchJson(`${LOCAL_API}/api/qualities?url=${encoded}`, {}, 25000)

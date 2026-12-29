@@ -168,6 +168,281 @@
     }
   }
 
+  // === SIPSAK_HW_STEP2_HELPERS ===
+  let bdvSkipFmtStep = false;
+  let menuStepToken = 0;
+  let hwCache = { data: null, ts: 0 };
+  let hwPending = null;
+
+  try {
+    chrome.storage.local.get(["bdv_skip_fmt_step"], (r) => {
+      bdvSkipFmtStep = Boolean(r?.bdv_skip_fmt_step);
+    });
+    chrome.storage.onChanged?.addListener((changes, area) => {
+      if (area === "local" && changes.bdv_skip_fmt_step) {
+        bdvSkipFmtStep = Boolean(changes.bdv_skip_fmt_step.newValue);
+      }
+    });
+  } catch {}
+
+  function setBdvSkipFmtStep(val) {
+    bdvSkipFmtStep = Boolean(val);
+    try {
+      chrome.storage.local.set({ bdv_skip_fmt_step: bdvSkipFmtStep });
+    } catch {}
+  }
+
+  function normHwProfile(raw) {
+    if (!raw || typeof raw !== "object") return null;
+    const dec = raw.hwDecode || raw.hw_decode || {};
+    const missingRaw = raw.missingCodecs ?? raw.missing_codecs;
+    return {
+      gpu: String(raw.gpu || "Unknown GPU"),
+      encoder: String(raw.encoder || "libx264"),
+      tier: String(raw.tier || "cpu"),
+      hasHwEncoder: Boolean(raw.hasHwEncoder ?? raw.has_hw_encoder),
+      hwDecode: {
+        h264: Boolean(dec.h264),
+        vp9: Boolean(dec.vp9),
+        av1: Boolean(dec.av1),
+      },
+      hasExternalPlayer: Boolean(raw.hasExternalPlayer ?? raw.has_external_player),
+      missingCodecs: Array.isArray(missingRaw) ? missingRaw.map((x) => String(x).toLowerCase()) : [],
+    };
+  }
+
+  function fetchHardwareProfile() {
+    const ttl = hwCache.data ? 120000 : 15000;
+    if (hwCache.ts && Date.now() - hwCache.ts < ttl) {
+      return Promise.resolve(hwCache.data);
+    }
+    if (hwPending) return hwPending;
+    hwPending = new Promise((resolve) => {
+      try {
+        chrome.runtime.sendMessage({ type: "HARDWARE" }, (res) => {
+          hwPending = null;
+          if (!chrome.runtime.lastError && res?.ok && res.data) {
+            const norm = normHwProfile(res.data);
+            hwCache = { data: norm, ts: Date.now() };
+            resolve(norm);
+          } else {
+            hwCache = { data: hwCache.data, ts: Date.now() };
+            resolve(hwCache.data);
+          }
+        });
+      } catch {
+        hwPending = null;
+        resolve(hwCache.data);
+      }
+    });
+    return hwPending;
+  }
+
+  function shortGpuLabel(name) {
+    return String(name || "")
+      .replace(/^NVIDIA\s+GeForce\s+/i, "")
+      .replace(/^AMD\s+Radeon\s+/i, "")
+      .replace(/^Intel\(R\)\s+/i, "")
+      .replace(/\s+Graphics$/i, "")
+      .trim() || "GPU";
+  }
+
+  function encShortLabel(encoder) {
+    if (encoder === "h264_nvenc") return "NVENC";
+    if (encoder === "h264_amf") return "AMF";
+    if (encoder === "h264_qsv") return "QSV";
+    if (encoder === "h264_mf") return "MF";
+    return "CPU";
+  }
+
+  function computeFmtRecommendation(preset, qualEntry, hw) {
+    const qualKnown = Boolean(qualEntry && qualEntry.status === "ok" && Array.isArray(qualEntry.qualities));
+    let targetQ = 0;
+    if (preset.quality === "best") {
+      if (qualKnown && qualEntry.qualities.length > 0) {
+        targetQ = Math.max(...qualEntry.qualities);
+      }
+    } else {
+      targetQ = Number(preset.quality) || 0;
+    }
+
+    const qKey = targetQ > 0 ? String(targetQ) : "";
+    const codecsMap = (qualKnown && qualEntry.codecsByQuality) || {};
+    const h264Map = (qualKnown && qualEntry.hasH264ByQuality) || {};
+    const codecs = qKey && Array.isArray(codecsMap[qKey]) ? codecsMap[qKey].map((c) => String(c).toLowerCase()) : [];
+    const hasH264 = qKey && Object.prototype.hasOwnProperty.call(h264Map, qKey)
+      ? Boolean(h264Map[qKey])
+      : (codecs.length > 0 ? codecs.includes("h264") : null);
+    const has1080H264 = Object.prototype.hasOwnProperty.call(h264Map, "1080")
+      ? Boolean(h264Map["1080"])
+      : null;
+
+    const hasHw = Boolean(hw);
+    const tier = hasHw ? hw.tier : "mid";
+    const hasHwEnc = hasHw ? hw.hasHwEncoder : false;
+    const hasExtPlayer = hasHw ? hw.hasExternalPlayer : false;
+    const missing = hasHw ? hw.missingCodecs : [];
+    const encLabel = hasHw ? encShortLabel(hw.encoder) : "CPU";
+    const gpuName = hasHw ? shortGpuLabel(hw.gpu) : "";
+
+    const nonH264Codecs = codecs.filter((c) => c !== "h264");
+    const primaryOrigCodec = nonH264Codecs.includes("vp9")
+      ? "vp9"
+      : nonH264Codecs.includes("av1")
+      ? "av1"
+      : nonH264Codecs[0] || "";
+    const missingForOrig = nonH264Codecs.filter((c) => missing.includes(c));
+    const canPlayOrig = hasExtPlayer
+      || (codecs.length > 0 && nonH264Codecs.length === 0)
+      || (nonH264Codecs.length > 0 && nonH264Codecs.some((c) => !missing.includes(c)));
+    const missingText = missingForOrig.length > 0
+      ? missingForOrig.map((c) => c.toUpperCase()).join("/")
+      : "";
+
+    let recId = "original";
+    let warnText = "";
+    const isHighRes = targetQ >= 1440 || preset.quality === "best";
+
+    if (hasH264 === true) {
+      recId = "direct_h264";
+    } else if (hasH264 === false) {
+      if (hasHwEnc && tier === "modern") {
+        recId = canPlayOrig ? "original" : "transcode_h264";
+      } else if (hasHwEnc) {
+        if (canPlayOrig) {
+          recId = "original";
+        } else if (isHighRes && has1080H264 !== false) {
+          recId = "fallback_1080";
+        } else {
+          recId = "transcode_h264";
+        }
+      } else {
+        if (canPlayOrig) {
+          recId = "original";
+        } else if (isHighRes && has1080H264 !== false) {
+          recId = "fallback_1080";
+        } else {
+          recId = "original";
+        }
+      }
+      if (!canPlayOrig && hasHw && !hasExtPlayer && missingText) {
+        warnText = t(
+          missingText + " kode\u011fi ve VLC/harici oynat\u0131c\u0131 yok; orijinal dosya siyah ekran verebilir.",
+          missingText + " codec and VLC/external player missing; original file may show black screen."
+        );
+      }
+    } else {
+      recId = (hasExtPlayer || !missing.includes("vp9")) ? "original" : (isHighRes ? "fallback_1080" : "direct_h264");
+    }
+
+    const options = [];
+    const origBadge = nonH264Codecs.length > 0
+      ? nonH264Codecs.map((c) => c.toUpperCase()).join("/")
+      : (primaryOrigCodec ? primaryOrigCodec.toUpperCase() : t("Orijinal", "Original"));
+
+    if (hasH264 === true) {
+      options.push({
+        id: "direct_h264",
+        mode: "direct_h264",
+        qualityOverride: null,
+        title: t("Do\u011frudan H.264 indir", "Download direct H.264"),
+        desc: t("D\u00f6n\u00fc\u015ft\u00fcrme yok, t\u00fcm oynat\u0131c\u0131larda an\u0131nda a\u00e7\u0131l\u0131r.", "No transcoding, plays everywhere immediately."),
+        badge: "H.264",
+        isRec: recId === "direct_h264",
+        isSlow: false,
+      });
+      if (nonH264Codecs.length > 0) {
+        options.push({
+          id: "original",
+          mode: "original",
+          qualityOverride: null,
+          title: t("Orijinal (" + origBadge + ") indir", "Download original (" + origBadge + ")"),
+          desc: canPlayOrig
+            ? t("Daha k\u00fc\u00e7\u00fck dosya boyutu, d\u00f6n\u00fc\u015ft\u00fcrme yok.", "Smaller file size, no transcoding.")
+            : t("VLC veya " + (missingText || origBadge) + " kode\u011fi gerekir.", "Requires VLC or " + (missingText || origBadge) + " codec."),
+          badge: origBadge,
+          isRec: recId === "original",
+          isSlow: false,
+        });
+      }
+    } else {
+      if (hasH264 === null) {
+        options.push({
+          id: "direct_h264",
+          mode: "direct_h264",
+          qualityOverride: null,
+          title: t("H.264 \u00f6ncelikli indir", "Prefer direct H.264"),
+          desc: t("Varsa d\u00f6n\u00fc\u015ft\u00fcrmeden H.264 al\u0131r.", "Uses native H.264 when available."),
+          badge: "H.264",
+          isRec: recId === "direct_h264",
+          isSlow: false,
+        });
+      }
+
+      options.push({
+        id: "original",
+        mode: "original",
+        qualityOverride: null,
+        title: t("Orijinal (" + origBadge + ") indir", "Download original (" + origBadge + ")"),
+        desc: canPlayOrig
+          ? (hasExtPlayer
+              ? t("En h\u0131zl\u0131 ve kay\u0131ps\u0131z; harici oynat\u0131c\u0131 mevcut.", "Fastest and lossless; external player detected.")
+              : t("En h\u0131zl\u0131 ve kay\u0131ps\u0131z; sistem kode\u011fi mevcut.", "Fastest and lossless; system codec installed."))
+          : t("D\u00f6n\u00fc\u015ft\u00fcrme yok \u2014 VLC veya " + (missingText || "VP9/AV1") + " kode\u011fi gerekir.", "No transcoding \u2014 needs VLC or " + (missingText || "VP9/AV1") + " codec."),
+        badge: origBadge,
+        isRec: recId === "original",
+        isSlow: false,
+      });
+
+      options.push({
+        id: "transcode_h264",
+        mode: "transcode_h264",
+        qualityOverride: null,
+        title: t("H.264'e \u00e7evirerek indir", "Transcode to H.264"),
+        desc: hasHwEnc
+          ? (tier === "modern"
+              ? t(encLabel + " ile \u00e7ok h\u0131zl\u0131; her cihazda a\u00e7\u0131l\u0131r.", "Very fast with " + encLabel + "; plays everywhere.")
+              : t(encLabel + " destekli; her cihazda a\u00e7\u0131l\u0131r.", "Uses " + encLabel + "; plays everywhere."))
+          : t("Donan\u0131m encoder yok \u2014 CPU ile yava\u015f s\u00fcrer.", "No GPU encoder \u2014 slow on CPU."),
+        badge: hasHwEnc ? encLabel : t("Yava\u015f CPU", "Slow CPU"),
+        isRec: recId === "transcode_h264",
+        isSlow: !hasHwEnc,
+      });
+
+      if (isHighRes && has1080H264 !== false) {
+        options.push({
+          id: "fallback_1080",
+          mode: "direct_h264",
+          qualityOverride: "1080",
+          title: t("1080p H.264'e d\u00fc\u015f", "Drop to 1080p H.264"),
+          desc: t("D\u00f6n\u00fc\u015ft\u00fcrmesiz h\u0131zl\u0131 indirme, her yerde a\u00e7\u0131l\u0131r.", "Fast download with no transcoding, universal."),
+          badge: "1080p",
+          isRec: recId === "fallback_1080",
+          isSlow: false,
+        });
+      }
+    }
+
+    options.sort((a, b) => (b.isRec ? 1 : 0) - (a.isRec ? 1 : 0));
+    const recOpt = options.find((o) => o.isRec) || options[0];
+
+    return {
+      targetQ,
+      qualKnown,
+      codecs,
+      hasH264,
+      canPlayOrig,
+      warnText,
+      encLabel,
+      gpuName,
+      tier,
+      hasHwEnc,
+      hasExtPlayer,
+      options,
+      recOpt,
+    };
+  }
+
   function fetchQualitiesForUrl(rawUrl) {
     const key = cleanQualityKey(rawUrl);
     if (!key || !/^https?:\/\//i.test(key)) return Promise.resolve(null);
@@ -181,7 +456,7 @@
           qualityPending.delete(key);
           if (chrome.runtime.lastError || !res?.ok || !res.data) {
             const offset = res?.timeout ? 590000 : 570000;
-            const fail = { status: "err", qualities: null, hasAudio: true, ts: Date.now() - offset };
+            const fail = { status: "err", qualities: null, hasAudio: true, codecsByQuality: {}, hasH264ByQuality: {}, fpsByQuality: {}, ts: Date.now() - offset };
             qualityCache.set(key, fail);
             resolve(fail);
             return;
@@ -190,6 +465,9 @@
             status: "ok",
             qualities: Array.isArray(res.data.qualities) ? res.data.qualities.map(Number) : [],
             hasAudio: res.data.has_audio !== false,
+            codecsByQuality: (res.data.codecs_by_quality && typeof res.data.codecs_by_quality === "object") ? res.data.codecs_by_quality : {},
+            hasH264ByQuality: (res.data.has_h264_by_quality && typeof res.data.has_h264_by_quality === "object") ? res.data.has_h264_by_quality : {},
+            fpsByQuality: (res.data.fps_by_quality && typeof res.data.fps_by_quality === "object") ? res.data.fps_by_quality : {},
             ts: Date.now(),
           };
           qualityCache.set(key, okEntry);
@@ -792,7 +1070,7 @@
 
   function closeMenu() {
     if (sharedMenu) sharedMenu.classList.remove("open");
-    if (menuAnchorWrap) { menuAnchorWrap.classList.remove("bdv-active"); menuAnchorWrap = null; }
+    menuStepToken++; if (sharedMenu) sharedMenu.classList.remove("bdv-step2"); if (menuAnchorWrap) { menuAnchorWrap.classList.remove("bdv-active"); menuAnchorWrap = null; }
   }
 
   function stopBubble(e) {
@@ -809,6 +1087,8 @@
       });
       document.body.appendChild(sharedMenu);
     }
+    menuStepToken++;
+    sharedMenu.classList.remove("bdv-step2");
     sharedMenu.innerHTML = "";
     const head = document.createElement("div");
     head.className = "bdv-menu-head";
@@ -816,6 +1096,24 @@
       ? `<span>\u015eip\u015fak</span><span>${t("GIF Se\u00e7", "Select GIF")}</span>`
       : `<span>\u015eip\u015fak</span><span>${t("Format Se\u00e7", "Select Format")}</span>`;
     sharedMenu.appendChild(head);
+    if (!isGif && bdvSkipFmtStep) {
+      const reopenBtn = document.createElement("button");
+      reopenBtn.type = "button";
+      reopenBtn.className = "bdv-fmt-reopen";
+      reopenBtn.textContent = t(
+        "\u00d6neri penceresi kapal\u0131 \u00b7 Tekrar a\u00e7",
+        "Suggestion popup off \u00b7 Re-enable"
+      );
+      ["pointerdown", "mousedown"].forEach((ev) => reopenBtn.addEventListener(ev, stopBubble));
+      reopenBtn.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        setBdvSkipFmtStep(false);
+        reopenBtn.remove();
+        positionMenu();
+      });
+      sharedMenu.appendChild(reopenBtn);
+    }
 
     const positionMenu = () => {
       const r = btn.getBoundingClientRect();
@@ -994,7 +1292,7 @@
           e.preventDefault();
           e.stopPropagation();
           normalizeMbInput();
-          triggerDownload(p);
+          handleVideoPresetClick(p);
         });
 
         cmpBtn.addEventListener("click", (e) => {
@@ -1036,7 +1334,7 @@
           e.preventDefault();
           e.stopPropagation();
           normalizeMbInput();
-          triggerDownload(p);
+          triggerDownload(p, getPresetCmp(p.id).enabled ? "transcode_h264" : "auto");
         });
 
         row.appendChild(item);
@@ -1557,7 +1855,7 @@
       }, 600);
     }
 
-    async function startDownload(targetUrl, preset) {
+    async function startDownload(targetUrl, preset, formatMode) {
       clearTimeout(resetTimer); busy = true;
       activeFormat = preset.format === "audio" ? "audio" : preset.format === "gif" ? "gif" : "video";
       const cmp = activeFormat === "video" ? getPresetCmp(preset.id) : { enabled: false, preset: "crf28", target_mb: 50 };
@@ -1569,6 +1867,7 @@
         quality: preset.quality,
         fps: preset.fps,
         bitrate: preset.bitrate,
+        format_mode: (formatMode && typeof formatMode === "string") ? formatMode : (cmp.enabled ? "transcode_h264" : "auto"),
         compress_enabled: cmp.enabled,
         compress_preset: cmp.preset,
         compress_target_mb: cmp.target_mb,

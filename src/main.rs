@@ -19,7 +19,7 @@ use tauri::{AppHandle, Emitter, Manager, State, WindowEvent};
 
 
 const CREATE_NO_WINDOW: u32 = 0x08000000;
-const CURRENT_VERSION: &str = "1.12.51";
+const CURRENT_VERSION: &str = "1.12.52";
 const GITHUB_REPO: &str = "Kenishii0/Sipsak";
 const BRIDGE_ADDR: &str = "127.0.0.1:45820";
 const MAX_FINISHED_QUEUE_ITEMS: usize = 60;
@@ -133,6 +133,7 @@ struct DownloadOptions {
     music_artist: String,
     music_album: String,
     music_duration: u64,
+    format_mode: String,
     source: String,
 }
 
@@ -214,6 +215,8 @@ struct BridgeDownloadReq {
     music_album: Option<String>,
     #[serde(default)]
     music_duration: Option<u64>,
+    #[serde(default, alias = "formatMode")]
+    format_mode: Option<String>,
     #[serde(default = "default_bridge_source")]
     source: String,
 }
@@ -253,6 +256,8 @@ struct EnqueueReq {
     compress_codec: Option<String>,
     #[serde(default)]
     source: Option<String>,
+    #[serde(default, alias = "formatMode")]
+    format_mode: Option<String>,
 }
 
 fn default_format() -> String {
@@ -1458,6 +1463,42 @@ fn transcode_or_trim_video(
     trim_start: Option<f64>,
     trim_end: Option<f64>,
 ) -> Result<PathBuf, String> {
+    transcode_or_trim_video_ex(
+        app,
+        bridge,
+        queue,
+        job_id,
+        ffmpeg_path,
+        input_path,
+        copy_video,
+        copy_audio,
+        has_audio,
+        has_subs,
+        trim_start,
+        trim_end,
+        "",
+        "",
+        false,
+    )
+}
+
+fn transcode_or_trim_video_ex(
+    app: &AppHandle,
+    bridge: &SharedBridgeStatus,
+    queue: &SharedQueue,
+    job_id: u64,
+    ffmpeg_path: &Path,
+    input_path: &Path,
+    copy_video: bool,
+    copy_audio: bool,
+    has_audio: bool,
+    has_subs: bool,
+    trim_start: Option<f64>,
+    trim_end: Option<f64>,
+    input_vcodec: &str,
+    input_pix_fmt: &str,
+    even_dims: bool,
+) -> Result<PathBuf, String> {
     let parent = input_path.parent().unwrap_or_else(|| Path::new("."));
     let stem = input_path
         .file_stem()
@@ -1475,10 +1516,28 @@ fn transcode_or_trim_video(
     } else {
         gpu_encode::detect_gpu_backend(ffmpeg_path, false)
     };
+    let can_hw_dec = if !do_copy_video && !input_vcodec.is_empty() {
+        hardware::build_hardware_profile(ffmpeg_path, Vec::new()).can_hw_decode(input_vcodec)
+    } else {
+        false
+    };
+    let allow_zero_copy_cuda = primary_backend == gpu_encode::GpuBackend::Nvenc
+        && can_hw_dec
+        && input_pix_fmt == "yuv420p"
+        && even_dims
+        && !do_copy_video;
     if !do_copy_video {
         append_log(
             "INFO",
-            &format!("[transcode] secilen encoder={}", primary_backend.label()),
+            &format!(
+                "[transcode] encoder={} vcodec={} pix={} hwdec={} zero_copy_cuda={} even_dims={}",
+                primary_backend.label(),
+                if input_vcodec.is_empty() { "?" } else { input_vcodec },
+                if input_pix_fmt.is_empty() { "?" } else { input_pix_fmt },
+                can_hw_dec,
+                allow_zero_copy_cuda,
+                even_dims
+            ),
         );
     }
 
@@ -1508,11 +1567,15 @@ fn transcode_or_trim_video(
 
     update_job_progress(app, bridge, queue, job_id, &stage_text, 97.0, "-", "-", true);
 
-    let run_once = |backend: gpu_encode::GpuBackend| -> Result<(bool, String), String> {
+    let run_with_mode = |backend: gpu_encode::GpuBackend, zero_copy_cuda: bool| -> Result<(bool, String), String> {
         let mut cmd = silent_cmd(ffmpeg_path);
         cmd.arg("-y");
         if let Some(st) = trim_start {
             cmd.args(["-ss", &format_ffmpeg_secs(st)]);
+        }
+        if !do_copy_video && backend != gpu_encode::GpuBackend::Cpu {
+            let hw_in = gpu_encode::build_hwaccel_input_args(backend, can_hw_dec, zero_copy_cuda);
+            cmd.args(&hw_in);
         }
         cmd.arg("-i").arg(input_path);
         if let Some(en) = trim_end {
@@ -1542,13 +1605,22 @@ fn transcode_or_trim_video(
                 "yuv420p",
                 "-profile:v",
                 "high",
-                "-vf",
-                "scale=trunc(iw/2)*2:trunc(ih/2)*2",
             ]);
+            if !even_dims {
+                cmd.args(["-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2"]);
+            }
         } else {
-            let enc_args = gpu_encode::build_video_encoder_args(backend, false, 21, None);
+            let enc_args = gpu_encode::build_video_encoder_args_ex(
+                backend,
+                false,
+                21,
+                None,
+                zero_copy_cuda,
+            );
             cmd.args(&enc_args);
-            cmd.args(["-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2"]);
+            if !zero_copy_cuda && !even_dims {
+                cmd.args(["-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2"]);
+            }
         }
 
         if has_audio {
@@ -1566,12 +1638,59 @@ fn transcode_or_trim_video(
         cmd.args(["-movflags", "+faststart"]).arg(&tmp_out);
         run_ffmpeg_cancellable(cmd, queue, job_id)
     };
+    let run_once = |backend: gpu_encode::GpuBackend| run_with_mode(backend, false);
 
-    let (mut ok, mut err_raw) = match run_once(primary_backend) {
-        Ok(res) => res,
-        Err(e) => {
-            let _ = fs::remove_file(&tmp_out);
-            return Err(e);
+    let (mut ok, mut err_raw) = if allow_zero_copy_cuda {
+        match run_with_mode(primary_backend, true) {
+            Ok((true, msg)) if tmp_out.metadata().map(|m| m.len() > 0).unwrap_or(false) => {
+                (true, msg)
+            }
+            Ok((_, zerr)) => {
+                let _ = fs::remove_file(&tmp_out);
+                append_log(
+                    "WARN",
+                    &format!(
+                        "[transcode] CUDA zero-copy basarisiz, hibrit GPU deneniyor: {}",
+                        tail_utf8(&zerr, 160)
+                    ),
+                );
+                match run_with_mode(primary_backend, false) {
+                    Ok(res) => res,
+                    Err(e) => {
+                        let _ = fs::remove_file(&tmp_out);
+                        return Err(e);
+                    }
+                }
+            }
+            Err(e) if e == "\u{0130}ptal edildi." => {
+                let _ = fs::remove_file(&tmp_out);
+                return Err(e);
+            }
+            Err(ze) => {
+                let _ = fs::remove_file(&tmp_out);
+                append_log(
+                    "WARN",
+                    &format!(
+                        "[transcode] CUDA zero-copy hata verdi, hibrit GPU deneniyor: {}",
+                        ze
+                    ),
+                );
+                match run_with_mode(primary_backend, false) {
+                    Ok(res) => res,
+                    Err(e) => {
+                        let _ = fs::remove_file(&tmp_out);
+                        return Err(e);
+                    }
+                }
+            }
+        }
+    } else {
+        match run_once(primary_backend) {
+            Ok(res) => res,
+            Err(e) => {
+                let _ = fs::remove_file(&tmp_out);
+                return Err(e);
+            }
         }
     };
 
@@ -3638,17 +3757,42 @@ fn run_download_local_inner(
             &url,
         ]);
     } else {
-        let sort_expr = match (opts.quality.as_str(), opts.fps.as_str()) {
-            (q @ ("2160" | "1440" | "1080" | "720" | "480" | "360"), f @ ("60" | "30")) => {
-                format!("res:{},fps:{},vcodec:h264,acodec:aac,ext:mp4:m4a", q, f)
-            }
-            (q @ ("2160" | "1440" | "1080" | "720" | "480" | "360"), _) => {
-                format!("res:{},vcodec:h264,fps,acodec:aac,ext:mp4:m4a", q)
-            }
-            (_, f @ ("60" | "30")) => {
-                format!("res,fps:{},vcodec:h264,acodec:aac,ext:mp4:m4a", f)
-            }
-            _ => "res,fps,vcodec:h264,acodec:aac,ext:mp4:m4a".to_string(),
+        let fmt_mode = normalize_format_mode(Some(&opts.format_mode));
+        let sort_expr = match fmt_mode.as_str() {
+            "original" => match (opts.quality.as_str(), opts.fps.as_str()) {
+                (q @ ("2160" | "1440" | "1080" | "720" | "480" | "360"), f @ ("60" | "30")) => {
+                    format!("res:{},fps:{},acodec:aac,ext:mp4:m4a", q, f)
+                }
+                (q @ ("2160" | "1440" | "1080" | "720" | "480" | "360"), _) => {
+                    format!("res:{},fps,acodec:aac,ext:mp4:m4a", q)
+                }
+                (_, f @ ("60" | "30")) => format!("res,fps:{},acodec:aac,ext:mp4:m4a", f),
+                _ => "res,fps,acodec:aac,ext:mp4:m4a".to_string(),
+            },
+            "direct_h264" => match (opts.quality.as_str(), opts.fps.as_str()) {
+                (q @ ("2160" | "1440" | "1080" | "720" | "480" | "360"), f @ ("60" | "30")) => {
+                    format!("vcodec:h264,res:{},fps:{},acodec:aac,ext:mp4:m4a", q, f)
+                }
+                (q @ ("2160" | "1440" | "1080" | "720" | "480" | "360"), _) => {
+                    format!("vcodec:h264,res:{},fps,acodec:aac,ext:mp4:m4a", q)
+                }
+                (_, f @ ("60" | "30")) => {
+                    format!("vcodec:h264,res,fps:{},acodec:aac,ext:mp4:m4a", f)
+                }
+                _ => "vcodec:h264,res,fps,acodec:aac,ext:mp4:m4a".to_string(),
+            },
+            _ => match (opts.quality.as_str(), opts.fps.as_str()) {
+                (q @ ("2160" | "1440" | "1080" | "720" | "480" | "360"), f @ ("60" | "30")) => {
+                    format!("res:{},fps:{},vcodec:h264,acodec:aac,ext:mp4:m4a", q, f)
+                }
+                (q @ ("2160" | "1440" | "1080" | "720" | "480" | "360"), _) => {
+                    format!("res:{},vcodec:h264,fps,acodec:aac,ext:mp4:m4a", q)
+                }
+                (_, f @ ("60" | "30")) => {
+                    format!("res,fps:{},vcodec:h264,acodec:aac,ext:mp4:m4a", f)
+                }
+                _ => "res,fps,vcodec:h264,acodec:aac,ext:mp4:m4a".to_string(),
+            },
         };
 
         let fmt_expr = if !has_ffmpeg {
@@ -4079,30 +4223,48 @@ fn run_download_local_inner(
                                 ),
                             );
                         } else {
+                            let fmt_mode = normalize_format_mode(Some(&opts.format_mode));
+                            let keep_original_video = !has_trim && !video_ok && fmt_mode == "original";
+                            let force_transcode_video = !video_ok && fmt_mode == "transcode_h264";
                             let can_gpu_h264 = has_ffmpeg
                                 && gpu_encode::detect_gpu_backend(&ffmpeg_path, false)
                                     != gpu_encode::GpuBackend::Cpu;
-                            let can_transcode_video = has_trim
-                                || (short_side > 0
-                                    && (short_side <= 1080
-                                        || (can_gpu_h264
-                                            && short_side <= 2160
-                                            && meta.width <= 4096
-                                            && meta.height <= 4096)));
-                            if has_ffmpeg && (has_trim || video_ok || can_transcode_video) {
-                                match transcode_or_trim_video(
+                            let can_transcode_video = !keep_original_video
+                                && (has_trim
+                                    || force_transcode_video
+                                    || (short_side > 0
+                                        && (short_side <= 1080
+                                            || (can_gpu_h264
+                                                && short_side <= 2160
+                                                && meta.width <= 4096
+                                                && meta.height <= 4096))));
+                            let effective_copy_video = video_ok || keep_original_video;
+                            if keep_original_video && audio_ok && ext_ok {
+                                extra_notes.push(format!(
+                                    "orijinal {} (d\u{00f6}n\u{00fc}\u{015f}t\u{00fc}r\u{00fc}lmedi)",
+                                    meta.vcodec
+                                ));
+                            } else if has_ffmpeg && (has_trim || effective_copy_video || can_transcode_video) {
+                                let even_dims = meta.width > 0
+                                    && meta.height > 0
+                                    && meta.width % 2 == 0
+                                    && meta.height % 2 == 0;
+                                match transcode_or_trim_video_ex(
                                     app,
                                     bridge,
                                     queue,
                                     job_id,
                                     &ffmpeg_path,
                                     downloaded_path,
-                                    video_ok,
+                                    effective_copy_video,
                                     audio_ok,
                                     has_audio,
                                     meta.has_subs,
                                     trim_start,
                                     trim_end,
+                                    &meta.vcodec,
+                                    &meta.pix_fmt,
+                                    even_dims,
                                 ) {
                                     Ok(new_path) => {
                                         history_final_path = Some(new_path.clone());
@@ -4118,7 +4280,9 @@ fn run_download_local_inner(
                                         if has_trim {
                                             extra_notes.push("kırpıldı".to_string());
                                         }
-                                        if !video_ok {
+                                        if keep_original_video {
+                                            extra_notes.push(format!("orijinal {}", meta.vcodec));
+                                        } else if !video_ok {
                                             extra_notes.push(format!("{} → H.264", meta.vcodec));
                                         } else if !audio_ok {
                                             extra_notes.push(format!(
@@ -4567,6 +4731,9 @@ fn probe_video_qualities(raw_url: &str) -> Result<serde_json::Value, String> {
         .map_err(|_| "Kalite JSON ayrıştırılamadı.".to_string())?;
 
     let mut q_set = std::collections::BTreeSet::<u32>::new();
+    let mut codecs_by_q = std::collections::BTreeMap::<String, Vec<String>>::new();
+    let mut h264_by_q = std::collections::BTreeMap::<String, bool>::new();
+    let mut fps_by_q = std::collections::BTreeMap::<String, u32>::new();
     let mut has_audio = false;
     let mut saw_audio_info = false;
 
@@ -4588,6 +4755,37 @@ fn probe_video_qualities(raw_url: &str) -> Result<serde_json::Value, String> {
             if short_side > 0 {
                 if let Some(b) = bucket_resolution(short_side) {
                     q_set.insert(b);
+                    let qk = b.to_string();
+                    let lc = vcodec.to_ascii_lowercase();
+                    let norm_vc = if lc.starts_with("avc") || lc.starts_with("h264") {
+                        "h264"
+                    } else if lc.starts_with("vp09") || lc.starts_with("vp9") {
+                        "vp9"
+                    } else if lc.starts_with("av01") || lc.starts_with("av1") {
+                        "av1"
+                    } else if lc.starts_with("hev") || lc.starts_with("hvc") || lc.starts_with("h265") {
+                        "hevc"
+                    } else {
+                        ""
+                    };
+                    if !norm_vc.is_empty() {
+                        let list = codecs_by_q.entry(qk.clone()).or_default();
+                        if !list.iter().any(|x| x == norm_vc) {
+                            list.push(norm_vc.to_string());
+                        }
+                        if norm_vc == "h264" {
+                            h264_by_q.insert(qk.clone(), true);
+                        } else {
+                            h264_by_q.entry(qk.clone()).or_insert(false);
+                        }
+                    }
+                    let fps_val = f.get("fps").and_then(|x| x.as_f64()).unwrap_or(0.0).round() as u32;
+                    if fps_val > 0 {
+                        let cur = fps_by_q.entry(qk).or_insert(0);
+                        if fps_val > *cur {
+                            *cur = fps_val;
+                        }
+                    }
                 }
             }
         }
@@ -4612,6 +4810,9 @@ fn probe_video_qualities(raw_url: &str) -> Result<serde_json::Value, String> {
         "url": norm_url,
         "qualities": qualities,
         "has_audio": has_audio,
+        "codecs_by_quality": codecs_by_q,
+        "has_h264_by_quality": h264_by_q,
+        "fps_by_quality": fps_by_q,
     });
     if let Ok(mut g) = cache.lock() {
         if g.len() > 80 {
@@ -4732,6 +4933,32 @@ fn start_local_bridge(
 
                 if method == "GET" && path == "/ping" {
                     let body = serde_json::json!({ "ok": true, "version": CURRENT_VERSION }).to_string();
+                    write_http_response(&mut stream, "200 OK", "application/json", &body);
+                    return;
+                }
+
+                if method == "GET" && path == "/api/hardware" {
+                    let hw = match find_tool_dir()
+                        .map(|d| d.join("ffmpeg.exe"))
+                        .filter(|p| p.exists())
+                    {
+                        Some(ff) => hardware::build_hardware_profile(&ff, get_cached_missing_codecs()),
+                        None => hardware::HardwareProfile {
+                            gpu: "Unknown GPU".into(),
+                            encoder: "libx264".into(),
+                            hwaccel: None,
+                            tier: "cpu".into(),
+                            has_hw_encoder: false,
+                            hw_decode: hardware::HwDecodeSupport {
+                                h264: false,
+                                vp9: false,
+                                av1: false,
+                            },
+                            has_external_player: false,
+                            missing_codecs: Vec::new(),
+                        },
+                    };
+                    let body = serde_json::to_string(&hw).unwrap_or_else(|_| "{}".to_string());
                     write_http_response(&mut stream, "200 OK", "application/json", &body);
                     return;
                 }
@@ -4857,6 +5084,7 @@ fn start_local_bridge(
                         music_artist: req.music_artist.unwrap_or_default(),
                         music_album: req.music_album.unwrap_or_default(),
                         music_duration: req.music_duration.unwrap_or(0),
+                        format_mode: normalize_format_mode(req.format_mode.as_deref()),
                         source: req.source,
                     };
 
@@ -4888,6 +5116,49 @@ fn start_local_bridge(
             });
         }
     });
+}
+
+fn normalize_format_mode(raw: Option<&str>) -> String {
+    match raw.map(|s| s.trim().to_ascii_lowercase()).as_deref() {
+        Some("direct_h264") => "direct_h264".to_string(),
+        Some("original") => "original".to_string(),
+        Some("transcode_h264") => "transcode_h264".to_string(),
+        _ => "auto".to_string(),
+    }
+}
+
+static MISSING_CODECS_CACHE: std::sync::OnceLock<
+    std::sync::Mutex<Option<(std::time::Instant, Vec<String>)>>,
+> = std::sync::OnceLock::new();
+
+fn store_missing_codecs_cache(list: Vec<String>) {
+    let cache = MISSING_CODECS_CACHE.get_or_init(|| std::sync::Mutex::new(None));
+    if let Ok(mut g) = cache.lock() {
+        *g = Some((std::time::Instant::now(), list));
+    }
+}
+
+fn get_cached_missing_codecs() -> Vec<String> {
+    let cache = MISSING_CODECS_CACHE.get_or_init(|| std::sync::Mutex::new(None));
+    if let Ok(g) = cache.lock() {
+        if let Some((ts, ref list)) = *g {
+            if ts.elapsed().as_secs() < 600 {
+                return list.clone();
+            }
+        }
+    }
+    let rep = detect_media_playback_support_sync();
+    let mut missing = Vec::new();
+    if !rep.vp9_installed {
+        missing.push("vp9".to_string());
+    }
+    if !rep.av1_installed {
+        missing.push("av1".to_string());
+    }
+    if !rep.hevc_installed {
+        missing.push("hevc".to_string());
+    }
+    missing
 }
 
 fn bucket_resolution(short_side: u32) -> Option<u32> {
@@ -5152,6 +5423,7 @@ fn enqueue_download(
         music_artist: String::new(),
         music_album: String::new(),
         music_duration: 0,
+        format_mode: normalize_format_mode(req.format_mode.as_deref()),
         source: req.source.unwrap_or_else(|| "uygulama".to_string()),
     };
     let (item, _) = enqueue_job(&app, queue.inner(), bridge.inner(), opts, false)?;
@@ -5932,6 +6204,7 @@ async fn download_local(
         music_artist: String::new(),
         music_album: String::new(),
         music_duration: 0,
+        format_mode: "auto".to_string(),
         source: "uygulama".to_string(),
     };
     let (_item, rx_opt) = enqueue_job(&app, queue.inner(), bridge.inner(), opts, true)?;
@@ -6524,6 +6797,18 @@ foreach ($n in $names) {
             "LTSC veya sade Windows kurulumlarında 4K/En iyi YouTube videolarının yalnızca sesi çalabilir. Store'dan VP9/AV1 uzantılarını veya VLC oynatıcıyı kurman yeterli.".to_string(),
         )
     };
+
+    let mut missing_list: Vec<String> = Vec::new();
+    if !vp9_installed {
+        missing_list.push("vp9".to_string());
+    }
+    if !av1_installed {
+        missing_list.push("av1".to_string());
+    }
+    if !hevc_installed {
+        missing_list.push("hevc".to_string());
+    }
+    store_missing_codecs_cache(missing_list);
 
     MediaPlaybackReport {
         codecs,
@@ -7468,6 +7753,50 @@ fn prepare_extension() -> Result<String, String> {
     ))
 }
 
+mod hardware;
+
+#[tauri::command]
+async fn get_hardware_profile() -> hardware::HardwareProfile {
+    tauri::async_runtime::spawn_blocking(|| {
+        let Some(ffmpeg_path) = find_tool_dir()
+            .map(|d| d.join("ffmpeg.exe"))
+            .filter(|p| p.exists())
+        else {
+            return hardware::HardwareProfile {
+                gpu: "Unknown GPU".into(),
+                encoder: "libx264".into(),
+                hwaccel: None,
+                tier: "cpu".into(),
+                has_hw_encoder: false,
+                hw_decode: hardware::HwDecodeSupport {
+                    h264: false,
+                    vp9: false,
+                    av1: false,
+                },
+                has_external_player: false,
+                missing_codecs: Vec::new(),
+            };
+        };
+        let missing_codecs = get_cached_missing_codecs();
+        hardware::build_hardware_profile(&ffmpeg_path, missing_codecs)
+    })
+    .await
+    .unwrap_or_else(|_| hardware::HardwareProfile {
+        gpu: "Unknown GPU".into(),
+        encoder: "libx264".into(),
+        hwaccel: None,
+        tier: "cpu".into(),
+        has_hw_encoder: false,
+        hw_decode: hardware::HwDecodeSupport {
+            h264: false,
+            vp9: false,
+            av1: false,
+        },
+        has_external_player: false,
+        missing_codecs: Vec::new(),
+    })
+}
+
 fn main() {
     velopack::VelopackApp::build()
         .set_auto_apply_on_startup(false)
@@ -7598,6 +7927,7 @@ fn main() {
             }
         })
         .invoke_handler(tauri::generate_handler![
+            get_hardware_profile,
             get_app_version,
             was_started_minimized,
             get_app_settings,

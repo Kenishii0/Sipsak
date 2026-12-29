@@ -756,6 +756,77 @@
     .color-grid { grid-template-columns: 1fr; }
   }
 </style>
+<style id="hw-fmt-styles">
+.hw-fmt-banner {
+  grid-column: 1 / -1;
+  width: 100%;
+  box-sizing: border-box;
+  margin-top: 4px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--accent, #0f7b6c) 38%, rgba(127, 127, 127, 0.25));
+  background: color-mix(in srgb, var(--accent, #0f7b6c) 9%, var(--panel, transparent));
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  font-size: 12px;
+}
+.hw-fmt-banner.hidden { display: none !important; }
+.hw-fmt-banner.is-warn {
+  border-color: rgba(245, 158, 11, 0.48);
+  background: rgba(245, 158, 11, 0.11);
+}
+.hw-fmt-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  line-height: 1.35;
+}
+.hw-fmt-badge {
+  flex-shrink: 0;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--accent, #0f7b6c);
+  color: #fff;
+}
+.hw-fmt-banner.is-warn .hw-fmt-badge {
+  background: #d97706;
+}
+.hw-fmt-text {
+  flex: 1;
+  min-width: 0;
+  opacity: 0.94;
+}
+.hw-fmt-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.hw-fmt-controls select {
+  flex: 1;
+  min-width: 150px;
+  font-size: 12px;
+  padding: 5px 8px;
+  border-radius: 7px;
+}
+.hw-fmt-apply {
+  flex-shrink: 0;
+  border: 1px solid color-mix(in srgb, var(--accent, #0f7b6c) 55%, transparent);
+  background: var(--accent, #0f7b6c);
+  color: #fff;
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 6px 11px;
+  border-radius: 7px;
+  cursor: pointer;
+}
+.hw-fmt-apply:hover { filter: brightness(1.08); }
+.hw-fmt-apply.applied { opacity: 0.72; }
+</style>
 </head>
 <body>
 <div class="app-shell">
@@ -886,6 +957,22 @@
             <option value="tr" disabled>Türkçe (yakında)</option>
             <option value="en" disabled>İngilizce (yakında)</option>
           </select>
+        </div>
+
+        <div id="hw-fmt-banner" class="hw-fmt-banner hidden">
+          <div class="hw-fmt-top">
+            <span id="hw-fmt-badge" class="hw-fmt-badge">GPU</span>
+            <span id="hw-fmt-text" class="hw-fmt-text"></span>
+          </div>
+          <div class="hw-fmt-controls">
+            <select id="format-mode" aria-label="Format modu">
+              <option value="auto" selected>Otomatik (&ouml;nerilen)</option>
+              <option value="direct_h264">Do&#287;rudan H.264</option>
+              <option value="original">Orijinal kodek</option>
+              <option value="transcode_h264">H.264'e &ccedil;evir</option>
+            </select>
+            <button type="button" id="hw-fmt-apply" class="hw-fmt-apply">&Ouml;nerileni Uygula</button>
+          </div>
         </div>
 
         <div id="compress-box" class="compress-box">
@@ -3120,16 +3207,20 @@ async function enqueueFromUI() {
     bitrate: brVal,
     source: 'uygulama'
   };
+  const fmtModeEl = document.getElementById('format-mode');
+  const fmtModeVal = wantCompress ? 'transcode_h264' : ((fmtModeEl && fmtModeEl.value) || 'auto');
   if (ENQUEUE_CAMEL) {
     req.compressEnabled = wantCompress;
     req.compressPreset = presetVal;
     req.compressTargetMb = mbVal;
     req.compressCodec = codecVal;
+    req.formatMode = fmtModeVal;
   } else {
     req.compress_enabled = wantCompress;
     req.compress_preset = presetVal;
     req.compress_target_mb = mbVal;
     req.compress_codec = codecVal;
+    req.format_mode = fmtModeVal;
   }
 
   if (btn) btn.disabled = true;
@@ -6479,6 +6570,322 @@ document.addEventListener('keydown', (e) => {
     }
     playMainIntro();
   })();
+})();
+</script>
+<script id="hw-fmt-script">
+(() => {
+  let hwData = null;
+  let hwTs = 0;
+  let hwPromise = null;
+  let qualData = null;
+  let qualUrl = '';
+  let lastRec = null;
+
+  function isEn() {
+    try { return typeof appIsEn === 'function' && appIsEn(); } catch { return false; }
+  }
+
+  function normHw(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    const dec = raw.hwDecode || raw.hw_decode || {};
+    const miss = raw.missingCodecs ?? raw.missing_codecs;
+    return {
+      gpu: String(raw.gpu || 'Unknown GPU'),
+      encoder: String(raw.encoder || 'libx264'),
+      tier: String(raw.tier || 'cpu'),
+      hasHwEncoder: Boolean(raw.hasHwEncoder ?? raw.has_hw_encoder),
+      hwDecode: { h264: Boolean(dec.h264), vp9: Boolean(dec.vp9), av1: Boolean(dec.av1) },
+      hasExternalPlayer: Boolean(raw.hasExternalPlayer ?? raw.has_external_player),
+      missingCodecs: Array.isArray(miss) ? miss.map((x) => String(x).toLowerCase()) : [],
+    };
+  }
+
+  function shortGpu(name) {
+    return String(name || '')
+      .replace(/^NVIDIA\s+GeForce\s+/i, '')
+      .replace(/^AMD\s+Radeon\s+/i, '')
+      .replace(/^Intel\(R\)\s+/i, '')
+      .replace(/\s+Graphics$/i, '')
+      .trim() || 'GPU';
+  }
+
+  function encLbl(encoder) {
+    if (encoder === 'h264_nvenc') return 'NVENC';
+    if (encoder === 'h264_amf') return 'AMF';
+    if (encoder === 'h264_qsv') return 'QSV';
+    if (encoder === 'h264_mf') return 'MF';
+    return 'CPU';
+  }
+
+  function loadHw(force) {
+    if (!force && hwData && Date.now() - hwTs < 120000) return Promise.resolve(hwData);
+    if (hwPromise) return hwPromise;
+    hwPromise = (async () => {
+      try {
+        if (typeof callTauri === 'function') {
+          const raw = await callTauri('get_hardware_profile');
+          hwData = normHw(raw);
+          hwTs = Date.now();
+        }
+      } catch {}
+      hwPromise = null;
+      return hwData;
+    })();
+    return hwPromise;
+  }
+
+  async function probeQualitiesSafe(urlVal) {
+    if (!urlVal || !/^https?:\/\//i.test(urlVal)) return;
+    if (qualUrl === urlVal && qualData) return;
+    qualUrl = urlVal;
+    qualData = null;
+    try {
+      const ctrl = new AbortController();
+      const tm = setTimeout(() => ctrl.abort(), 14000);
+      const res = await fetch('http://127.0.0.1:45820/api/qualities?url=' + encodeURIComponent(urlVal), { signal: ctrl.signal });
+      clearTimeout(tm);
+      if (!res.ok) return;
+      const d = await res.json();
+      if (qualUrl === urlVal && d && d.ok) {
+        qualData = d;
+        updateHwBanner();
+      }
+    } catch {}
+  }
+
+  function syncModeLabels() {
+    const sel = document.getElementById('format-mode');
+    if (!sel) return;
+    const en = isEn();
+    const map = en
+      ? { auto: 'Auto (recommended)', direct_h264: 'Direct H.264', original: 'Original codec', transcode_h264: 'Transcode to H.264' }
+      : { auto: 'Otomatik (\u00f6nerilen)', direct_h264: 'Do\u011frudan H.264', original: 'Orijinal kodek', transcode_h264: "H.264'e \u00e7evir" };
+    Array.from(sel.options).forEach((o) => {
+      if (map[o.value]) o.textContent = map[o.value];
+    });
+  }
+
+  function getActiveMode() {
+    const fmtEl = document.getElementById('format');
+    if (fmtEl) return fmtEl.value || 'video';
+    return 'video';
+  }
+
+  function updateHwBanner() {
+    const banner = document.getElementById('hw-fmt-banner');
+    const badge = document.getElementById('hw-fmt-badge');
+    const textEl = document.getElementById('hw-fmt-text');
+    const sel = document.getElementById('format-mode');
+    const applyBtn = document.getElementById('hw-fmt-apply');
+    if (!banner || !badge || !textEl || !sel || !applyBtn) return;
+
+    syncModeLabels();
+
+    const en = isEn();
+    const mode = getActiveMode();
+    const preview = (typeof currentPreview !== 'undefined') ? currentPreview : null;
+    const urlEl = document.getElementById('url');
+    const urlVal = urlEl ? urlEl.value.trim() : '';
+
+    if (mode !== 'video' || (!preview && !/^https?:\/\//i.test(urlVal))) {
+      banner.classList.add('hidden');
+      lastRec = null;
+      return;
+    }
+
+    const qEl = document.getElementById('quality');
+    const qVal = (qEl && qEl.value) || '1080';
+    const cmpOn = Boolean(document.getElementById('cmp-enabled')?.checked);
+
+    let targetQ = 0;
+    if (qVal === 'best') {
+      if (qualData?.qualities?.length) {
+        targetQ = Math.max(...qualData.qualities.map(Number));
+      } else if (preview?.width && preview?.height) {
+        targetQ = Math.min(preview.width, preview.height);
+      }
+    } else {
+      targetQ = Number(qVal) || 0;
+    }
+
+    const qKey = targetQ > 0 ? String(targetQ) : '';
+    const codecs = (qualData?.codecs_by_quality && qKey && Array.isArray(qualData.codecs_by_quality[qKey]))
+      ? qualData.codecs_by_quality[qKey].map((c) => String(c).toLowerCase())
+      : [];
+    const hasH264 = (qualData?.has_h264_by_quality && qKey && Object.prototype.hasOwnProperty.call(qualData.has_h264_by_quality, qKey))
+      ? Boolean(qualData.has_h264_by_quality[qKey])
+      : (codecs.length > 0 ? codecs.includes('h264') : null);
+    const has1080H264 = (qualData?.has_h264_by_quality && Object.prototype.hasOwnProperty.call(qualData.has_h264_by_quality, '1080'))
+      ? Boolean(qualData.has_h264_by_quality['1080'])
+      : null;
+
+    const hw = hwData;
+    const gpuTag = hw ? shortGpu(hw.gpu) : 'GPU';
+    const encTag = hw ? encLbl(hw.encoder) : 'CPU';
+    const hasHwEnc = Boolean(hw?.hasHwEncoder);
+    const tier = hw ? hw.tier : 'mid';
+    const hasExt = Boolean(hw?.hasExternalPlayer);
+    const missing = hw ? hw.missingCodecs : [];
+    const nonH264 = codecs.filter((c) => c !== 'h264');
+    const missOrig = nonH264.filter((c) => missing.includes(c));
+    const canPlayOrig = hasExt || (nonH264.length > 0 && nonH264.some((c) => !missing.includes(c))) || (codecs.length > 0 && nonH264.length === 0);
+    const isHighRes = targetQ >= 1440 || qVal === 'best';
+
+    let recMode = 'direct_h264';
+    let recQuality = null;
+    let warn = false;
+    let msg = '';
+
+    if (cmpOn) {
+      recMode = 'transcode_h264';
+      badge.textContent = hasHwEnc ? encTag : 'CPU';
+      msg = en
+        ? 'Compression enabled: video will be re-encoded to H.264 (' + (hasHwEnc ? gpuTag + ' ' + encTag : 'slow CPU') + ').'
+        : 'S\u0131k\u0131\u015ft\u0131rma a\u00e7\u0131k: video H.264 olarak i\u015flenecek (' + (hasHwEnc ? gpuTag + ' ' + encTag : 'yava\u015f CPU') + ').';
+      warn = !hasHwEnc;
+    } else if (hasH264 === true) {
+      recMode = 'direct_h264';
+      badge.textContent = 'H.264';
+      msg = en
+        ? (qKey || 'Selected') + 'p has native H.264 \u2014 no transcoding needed.'
+        : (qKey || 'Se\u00e7ili') + 'p do\u011frudan H.264 mevcut \u2014 d\u00f6n\u00fc\u015ft\u00fcrme gerekmez.';
+    } else if (hasH264 === false || isHighRes) {
+      const codecNote = nonH264.length > 0
+        ? nonH264.map((c) => c.toUpperCase()).join('/')
+        : 'VP9/AV1';
+      if (hasH264 === false && !canPlayOrig && hw && !hasExt && (missOrig.length > 0 || missing.includes('vp9') || missing.includes('av1'))) {
+        warn = true;
+      }
+      if (hasHwEnc && tier === 'modern') {
+        badge.textContent = encTag;
+        if (canPlayOrig || hasExt) {
+          recMode = 'original';
+          msg = en
+            ? gpuTag + ' (' + encTag + ') \u00b7 ' + (qKey ? qKey + 'p ' : '') + codecNote + ': keep original (fastest) or transcode via GPU.'
+            : gpuTag + ' (' + encTag + ') \u00b7 ' + (qKey ? qKey + 'p ' : '') + codecNote + ': orijinal indir (en h\u0131zl\u0131) veya GPU ile \u00e7evir.';
+        } else {
+          recMode = 'transcode_h264';
+          warn = true;
+          msg = en
+            ? gpuTag + ' (' + encTag + ') \u00b7 ' + codecNote + ' codec/VLC missing: GPU H.264 transcode recommended.'
+            : gpuTag + ' (' + encTag + ') \u00b7 ' + codecNote + ' kode\u011fi/VLC eksik: GPU ile H.264 \u00e7evirme \u00f6nerilir.';
+        }
+      } else if (hasHwEnc) {
+        badge.textContent = encTag;
+        if (canPlayOrig || hasExt) {
+          recMode = 'original';
+          msg = en
+            ? gpuTag + ' (' + encTag + ') \u00b7 ' + codecNote + ': original download avoids transcoding.'
+            : gpuTag + ' (' + encTag + ') \u00b7 ' + codecNote + ': orijinal indir (d\u00f6n\u00fc\u015ft\u00fcrme yok).';
+        } else if (has1080H264 !== false) {
+          recMode = 'direct_h264';
+          recQuality = '1080';
+          warn = true;
+          msg = en
+            ? gpuTag + ' \u00b7 ' + codecNote + ' codec/VLC missing: dropping to 1080p H.264 recommended.'
+            : gpuTag + ' \u00b7 ' + codecNote + ' kode\u011fi/VLC eksik: 1080p H.264\'e d\u00fc\u015fmek \u00f6nerilir.';
+        } else {
+          recMode = 'transcode_h264';
+          warn = true;
+          msg = en
+            ? gpuTag + ' (' + encTag + '): transcode to H.264 for compatibility.'
+            : gpuTag + ' (' + encTag + '): uyumluluk i\u00e7in H.264\'e \u00e7evir.';
+        }
+      } else {
+        badge.textContent = 'CPU';
+        if (canPlayOrig || hasExt) {
+          recMode = 'original';
+          msg = en
+            ? 'No GPU encoder \u00b7 ' + codecNote + ': pick Original (CPU transcode is very slow).'
+            : 'Donan\u0131m encoder yok \u00b7 ' + codecNote + ': Orijinal se\u00e7 (CPU \u00e7evirme \u00e7ok yava\u015f).';
+        } else {
+          recMode = 'direct_h264';
+          recQuality = '1080';
+          warn = true;
+          msg = en
+            ? 'No GPU encoder & codec/VLC missing: drop to 1080p H.264.'
+            : 'Donan\u0131m encoder ve kodek/VLC yok: 1080p H.264\'e d\u00fc\u015f.';
+        }
+      }
+    } else {
+      badge.textContent = hasHwEnc ? encTag : 'CPU';
+      recMode = 'direct_h264';
+      msg = en
+        ? gpuTag + ' (' + encTag + ') \u00b7 Direct H.264 preferred for instant playback.'
+        : gpuTag + ' (' + encTag + ') \u00b7 H\u0131zl\u0131 a\u00e7\u0131l\u0131\u015f i\u00e7in do\u011frudan H.264 tercih edilir.';
+    }
+
+    lastRec = { mode: recMode, quality: recQuality };
+    banner.classList.remove('hidden');
+    banner.classList.toggle('is-warn', warn);
+    textEl.textContent = msg;
+
+    const alreadyApplied = sel.value === recMode && (!recQuality || (qEl && qEl.value === recQuality));
+    applyBtn.classList.toggle('hidden', cmpOn);
+    applyBtn.classList.toggle('applied', alreadyApplied);
+    applyBtn.textContent = alreadyApplied
+      ? (en ? 'Recommended active' : '\u00d6nerilen se\u00e7ili')
+      : (recQuality ? (en ? 'Apply 1080p H.264' : '1080p H.264 Uygula') : (en ? 'Apply Recommended' : '\u00d6nerileni Uygula'));
+  }
+
+  function bindUi() {
+    loadHw(false).then(() => updateHwBanner());
+
+    const origClear = window.clearPreview;
+    if (typeof origClear === 'function' && !origClear.__hwWrapped) {
+      const wrappedClear = function () {
+        qualData = null;
+        qualUrl = '';
+        lastRec = null;
+        const sel = document.getElementById('format-mode');
+        if (sel) sel.value = 'auto';
+        const ret = origClear.apply(this, arguments);
+        updateHwBanner();
+        return ret;
+      };
+      wrappedClear.__hwWrapped = true;
+      window.clearPreview = wrappedClear;
+    }
+
+    const origFetch = window.fetchPreview;
+    if (typeof origFetch === 'function' && !origFetch.__hwWrapped) {
+      const wrappedFetch = function (urlVal) {
+        const ret = origFetch.apply(this, arguments);
+        loadHw(false).then(() => updateHwBanner());
+        probeQualitiesSafe(String(urlVal || '').trim());
+        Promise.resolve(ret).finally(() => updateHwBanner());
+        return ret;
+      };
+      wrappedFetch.__hwWrapped = true;
+      window.fetchPreview = wrappedFetch;
+    }
+
+    ['quality', 'format', 'cmp-enabled', 'format-mode'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener('change', updateHwBanner);
+    });
+
+    const applyBtn = document.getElementById('hw-fmt-apply');
+    if (applyBtn) {
+      applyBtn.addEventListener('click', () => {
+        if (!lastRec) return;
+        const sel = document.getElementById('format-mode');
+        const qEl = document.getElementById('quality');
+        if (lastRec.quality && qEl) {
+          qEl.value = lastRec.quality;
+          qEl.dispatchEvent(new Event('change'));
+        }
+        if (sel) sel.value = lastRec.mode;
+        updateHwBanner();
+      });
+    }
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', bindUi);
+  } else {
+    bindUi();
+  }
 })();
 </script>
 </body>
