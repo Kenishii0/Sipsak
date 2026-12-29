@@ -14,23 +14,23 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Kenishii0/Sipsak/releases/latest">
-    <img src="https://img.shields.io/github/v/release/Kenishii0/Sipsak?label=s%C3%BCr%C3%BCm&color=6e1420" alt="Son sürüm" />
+  <a href="[https://github.com/Kenishii0/Sipsak/releases/latest](https://github.com/Kenishii0/Sipsak/releases/latest)">
+    <img src="[https://img.shields.io/github/v/release/Kenishii0/Sipsak?label=s%C3%BCr%C3%BCm&color=6e1420](https://img.shields.io/github/v/release/Kenishii0/Sipsak?label=s%C3%BCr%C3%BCm&color=6e1420)" alt="Son sürüm" />
   </a>
-  <a href="https://github.com/Kenishii0/Sipsak/releases">
-    <img src="https://img.shields.io/github/downloads/Kenishii0/Sipsak/total?label=indirme&color=12804a" alt="Toplam indirme" />
+  <a href="[https://github.com/Kenishii0/Sipsak/releases](https://github.com/Kenishii0/Sipsak/releases)">
+    <img src="[https://img.shields.io/github/downloads/Kenishii0/Sipsak/total?label=indirme&color=12804a](https://img.shields.io/github/downloads/Kenishii0/Sipsak/total?label=indirme&color=12804a)" alt="Toplam indirme" />
   </a>
-  <img src="https://img.shields.io/badge/platform-Windows%2010%2F11-0078D6?logo=windows&logoColor=white" alt="Windows" />
-  <img src="https://img.shields.io/badge/Tauri%20v2-Rust-24C8DB?logo=tauri&logoColor=white" alt="Tauri v2 & Rust" />
-  <img src="https://img.shields.io/badge/dil-TR%20%7C%20EN-5b6673" alt="TR | EN" />
+  <img src="[https://img.shields.io/badge/platform-Windows%2010%2F11-0078D6?logo=windows&logoColor=white](https://img.shields.io/badge/platform-Windows%2010%2F11-0078D6?logo=windows&logoColor=white)" alt="Windows" />
+  <img src="[https://img.shields.io/badge/Tauri%20v2-Rust-24C8DB?logo=tauri&logoColor=white](https://img.shields.io/badge/Tauri%20v2-Rust-24C8DB?logo=tauri&logoColor=white)" alt="Tauri v2 & Rust" />
+  <img src="[https://img.shields.io/badge/dil-TR%20%7C%20EN-5b6673](https://img.shields.io/badge/dil-TR%20%7C%20EN-5b6673)" alt="TR | EN" />
 </p>
 
 <p align="center">
-  <a href="https://github.com/Kenishii0/Sipsak/releases/latest"><strong>Son Sürümü İndir (.exe)</strong></a>
+  <a href="[https://github.com/Kenishii0/Sipsak/releases/latest](https://github.com/Kenishii0/Sipsak/releases/latest)"><strong>Son Sürümü İndir (.exe)</strong></a>
   &nbsp;·&nbsp;
-  <a href="https://kenishii0.github.io/Sipsak/"><strong>Tanıtım Sitesi</strong></a>
+  <a href="[https://kenishii0.github.io/Sipsak/](https://kenishii0.github.io/Sipsak/)"><strong>Tanıtım Sitesi</strong></a>
   &nbsp;·&nbsp;
-  <a href="https://github.com/Kenishii0/Sipsak/issues"><strong>Hata Bildir</strong></a>
+  <a href="[https://github.com/Kenishii0/Sipsak/issues](https://github.com/Kenishii0/Sipsak/issues)"><strong>Hata Bildir</strong></a>
 </p>
 
 ---
@@ -46,6 +46,8 @@ Ekran görüntülerini docs/assets/ klasörüne ekledikten sonra aşağıdaki yo
   <img src="docs/assets/extension.png" alt="Tarayıcı eklentisi" width="49%" />
 </p>
 -->
+
+> **Şeffaflık notu:** Bu projenin kodlarının yaklaşık %99'u yapay zekâ (AI) yardımıyla yazılmıştır. Özellik kararları, testler ve günlük kullanım tarafımdan yürütülmektedir. Bir hata görürsen veya daha temiz bir çözümün varsa [Issues](https://github.com/Kenishii0/Sipsak/issues) / Pull Request üzerinden yazabilirsin.
 
 ## Özellikler
 
@@ -103,7 +105,7 @@ Kurulum dosyası henüz ücretli kod imzalama sertifikasıyla imzalanmadığı i
 Gereksinimler: **Rust**, **Node.js / Tauri CLI** ve `resources/bin/` altında `yt-dlp.exe`, `ffmpeg.exe`, `ffprobe.exe`.
 
 ```powershell
-git clone [https://github.com/Kenishii0/Sipsak.git](https://github.com/Kenishii0/Sipsak.git)
+git clone https://github.com/Kenishii0/Sipsak.git
 cd Sipsak
 
 # Geliştirme modunda çalıştır
@@ -111,3 +113,10 @@ cargo tauri dev
 
 # Release kurulum paketini (NSIS) oluştur
 cargo tauri build
+```
+
+---
+
+<p align="center">
+  Sorun veya önerin olursa <a href="[https://github.com/Kenishii0/Sipsak/issues](https://github.com/Kenishii0/Sipsak/issues)">Issues</a> bölümünden yazabilirsin.
+</p>
