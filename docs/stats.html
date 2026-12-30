@@ -1,0 +1,582 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Şipşak — İndirme İstatistikleri</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #16191e;
+    --panel: #1d2128;
+    --alt: #22272f;
+    --border: #343b46;
+    --border-sub: #272d36;
+    --text: #e6eaf0;
+    --muted: #9aa4b2;
+    --accent: #23a593;
+    --accent-soft: rgba(35, 165, 147, 0.16);
+    --blue: #60a5fa;
+    --amber: #fbbf24;
+    --err: #f87171;
+    --radius: 8px;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 14px/1.45 'Segoe UI', system-ui, -apple-system, sans-serif;
+  }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 20px 16px 48px; }
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--border-sub);
+  }
+  .title-box h1 { margin: 0; font-size: 21px; font-weight: 700; }
+  .title-box p { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 12px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--panel);
+    color: var(--text);
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+    text-decoration: none;
+  }
+  .btn:hover { background: var(--alt); text-decoration: none; border-color: var(--accent); }
+  .btn.active { background: var(--accent-soft); border-color: var(--accent); color: #d8faf4; font-weight: 600; }
+  .meta-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 18px;
+    margin: 14px 0 18px;
+    padding: 10px 14px;
+    background: var(--panel);
+    border: 1px solid var(--border-sub);
+    border-radius: var(--radius);
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .meta-bar b { color: var(--text); font-weight: 600; }
+  .cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 12px;
+    margin-bottom: 18px;
+  }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border-sub);
+    border-radius: var(--radius);
+    padding: 14px 16px;
+  }
+  .card .lbl { color: var(--muted); font-size: 12px; margin-bottom: 6px; }
+  .card .val { font-size: 28px; font-weight: 700; letter-spacing: -0.02em; }
+  .card .sub { color: var(--muted); font-size: 12px; margin-top: 4px; }
+  .filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 14px; }
+  .filters span { color: var(--muted); font-size: 13px; margin-right: 4px; }
+  .grid-2 {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+    gap: 14px;
+    margin-bottom: 18px;
+  }
+  section.panel {
+    background: var(--panel);
+    border: 1px solid var(--border-sub);
+    border-radius: var(--radius);
+    padding: 16px;
+    margin-bottom: 16px;
+  }
+  section.panel h2 { margin: 0 0 4px; font-size: 15px; font-weight: 600; }
+  section.panel .hint { margin: 0 0 14px; font-size: 12px; color: var(--muted); }
+  .chart {
+    height: 150px;
+    display: grid;
+    grid-template-columns: repeat(24, minmax(0, 1fr));
+    gap: 4px;
+    align-items: end;
+    padding-top: 12px;
+    border-bottom: 1px solid var(--border-sub);
+  }
+  .bar-col {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+  }
+  .bar {
+    width: 100%;
+    min-height: 2px;
+    background: var(--border);
+    border-radius: 3px 3px 0 0;
+    transition: background 0.15s;
+  }
+  .bar.has { background: var(--accent); }
+  .bar-col:hover .bar.has { background: #34d3bd; }
+  .bar-x {
+    display: grid;
+    grid-template-columns: repeat(24, minmax(0, 1fr));
+    gap: 4px;
+    margin-top: 6px;
+    font-size: 10px;
+    color: var(--muted);
+    text-align: center;
+  }
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td {
+    text-align: left;
+    padding: 9px 10px;
+    border-bottom: 1px solid var(--border-sub);
+    white-space: nowrap;
+  }
+  th { color: var(--muted); font-weight: 600; font-size: 12px; }
+  tr:last-child td { border-bottom: none; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .badge {
+    display: inline-block;
+    padding: 2px 7px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+  }
+  .badge.setup { background: rgba(35, 165, 147, 0.2); color: #5eead4; }
+  .badge.nupkg { background: rgba(96, 165, 250, 0.2); color: #93c5fd; }
+  .badge.other { background: rgba(154, 164, 178, 0.18); color: #cbd5e1; }
+  .plus { color: #5eead4; font-weight: 700; }
+  details.rel {
+    border: 1px solid var(--border-sub);
+    border-radius: 6px;
+    background: var(--alt);
+    margin-bottom: 8px;
+    overflow: hidden;
+  }
+  details.rel summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 10px 12px;
+    cursor: pointer;
+    font-weight: 600;
+    list-style: none;
+  }
+  details.rel summary::-webkit-details-marker { display: none; }
+  details.rel .rel-meta { color: var(--muted); font-size: 12px; font-weight: 400; }
+  details.rel .rel-body { background: var(--panel); padding: 4px 12px 10px; border-top: 1px solid var(--border-sub); }
+  .note {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 12px;
+    line-height: 1.5;
+  }
+  .msg {
+    padding: 14px 16px;
+    border-radius: var(--radius);
+    background: var(--panel);
+    border: 1px solid var(--border-sub);
+    color: var(--muted);
+    margin-bottom: 16px;
+  }
+  .msg.err { border-color: rgba(248, 113, 113, 0.4); color: var(--err); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="title-box">
+      <h1>Şipşak İndirme İstatistikleri</h1>
+      <p>GitHub Releases sayaçları her 30 dakikada bir kontrol edilir; indiren kişi veya tam saniye görünmez.</p>
+    </div>
+    <div class="actions">
+      <a class="btn" href="./">← Ana sayfa</a>
+      <a class="btn" id="repo-link" href="https://github.com/Kenishii0/Sipsak/releases" target="_blank" rel="noopener">GitHub Releases</a>
+      <button type="button" class="btn" id="refresh-btn">Yenile</button>
+    </div>
+  </header>
+
+  <div id="status-msg" class="msg">Veri yükleniyor...</div>
+  <div id="content" hidden>
+    <div class="meta-bar" id="meta-bar"></div>
+
+    <div class="cards" id="cards"></div>
+
+    <div class="filters" role="group" aria-label="Dosya filtresi">
+      <span>Gösterilen tür:</span>
+      <button type="button" class="btn active" data-filter="main">Setup + .nupkg</button>
+      <button type="button" class="btn" data-filter="setup">Sadece Setup.exe</button>
+      <button type="button" class="btn" data-filter="nupkg">Sadece .nupkg</button>
+      <button type="button" class="btn" data-filter="all">Tümü (meta dahil)</button>
+    </div>
+
+    <div class="grid-2">
+      <section class="panel" style="margin-bottom:0">
+        <h2>Son 24 Saat (TSİ)</h2>
+        <p class="hint">Her çubuk, o saat içinde algılanan toplam artış miktarıdır.</p>
+        <div class="chart" id="chart-24h"></div>
+        <div class="bar-x" id="labels-24h"></div>
+      </section>
+      <section class="panel" style="margin-bottom:0">
+        <h2>Saatlik Yoğunluk 00–23 (TSİ)</h2>
+        <p class="hint">Takip başladığından beri en çok hangi saatlerde indirildiğini gösterir.</p>
+        <div class="chart" id="chart-tod"></div>
+        <div class="bar-x" id="labels-tod"></div>
+      </section>
+    </div>
+
+    <section class="panel" style="margin-top:16px">
+      <h2>Son İndirme Hareketleri</h2>
+      <p class="hint">En yeni 100 artış aralığı (İstanbul saati). İlk ölçümden önce indirilmiş dosyalar buraya eklenmez.</p>
+      <div class="table-wrap" id="events-wrap"></div>
+    </section>
+
+    <section class="panel">
+      <h2>Sürüm Bazlı Dağılım</h2>
+      <p class="hint">Dosya bazlı sayıları görmek için bir sürüme tıkla.</p>
+      <div id="releases-wrap"></div>
+      <div class="note">
+        Not: <b>.nupkg</b> sayıları hem kullanıcı güncellemelerinden hem de <b>yayinla.bat</b> delta üretirken önceki
+        <code>-full.nupkg</code> paketini indirdiğinde (+1) artar. Yeni kurulumlar için <b>Sadece Setup.exe</b> filtresi en net sonucu verir.
+        GitHub Actions zamanlaması yoğunlukta birkaç dakika kayabilir.
+      </div>
+    </section>
+  </div>
+</div>
+
+<script>
+(function () {
+  var DEFAULT_REPO = 'Kenishii0/Sipsak';
+  var TZ = 'Europe/Istanbul';
+  var currentData = null;
+  var currentFilter = 'main';
+
+  var fmtDateTime = new Intl.DateTimeFormat('tr-TR', {
+    timeZone: TZ, day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'
+  });
+  var fmtShortDayTime = new Intl.DateTimeFormat('tr-TR', {
+    timeZone: TZ, day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit'
+  });
+  var fmtTime = new Intl.DateTimeFormat('tr-TR', {
+    timeZone: TZ, hour: '2-digit', minute: '2-digit'
+  });
+  var fmtDay = new Intl.DateTimeFormat('tr-TR', {
+    timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit'
+  });
+  var fmtHour = new Intl.DateTimeFormat('tr-TR', {
+    timeZone: TZ, hour: '2-digit', hour12: false
+  });
+  var fmtNum = new Intl.NumberFormat('tr-TR');
+
+  function detectRepo() {
+    try {
+      if (location.hostname.endsWith('.github.io')) {
+        var owner = location.hostname.replace(/\.github\.io$/i, '');
+        var segs = location.pathname.split('/').filter(Boolean);
+        if (owner && segs.length > 0 && segs[0].toLowerCase() !== 'stats.html') {
+          return owner + '/' + segs[0];
+        }
+      }
+    } catch (e) {}
+    return DEFAULT_REPO;
+  }
+
+  function el(tag, props, text) {
+    var node = document.createElement(tag);
+    if (props) {
+      Object.keys(props).forEach(function (k) {
+        if (k === 'className') node.className = props[k];
+        else if (k === 'title') node.title = props[k];
+        else node.setAttribute(k, props[k]);
+      });
+    }
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  function clear(node) {
+    while (node.firstChild) node.removeChild(node.firstChild);
+  }
+
+  function kindLabel(k) {
+    if (k === 'setup') return 'Setup.exe';
+    if (k === 'nupkg') return '.nupkg';
+    return 'Meta';
+  }
+
+  function bucketVal(bucket, filter) {
+    if (!bucket) return 0;
+    var s = Number(bucket.setup || 0);
+    var n = Number(bucket.nupkg || 0);
+    var o = Number(bucket.other || 0);
+    if (filter === 'setup') return s;
+    if (filter === 'nupkg') return n;
+    if (filter === 'all') return s + n + o;
+    return s + n;
+  }
+
+  function matchKind(kind, filter) {
+    if (filter === 'all') return true;
+    if (filter === 'main') return kind === 'setup' || kind === 'nupkg';
+    return kind === filter;
+  }
+
+  function relAgo(iso) {
+    if (!iso) return '-';
+    var diff = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
+    if (diff < 1) return 'az önce';
+    if (diff < 60) return diff + ' dk önce';
+    var h = Math.floor(diff / 60);
+    if (h < 48) return h + ' saat önce';
+    return Math.floor(h / 24) + ' gün önce';
+  }
+
+  function fmtInterval(fromIso, toIso) {
+    var dTo = new Date(toIso);
+    if (!fromIso) return fmtShortDayTime.format(dTo);
+    var dFrom = new Date(fromIso);
+    if (fmtDay.format(dFrom) === fmtDay.format(dTo)) {
+      return fmtShortDayTime.format(dFrom) + ' – ' + fmtTime.format(dTo);
+    }
+    return fmtShortDayTime.format(dFrom) + ' – ' + fmtShortDayTime.format(dTo);
+  }
+
+  function utcHourKey(ms) {
+    return new Date(ms).toISOString().slice(0, 13);
+  }
+
+  function renderBars(chartEl, labelsEl, items) {
+    clear(chartEl);
+    clear(labelsEl);
+    var maxVal = 1;
+    items.forEach(function (it) { if (it.val > maxVal) maxVal = it.val; });
+
+    items.forEach(function (it, idx) {
+      var col = el('div', { className: 'bar-col', title: it.title });
+      var hPct = it.val > 0 ? Math.max(6, Math.round((it.val / maxVal) * 100)) : 2;
+      var bar = el('div', { className: 'bar' + (it.val > 0 ? ' has' : '') });
+      bar.style.height = hPct + '%';
+      col.appendChild(bar);
+      chartEl.appendChild(col);
+
+      var showLbl = (idx % 3 === 0) || (idx === items.length - 1);
+      labelsEl.appendChild(el('div', null, showLbl ? it.label : ''));
+    });
+  }
+
+  function render() {
+    if (!currentData) return;
+    var d = currentData;
+    var totals = d.totals || { all: 0, setup: 0, nupkg: 0, other: 0 };
+    var hourly = d.hourly || {};
+
+    var meta = document.getElementById('meta-bar');
+    clear(meta);
+    [
+      ['Depo', d.repo || DEFAULT_REPO],
+      ['Takip başlangıcı', d.started_at ? fmtDateTime.format(new Date(d.started_at)) : '-'],
+      ['Son kontrol', d.checked_at ? (fmtDateTime.format(new Date(d.checked_at)) + ' (' + relAgo(d.checked_at) + ')') : '-'],
+      ['Kayıtlı hareket', fmtNum.format((d.events || []).length)]
+    ].forEach(function (pair) {
+      var sp = el('span');
+      sp.appendChild(document.createTextNode(pair[0] + ': '));
+      sp.appendChild(el('b', null, pair[1]));
+      meta.appendChild(sp);
+    });
+
+    var nowMs = Date.now();
+    var hourMs = 3600000;
+    var baseHour = Math.floor(nowMs / hourMs) * hourMs;
+    var last24Sum = 0;
+    var last24Items = [];
+    for (var i = 23; i >= 0; i--) {
+      var ms = baseHour - i * hourMs;
+      var key = utcHourKey(ms);
+      var val = bucketVal(hourly[key], currentFilter);
+      last24Sum += val;
+      var hStr = String(Number(fmtHour.format(new Date(ms))) % 24).padStart(2, '0');
+      last24Items.push({
+        label: hStr,
+        val: val,
+        title: fmtShortDayTime.format(new Date(ms)) + ' — ' + fmtNum.format(val) + ' indirme'
+      });
+    }
+
+    var tod = new Array(24).fill(0);
+    Object.keys(hourly).forEach(function (k) {
+      var dt = new Date(k + ':00:00Z');
+      if (isNaN(dt.getTime())) return;
+      var h = Number(fmtHour.format(dt)) % 24;
+      tod[h] += bucketVal(hourly[k], currentFilter);
+    });
+    var todItems = tod.map(function (v, h) {
+      var hs = String(h).padStart(2, '0');
+      return {
+        label: hs,
+        val: v,
+        title: hs + ':00 – ' + hs + ':59 TSİ — toplam ' + fmtNum.format(v)
+      };
+    });
+
+    var cards = document.getElementById('cards');
+    clear(cards);
+    [
+      ['Setup.exe (Kurulum)', fmtNum.format(totals.setup || 0), 'Yeni kurulumlar'],
+      ['Paket (.nupkg)', fmtNum.format(totals.nupkg || 0), 'Delta ve full güncellemeler'],
+      ['Setup + .nupkg Toplam', fmtNum.format((totals.setup || 0) + (totals.nupkg || 0)), 'Meta hariç (meta: ' + fmtNum.format(totals.other || 0) + ')'],
+      ['Son 24 Saat', fmtNum.format(last24Sum), 'Aktif filtreye göre']
+    ].forEach(function (c) {
+      var card = el('div', { className: 'card' });
+      card.appendChild(el('div', { className: 'lbl' }, c[0]));
+      card.appendChild(el('div', { className: 'val' }, c[1]));
+      card.appendChild(el('div', { className: 'sub' }, c[2]));
+      cards.appendChild(card);
+    });
+
+    renderBars(document.getElementById('chart-24h'), document.getElementById('labels-24h'), last24Items);
+    renderBars(document.getElementById('chart-tod'), document.getElementById('labels-tod'), todItems);
+
+    var eventsWrap = document.getElementById('events-wrap');
+    clear(eventsWrap);
+    var evs = (d.events || []).filter(function (ev) {
+      return matchKind(ev.kind, currentFilter);
+    }).slice().reverse().slice(0, 100);
+
+    if (evs.length === 0) {
+      eventsWrap.appendChild(el('p', { className: 'hint', style: 'margin:0' },
+        'Bu filtrede henüz kaydedilmiş indirme artışı yok. İlk ölçümden sonraki kontrollerde yeni indirme olduğunda burada saat aralığıyla listelenecek.'));
+    } else {
+      var tbl = el('table');
+      var thead = el('thead');
+      var thr = el('tr');
+      ['Zaman Aralığı (TSİ)', 'Sürüm', 'Dosya', 'Tür', 'Artış', 'Toplam'].forEach(function (h, idx) {
+        thr.appendChild(el('th', { className: idx >= 4 ? 'num' : '' }, h));
+      });
+      thead.appendChild(thr);
+      tbl.appendChild(thead);
+
+      var tbody = el('tbody');
+      evs.forEach(function (ev) {
+        var tr = el('tr');
+        tr.appendChild(el('td', null, fmtInterval(ev.from_ts, ev.ts)));
+        tr.appendChild(el('td', null, ev.tag || '-'));
+        tr.appendChild(el('td', null, ev.asset || '-'));
+        var tdK = el('td');
+        tdK.appendChild(el('span', { className: 'badge ' + (ev.kind || 'other') }, kindLabel(ev.kind)));
+        tr.appendChild(tdK);
+        tr.appendChild(el('td', { className: 'num plus' }, '+' + fmtNum.format(ev.delta || 0)));
+        tr.appendChild(el('td', { className: 'num' }, fmtNum.format(ev.total || 0)));
+        tbody.appendChild(tr);
+      });
+      tbl.appendChild(tbody);
+      eventsWrap.appendChild(tbl);
+    }
+
+    var relWrap = document.getElementById('releases-wrap');
+    clear(relWrap);
+    var rels = d.releases || [];
+    if (rels.length === 0) {
+      relWrap.appendChild(el('p', { className: 'hint', style: 'margin:0' }, 'Release bulunamadı.'));
+      return;
+    }
+
+    rels.forEach(function (r, idx) {
+      var filteredAssets = (r.assets || []).filter(function (a) { return matchKind(a.kind, currentFilter); });
+      var sum = filteredAssets.reduce(function (acc, a) { return acc + Number(a.count || 0); }, 0);
+      if (filteredAssets.length === 0 && currentFilter !== 'all') return;
+
+      var det = el('details', { className: 'rel' });
+      if (idx === 0) det.open = true;
+
+      var sm = el('summary');
+      var left = el('span', null, r.tag + ' ');
+      if (r.published_at) {
+        left.appendChild(el('span', { className: 'rel-meta' }, '· ' + fmtDateTime.format(new Date(r.published_at))));
+      }
+      sm.appendChild(left);
+      sm.appendChild(el('span', { className: 'rel-meta' }, fmtNum.format(sum) + ' indirme'));
+      det.appendChild(sm);
+
+      var body = el('div', { className: 'rel-body' });
+      var rt = el('table');
+      var rtb = el('tbody');
+      filteredAssets.forEach(function (a) {
+        var tr = el('tr');
+        tr.appendChild(el('td', null, a.name));
+        var tk = el('td');
+        tk.appendChild(el('span', { className: 'badge ' + (a.kind || 'other') }, kindLabel(a.kind)));
+        tr.appendChild(tk);
+        tr.appendChild(el('td', { className: 'num' }, fmtNum.format(a.count || 0)));
+        rtb.appendChild(tr);
+      });
+      rt.appendChild(rtb);
+      body.appendChild(rt);
+      det.appendChild(body);
+      relWrap.appendChild(det);
+    });
+  }
+
+  async function loadData() {
+    var msg = document.getElementById('status-msg');
+    var content = document.getElementById('content');
+    var repo = detectRepo();
+    document.getElementById('repo-link').href = 'https://github.com/' + repo + '/releases';
+
+    msg.className = 'msg';
+    msg.textContent = 'Veri yükleniyor...';
+    msg.hidden = false;
+
+    var url = 'https://raw.githubusercontent.com/' + repo + '/stats-data/downloads.json?t=' + Date.now();
+    try {
+      var res = await fetch(url, { cache: 'no-store' });
+      if (res.status === 404) {
+        msg.className = 'msg';
+        msg.textContent = 'Henüz ilk ölçüm alınmadı. GitHub -> Actions -> "Indirme Takibi" -> "Run workflow" butonuna bir kez tıkla.';
+        content.hidden = true;
+        return;
+      }
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      currentData = await res.json();
+      msg.hidden = true;
+      content.hidden = false;
+      render();
+    } catch (e) {
+      msg.className = 'msg err';
+      msg.textContent = 'Veri alınamadı: ' + String(e);
+      content.hidden = true;
+    }
+  }
+
+  document.querySelectorAll('[data-filter]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      document.querySelectorAll('[data-filter]').forEach(function (b) { b.classList.remove('active'); });
+      btn.classList.add('active');
+      currentFilter = btn.getAttribute('data-filter') || 'main';
+      render();
+    });
+  });
+
+  document.getElementById('refresh-btn').addEventListener('click', loadData);
+  loadData();
+})();
+</script>
+</body>
+</html>

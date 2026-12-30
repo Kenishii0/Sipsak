@@ -1,0 +1,57 @@
+name: Indirme Takibi
+
+on:
+  schedule:
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: track-downloads
+  cancel-in-progress: false
+
+jobs:
+  track:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Depoyu al
+        uses: actions/checkout@v4
+
+      - name: Indirme sayilarini kaydet (stats-data dali)
+        shell: bash
+        env:
+          REPO: ${{ github.repository }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          DATA_DIR="$(mktemp -d)"
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          if git ls-remote --exit-code --heads origin stats-data >/dev/null 2>&1; then
+            git fetch --depth=1 origin +refs/heads/stats-data:refs/heads/stats-data
+            git worktree add "$DATA_DIR" stats-data
+          else
+            git worktree add --detach "$DATA_DIR"
+            (
+              cd "$DATA_DIR"
+              git checkout --orphan stats-data
+              git rm -rf . >/dev/null 2>&1 || true
+            )
+          fi
+
+          STATS_OUT="$DATA_DIR/downloads.json" \
+          python3 "$GITHUB_WORKSPACE/scripts/track_downloads.py"
+
+          cd "$DATA_DIR"
+          git add downloads.json
+          if git rev-parse --verify HEAD >/dev/null 2>&1; then
+            if git diff --cached --quiet; then
+              echo "Degisiklik yok, commit atlandi."
+              exit 0
+            fi
+          fi
+
+          git commit -m "Indirme sayaci ($(date -u +'%Y-%m-%d %H:%M UTC'))"
+          git push origin stats-data
