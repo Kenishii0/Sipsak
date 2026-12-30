@@ -1989,15 +1989,22 @@
           <span class="onb-st-badge" id="onb-st-badge-ext">Devam ediyor</span>
         </span>
       </button>
-      <button type="button" class="onb-st" id="onb-st-codec" onclick="onbGoStage('codec')">
-        <span class="onb-st-num" id="onb-st-num-codec">2</span>
+      <button type="button" class="onb-st" id="onb-st-folder" onclick="onbGoStage('folder')">
+        <span class="onb-st-num" id="onb-st-num-folder">2</span>
+        <span class="onb-st-meta">
+          <span class="onb-st-title" id="onb-st-title-folder">İndirme Klasörü</span>
+          <span class="onb-st-badge" id="onb-st-badge-folder">Sırada</span>
+        </span>
+      </button>
+      <button type="button" class="onb-st" id="onb-st-codec" onclick="if (window.sipsakClearExtIntercept) window.sipsakClearExtIntercept(); onbGoStage('codec')">
+        <span class="onb-st-num" id="onb-st-num-codec">3</span>
         <span class="onb-st-meta">
           <span class="onb-st-title" id="onb-st-title-codec">Kodek &amp; Oynatıcı</span>
           <span class="onb-st-badge" id="onb-st-badge-codec">Sırada</span>
         </span>
       </button>
-      <button type="button" class="onb-st" id="onb-st-done" onclick="onbGoStage('done')">
-        <span class="onb-st-num" id="onb-st-num-done">3</span>
+      <button type="button" class="onb-st" id="onb-st-done" onclick="if (window.sipsakClearExtIntercept) window.sipsakClearExtIntercept(); onbGoStage('done')">
+        <span class="onb-st-num" id="onb-st-num-done">4</span>
         <span class="onb-st-meta">
           <span class="onb-st-title" id="onb-st-title-done">Hazır</span>
           <span class="onb-st-badge" id="onb-st-badge-done">Son adım</span>
@@ -2032,19 +2039,6 @@
     <div>
       <div class="extw-section-lbl">1. Tarayıcını Seç (Yeşil nokta: kurulu)</div>
       <div id="extw-browsers" class="extw-browsers"></div>
-    </div>
-
-    <div id="onb-dl-box" class="sp-onb-box">
-      <div id="onb-dl-lbl" class="sp-onb-lbl">İndirilenler nereye kaydedilsin? (Varsayılan: Videolar)</div>
-      <div class="extw-path-row">
-        <input id="onb-dl-path" class="extw-path-input" type="text" readonly value="Yükleniyor..." />
-        <button type="button" class="extw-btn" id="onb-dl-pick-btn" onclick="window.sipsakPickDlDir(true)">Klasör Seç</button>
-        <button type="button" class="extw-btn" id="onb-dl-reset-btn" onclick="window.sipsakResetDlDir(true)">Varsayılan</button>
-      </div>
-      <label class="sp-check" style="margin-top:6px;">
-        <input type="checkbox" id="onb-org-type" onchange="window.sipsakSetOrgByType(this.checked)" />
-        <span id="onb-org-type-lbl">Türe göre alt klasörlere ayır (Videolar / Müzik / GIF)</span>
-      </label>
     </div>
 
     <div class="extw-step">
@@ -2092,6 +2086,25 @@
 
     </div>
 
+    <div id="onb-pane-folder" class="onb-pane">
+      <div class="sp-folder-card">
+        <div class="extw-step-title" id="onb-dl-lbl">İndirilenler nereye kaydedilsin? (Varsayılan: Videolar)</div>
+        <div class="extw-step-desc" id="onb-folder-desc">İndirdiğin video, müzik ve GIF dosyaları bu klasöre kaydedilir. Daha sonra Ayarlar → Klasörler bölümünden istediğin zaman değiştirebilirsin.</div>
+        <div class="extw-path-row" style="margin-top:10px;">
+          <input id="onb-dl-path" class="extw-path-input" type="text" readonly value="Yükleniyor..." />
+          <button type="button" class="extw-btn extw-btn-primary" id="onb-dl-pick-btn" onclick="window.sipsakPickDlDir('folder')">Klasör Seç</button>
+          <button type="button" class="extw-btn" id="onb-dl-open-btn" onclick="openDownloads()">Klasörü Aç</button>
+          <button type="button" class="extw-btn" id="onb-dl-reset-btn" onclick="window.sipsakResetDlDir('folder')">Varsayılan</button>
+        </div>
+        <label class="sp-check" style="margin-top:12px;">
+          <input type="checkbox" id="onb-org-type" onchange="window.sipsakSetOrgByType(this.checked)" />
+          <span id="onb-org-type-lbl">Türe göre alt klasörlere ayır (Videolar / Müzik / GIF)</span>
+        </label>
+        <div id="onb-folder-preview" class="sp-folder-preview"></div>
+        <div id="onb-folder-msg" class="extw-msg" style="margin-top:8px;"></div>
+      </div>
+    </div>
+
     <div id="onb-pane-codec" class="onb-pane">
       <div id="onb-codec-body">
         <div class="onb-hero">
@@ -2119,8 +2132,12 @@
           <button type="button" class="extw-btn" id="onb-ext-skip-btn" onclick="onbCompleteExt(false)">Atla →</button>
           <button type="button" class="extw-btn extw-btn-ok" id="onb-ext-done-btn" onclick="onbCompleteExt(true)">Eklentiyi Kurdum — Bitti →</button>
         </div>
+        <div id="onb-foot-folder" class="onb-foot-group">
+          <button type="button" class="extw-btn" id="onb-folder-back-btn" onclick="onbGoStage('ext')">← Geri</button>
+          <button type="button" class="extw-btn extw-btn-primary" id="onb-folder-next-btn" onclick="window.sipsakFolderNext()">Devam Et →</button>
+        </div>
         <div id="onb-foot-codec" class="onb-foot-group">
-          <button type="button" class="extw-btn" id="onb-codec-back-btn" onclick="onbGoStage('ext')">← Geri</button>
+          <button type="button" class="extw-btn" id="onb-codec-back-btn" onclick="onbGoStage('folder')">← Geri</button>
           <button type="button" class="extw-btn" id="onb-codec-recheck-btn" onclick="onbRunCodecCheck()">Tekrar Kontrol Et</button>
           <button type="button" class="extw-btn extw-btn-primary" id="onb-codec-next-btn" onclick="onbCompleteCodec()">Devam Et →</button>
         </div>
@@ -8260,10 +8277,53 @@ document.addEventListener('keydown', (e) => {
   .sp-onb-box { padding: 10px 12px; margin: 8px 0 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-alt); }
   .sp-onb-lbl { font-size: 12px; font-weight: 600; color: var(--text); margin-bottom: 6px; }
   .sp-safe-note { font-size: 11.5px; color: var(--muted); margin-top: 4px; line-height: 1.4; }
+  #onb-stepper.onb-stepper {
+    display: grid !important;
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    gap: 6px !important;
+  }
+  #onb-stepper .onb-st { min-width: 0 !important; padding: 8px 9px !important; }
+  #onb-stepper .onb-st-title { font-size: 11.5px !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  @media (max-width: 620px) {
+    #onb-stepper.onb-stepper { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  }
+  .sp-folder-card {
+    padding: 16px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--surface-alt);
+  }
+  .sp-folder-preview {
+    margin-top: 10px;
+    padding: 9px 11px;
+    border-radius: 6px;
+    border: 1px dashed var(--border);
+    font-size: 12px;
+    color: var(--muted);
+    word-break: break-word;
+    line-height: 1.45;
+  }
+  .sp-done-row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 6px 12px;
+    margin-top: 8px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--surface-alt);
+    font-size: 12.5px;
+  }
+  .sp-done-row b { color: var(--text); }
+  .sp-done-row span { color: var(--muted); word-break: break-word; }
 </style>
 <script id="sipsak-paths-script">
 (function () {
   var lastInfo = null;
+  var sipsakStage = 'ext';
+  var folderVisited = false;
+  var interceptExtNextUntil = 0;
 
   function isEn() {
     try {
@@ -8291,9 +8351,15 @@ document.addEventListener('keydown', (e) => {
   }
 
   function setMsg(text, kind, fromWizard) {
-    var el = document.getElementById(fromWizard ? 'extw-path-msg' : 'cfg-paths-msg');
+    var id = 'cfg-paths-msg';
+    if (fromWizard === 'folder' || (fromWizard === true && sipsakStage === 'folder')) {
+      id = 'onb-folder-msg';
+    } else if (fromWizard) {
+      id = 'extw-path-msg';
+    }
+    var el = document.getElementById(id);
     if (!el) return;
-    el.className = fromWizard ? ('extw-msg' + (kind === 'err' ? ' err' : '')) : ('status' + (kind ? ' ' + kind : ''));
+    el.className = (id === 'cfg-paths-msg') ? ('status' + (kind ? ' ' + kind : '')) : ('extw-msg' + (kind === 'err' ? ' err' : ''));
     el.textContent = text || '';
   }
 
@@ -8328,10 +8394,37 @@ document.addEventListener('keydown', (e) => {
       ? 'Stored safely inside hidden <b>AppData</b> by default; clearing Downloads will not break the extension. If you change this path, remove the old extension in your browser and load the new folder once.'
       : 'Varsayılan olarak gizli <b>AppData</b> alanında tutulur; İndirilenler\'i temizlemen eklentiyi bozmaz. Konumu değiştirirsen tarayıcıda eski eklentiyi kaldırıp yeni klasörden bir kez yeniden yükle.');
 
+    setT('onb-st-title-folder', en ? 'Download Folder' : 'İndirme Klasörü');
     setT('onb-dl-lbl', en ? 'Where should downloads be saved? (Default: Videos)' : 'İndirilenler nereye kaydedilsin? (Varsayılan: Videolar)');
+    setT('onb-folder-desc', en
+      ? 'Downloaded videos, music, and GIFs are saved here. You can change this anytime under Settings → Folders.'
+      : 'İndirdiğin video, müzik ve GIF dosyaları bu klasöre kaydedilir. Daha sonra Ayarlar → Klasörler bölümünden istediğin zaman değiştirebilirsin.');
     setT('onb-dl-pick-btn', en ? 'Choose Folder' : 'Klasör Seç');
+    setT('onb-dl-open-btn', en ? 'Open Folder' : 'Klasörü Aç');
     setT('onb-dl-reset-btn', en ? 'Default' : 'Varsayılan');
     setT('onb-org-type-lbl', en ? 'Sort into subfolders by type (Videos / Music / GIF)' : 'Türe göre alt klasörlere ayır (Videolar / Müzik / GIF)');
+    setT('onb-folder-back-btn', en ? '← Back' : '← Geri');
+    setT('onb-folder-next-btn', en ? 'Continue →' : 'Devam Et →');
+
+    var prev = document.getElementById('onb-folder-preview');
+    if (prev && lastInfo) {
+      var base = (lastInfo.download_dir || '').replace(/[\\/]+$/, '');
+      if (lastInfo.organize_by_type) {
+        prev.textContent = en
+          ? ('Subfolders: ' + base + '\\Videos · ' + base + '\\Music · ' + base + '\\GIF')
+          : ('Alt klasörler: ' + base + '\\Videolar · ' + base + '\\Müzik · ' + base + '\\GIF');
+      } else {
+        prev.textContent = (en ? 'All files save directly to: ' : 'Tüm dosyalar doğrudan buraya kaydedilir: ') + (lastInfo.download_dir || '');
+      }
+    }
+
+    if (sipsakStage === 'folder') {
+      setT('extw-title', en ? 'Download Folder' : 'İndirme Klasörü');
+      setT('extw-sub', en
+        ? 'Step 2/4: Choose where downloaded videos, music, and GIFs will be saved.'
+        : 'Aşama 2/4: İndirilen video, müzik ve GIF dosyalarının kaydedileceği klasörü seç.');
+    }
+    syncStepper4(sipsakStage);
     setT('extw-change-ext-btn', en ? 'Change Location' : 'Konumu Değiştir');
     setT('extw-reset-ext-btn', en ? 'Default' : 'Varsayılan');
     setT('extw-safe-note', en
@@ -8509,11 +8602,180 @@ document.addEventListener('keydown', (e) => {
     };
   }
 
+  function restoreBanner() {
+    var bn = document.getElementById('onb-banner');
+    if (bn && bn.hasAttribute('data-sp-hid')) {
+      bn.style.display = bn.getAttribute('data-sp-prev') || '';
+      bn.removeAttribute('data-sp-hid');
+      bn.removeAttribute('data-sp-prev');
+    }
+  }
+
+  function setStepDigit(id, digit) {
+    var n = document.getElementById(id);
+    if (!n) return;
+    var txt = (n.textContent || '').trim();
+    if (!txt || /^[1-4]$/.test(txt)) n.textContent = digit;
+  }
+
+  function syncStepper4(stage) {
+    var en = isEn();
+    setStepDigit('onb-st-num-ext', '1');
+    setStepDigit('onb-st-num-codec', '3');
+    setStepDigit('onb-st-num-done', '4');
+
+    var stF = document.getElementById('onb-st-folder');
+    var numF = document.getElementById('onb-st-num-folder');
+    var bdgF = document.getElementById('onb-st-badge-folder');
+    if (stF) {
+      stF.classList.toggle('is-active', stage === 'folder');
+      stF.classList.toggle('is-done', stage !== 'folder' && folderVisited);
+    }
+    if (numF) numF.textContent = (stage !== 'folder' && folderVisited) ? '✓' : '2';
+    if (bdgF) {
+      if (stage === 'folder') bdgF.textContent = en ? 'In progress' : 'Devam ediyor';
+      else if (folderVisited) bdgF.textContent = en ? 'Done' : 'Tamam';
+      else bdgF.textContent = en ? 'Pending' : 'Sırada';
+    }
+
+    var sub = document.getElementById('extw-sub');
+    if (sub && stage !== 'folder' && stage !== 'lang') {
+      var targetNum = stage === 'ext' ? '1/4' : (stage === 'codec' ? '3/4' : '4/4');
+      if (/\b[1-3]\s*\/\s*3\b/.test(sub.textContent || '')) {
+        sub.textContent = sub.textContent.replace(/\b[1-3]\s*\/\s*3\b/, targetNum);
+      }
+    }
+  }
+
+  function appendDoneFolderRow() {
+    var body = document.getElementById('onb-done-body');
+    if (!body || !lastInfo) return;
+    var en = isEn();
+    var row = document.getElementById('onb-done-folder-row');
+    if (!row) {
+      row = document.createElement('div');
+      row.id = 'onb-done-folder-row';
+      row.className = 'sp-done-row';
+      body.appendChild(row);
+    }
+    while (row.firstChild) row.removeChild(row.firstChild);
+    var lbl = document.createElement('b');
+    lbl.textContent = en ? 'Download Folder' : 'İndirme Klasörü';
+    var val = document.createElement('span');
+    var suffix = lastInfo.organize_by_type
+      ? (en ? ' (sorted: Videos / Music / GIF)' : ' (türe göre: Videolar / Müzik / GIF)')
+      : '';
+    val.textContent = (lastInfo.download_dir || '') + suffix;
+    row.appendChild(lbl);
+    row.appendChild(val);
+  }
+
+  function enterFolderStage() {
+    sipsakStage = 'folder';
+    try {
+      if (typeof onbState !== 'undefined' && onbState) onbState.stage = 'folder';
+    } catch (e) {}
+
+    var bd = document.getElementById('extw-backdrop');
+    var card = bd ? bd.querySelector('.extw-card') : null;
+    if (card) {
+      card.classList.remove('onb-lang-mode');
+      card.style.height = '';
+      card.style.opacity = '';
+      card.style.transform = '';
+    }
+
+    var bn = document.getElementById('onb-banner');
+    if (bn && !bn.hasAttribute('data-sp-hid')) {
+      bn.setAttribute('data-sp-prev', bn.style.display || '');
+      bn.setAttribute('data-sp-hid', '1');
+      bn.style.display = 'none';
+    }
+
+    document.querySelectorAll('#extw-backdrop .onb-pane').forEach(function (el) {
+      el.classList.remove('onb-active');
+    });
+    var pane = document.getElementById('onb-pane-folder');
+    if (pane) pane.classList.add('onb-active');
+
+    document.querySelectorAll('#extw-backdrop .onb-foot-group').forEach(function (el) {
+      el.classList.remove('onb-active');
+    });
+    var foot = document.getElementById('onb-foot-folder');
+    if (foot) foot.classList.add('onb-active');
+
+    ['onb-st-ext', 'onb-st-codec', 'onb-st-done'].forEach(function (id) {
+      var b = document.getElementById(id);
+      if (b) b.classList.remove('is-active');
+    });
+
+    applyTexts();
+    refreshStoragePaths();
+  }
+
+  window.sipsakClearExtIntercept = function () {
+    interceptExtNextUntil = 0;
+  };
+
+  window.sipsakFolderNext = function () {
+    folderVisited = true;
+    interceptExtNextUntil = 0;
+    if (typeof window.onbGoStage === 'function') window.onbGoStage('codec');
+  };
+
+  var origGoStage = window.onbGoStage;
+  if (typeof origGoStage === 'function') {
+    window.onbGoStage = function (stage) {
+      if (stage === 'folder') {
+        enterFolderStage();
+        return;
+      }
+      if (stage === 'codec' && interceptExtNextUntil > Date.now()) {
+        interceptExtNextUntil = 0;
+        enterFolderStage();
+        return;
+      }
+      restoreBanner();
+      var pF = document.getElementById('onb-pane-folder');
+      var fF = document.getElementById('onb-foot-folder');
+      if (pF) pF.classList.remove('onb-active');
+      if (fF) fF.classList.remove('onb-active');
+      sipsakStage = stage;
+      var ret = origGoStage.apply(this, arguments);
+      syncStepper4(stage);
+      if (stage === 'done') appendDoneFolderRow();
+      requestAnimationFrame(function () {
+        if (sipsakStage !== stage) return;
+        syncStepper4(stage);
+        if (stage === 'done') appendDoneFolderRow();
+      });
+      setTimeout(function () {
+        if (sipsakStage !== stage) return;
+        syncStepper4(stage);
+        if (stage === 'done') appendDoneFolderRow();
+      }, 220);
+      return ret;
+    };
+  }
+
+  var origCompleteExt = window.onbCompleteExt;
+  if (typeof origCompleteExt === 'function') {
+    window.onbCompleteExt = function () {
+      interceptExtNextUntil = Date.now() + 900;
+      return origCompleteExt.apply(this, arguments);
+    };
+  }
+
   var origWiz = window.openExtWizard;
   if (typeof origWiz === 'function') {
     window.openExtWizard = async function () {
+      interceptExtNextUntil = 0;
+      restoreBanner();
       var ret = await origWiz.apply(this, arguments);
-      setTimeout(refreshStoragePaths, 60);
+      setTimeout(function () {
+        refreshStoragePaths();
+        syncStepper4(sipsakStage);
+      }, 60);
       return ret;
     };
   }
