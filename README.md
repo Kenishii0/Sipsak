@@ -110,7 +110,7 @@ Kurulum dosyası henüz ücretli kod imzalama sertifikasıyla imzalanmadığı i
 Gereksinimler: **Rust**, **Node.js / Tauri CLI** ve `resources/bin/` altında `yt-dlp.exe`, `ffmpeg.exe`, `ffprobe.exe`.
 
 ```powershell
-git clone [https://github.com/Kenishii0/Sipsak.git](https://github.com/Kenishii0/Sipsak.git)
+git clone [https://github.com/Kenishii0/Sipsak.git](https://github.com/YagliAyran/Sipsak.git)
 cd Sipsak
 
 # Geliştirme modunda çalıştır
