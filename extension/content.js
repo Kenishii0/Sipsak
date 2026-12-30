@@ -1292,7 +1292,7 @@
           e.preventDefault();
           e.stopPropagation();
           normalizeMbInput();
-          handleVideoPresetClick(p);
+          triggerDownload(p);
         });
 
         cmpBtn.addEventListener("click", (e) => {

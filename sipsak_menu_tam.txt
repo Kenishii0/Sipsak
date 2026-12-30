@@ -1,0 +1,587 @@
+﻿=== GIT LOG ===
+42c9ce4 Release v1.12.52
+54aa26c chore: clean up extension site list and untrack backup folder
+db55875 Release v1.12.47
+8e82467 Release v1.12.43
+dacc6f3 Release v1.12.39
+e9629b2 Release v1.12.35
+9460c99 Release v1.12.34
+cec0bca Release v1.12.33
+19798ab Release v1.12.31
+bd51541 Release v1.12.30
+
+=== MENU / STEP2 CSS ===
+
+=== CONTENT.JS L850-L1375 ===
+ 850:         if (changes.bdv_custom_offsets) {
+ 851:           customOffsets = changes.bdv_custom_offsets.newValue || {};
+ 852:           clearInjectedNonYt();
+ 853:           scheduleScan();
+ 854:         }
+ 855:       }
+ 856:     });
+ 857:     chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+ 858:       if (!msg?.type) return false;
+ 859:       if (msg.type === "BDV_SET_DRAG_MODE") {
+ 860:         dragMode = Boolean(msg.enabled);
+ 861:         document.documentElement.classList.toggle("bdv-drag-mode", dragMode);
+ 862:         showToast(
+ 863:           dragMode
+ 864:             ? t("Elle konumland\u0131rma a\u00e7\u0131k: \u0130ndir butonunu s\u00fcr\u00fckleyip b\u0131rak.", "Manual positioning on: drag and drop the Download button.")
+ 865:             : t("Elle konumland\u0131rma kapat\u0131ld\u0131.", "Manual positioning turned off.")
+ 866:         );
+ 867:         sendResponse({ ok: true });
+ 868:         return true;
+ 869:       }
+ 870:       if (msg.type === "BDV_RESET_SITE_POS") {
+ 871:         const key = msg.siteKey || getSiteKey();
+ 872:         delete customOffsets[key];
+ 873:         sitePositions[key] = "auto";
+ 874:         chrome.storage.sync.set({ bdv_site_positions: sitePositions, bdv_custom_offsets: customOffsets });
+ 875:         clearInjectedNonYt();
+ 876:         scheduleScan();
+ 877:         sendResponse({ ok: true });
+ 878:         return true;
+ 879:       }
+ 880:       if (msg.type === "BDV_GET_SITE_KEY") {
+ 881:         sendResponse({ siteKey: getSiteKey() });
+ 882:         return true;
+ 883:       }
+ 884:       return false;
+ 885:     });
+ 886:   } catch {
+ 887:     btnCfgLoaded = true;
+ 888:   }
+ 889: 
+ 890:   function detectSiteClass() {
+ 891:     const h = location.hostname;
+ 892:     if (h.includes("youtube.com")) return "bdv-site-youtube";
+ 893:     if (h.includes("x.com") || h.includes("twitter.com")) return "bdv-site-x";
+ 894:     if (h.includes("instagram.com")) return "bdv-site-instagram";
+ 895:     if (h.includes("tiktok.com")) return "bdv-site-tiktok";
+ 896:     if (h.includes("reddit.com")) return "bdv-site-reddit";
+ 897:     return "bdv-site-generic";
+ 898:   }
+ 899: 
+ 900:   function isLightPage() {
+ 901:     const h = location.hostname;
+ 902:     if (h.includes("youtube.com")) return !document.documentElement.hasAttribute("dark");
+ 903:     try {
+ 904:       const bg = getComputedStyle(document.body).backgroundColor;
+ 905:       const m = bg.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
+ 906:       if (m && bg !== "rgba(0, 0, 0, 0)") return (0.2126 * +m[1] + 0.7152 * +m[2] + 0.0722 * +m[3]) > 175;
+ 907:     } catch {}
+ 908:     return false;
+ 909:   }
+ 910: 
+ 911:   function applyThemeClasses(wrap) {
+ 912:     wrap.classList.add(detectSiteClass());
+ 913:     wrap.classList.toggle("bdv-light", isLightPage());
+ 914:     applyCustomStyle(wrap);
+ 915:   }
+ 916: 
+ 917:   function ensureYouTubeStyle() {
+ 918:     if (!location.hostname.includes("youtube.com")) return;
+ 919:     if (document.getElementById("bdv-yt-style")) return;
+ 920:     const st = document.createElement("style");
+ 921:     st.id = "bdv-yt-style";
+ 922:     st.textContent = `
+ 923:       ytd-watch-metadata ytd-download-button-renderer,
+ 924:       ytd-watch-metadata #actions button[aria-label="İndir"]:not(.bdv-btn),
+ 925:       ytd-watch-metadata #actions button[aria-label="Download"]:not(.bdv-btn),
+ 926:       ytd-watch-metadata #actions button[aria-label="Videoyu indir"]:not(.bdv-btn),
+ 927:       ytd-watch-metadata #actions button[aria-label="Download video"]:not(.bdv-btn) {
+ 928:         display: none !important;
+ 929:       }
+ 930:       ytd-watch-metadata #actions-inner ytd-menu-renderer #top-level-buttons-computed {
+ 931:         display: flex !important;
+ 932:         align-items: center !important;
+ 933:         flex-wrap: nowrap !important;
+ 934:       }
+ 935:       .bdv-wrap.bdv-site-youtube.bdv-yt-main {
+ 936:         display: inline-flex !important;
+ 937:         align-items: center !important;
+ 938:         flex-shrink: 0 !important;
+ 939:         margin-left: 8px !important;
+ 940:         vertical-align: middle !important;
+ 941:       }
+ 942:       .bdv-wrap.bdv-site-youtube.bdv-yt-main .bdv-btn {
+ 943:         height: 40px !important;
+ 944:         min-height: 40px !important;
+ 945:         padding: 0 20px !important;
+ 946:         font-size: 14.5px !important;
+ 947:         font-weight: 700 !important;
+ 948:         border-radius: 999px !important;
+ 949:       }
+ 950:       .bdv-wrap.bdv-site-youtube.bdv-yt-main.bdv-sliding-enabled {
+ 951:         height: 40px !important;
+ 952:       }
+ 953:       .bdv-wrap.bdv-site-youtube.bdv-yt-main.bdv-sliding-enabled .bdv-btn {
+ 954:         height: 100% !important;
+ 955:         min-height: 0 !important;
+ 956:         padding: 0 18px !important;
+ 957:         border: none !important;
+ 958:         box-shadow: none !important;
+ 959:         background: transparent !important;
+ 960:         backdrop-filter: none !important;
+ 961:         -webkit-backdrop-filter: none !important;
+ 962:       }
+ 963:       .bdv-wrap.bdv-site-youtube.bdv-yt-main.bdv-sliding-enabled .bdv-btn:hover {
+ 964:         background: var(--bdv-bg-hover) !important;
+ 965:       }
+ 966:       .bdv-wrap.bdv-site-youtube.bdv-yt-main .bdv-content { gap: 8px !important; }
+ 967:       .bdv-wrap.bdv-site-youtube.bdv-yt-main .bdv-btn svg { width: 19px !important; height: 19px !important; }
+ 968:     `;
+ 969:     (document.head || document.documentElement).appendChild(st);
+ 970:   }
+ 971: 
+ 972:   function isNativeDownloadLabel(raw) {
+ 973:     const t = (raw || "").replace(/\s+/g, " ").trim().toLocaleLowerCase("tr-TR");
+ 974:     return (
+ 975:       t === "indir" || t === "download" || t === "videoyu indir" ||
+ 976:       t === "download video" || t === "indirildi" || t === "downloaded" || t === "çevrimdışı indir"
+ 977:     );
+ 978:   }
+ 979: 
+ 980:   function hideNativeYouTubeDownload() {
+ 981:     const actionsRoot = document.querySelector("ytd-watch-metadata #actions") || document.querySelector("ytd-watch-metadata");
+ 982:     if (!actionsRoot) return;
+ 983:     actionsRoot.querySelectorAll("ytd-download-button-renderer").forEach((el) => {
+ 984:       if (el.querySelector(".bdv-wrap")) return;
+ 985:       if (!el.dataset.bdvHiddenYt) {
+ 986:         el.dataset.bdvHiddenYt = "1";
+ 987:         el.dataset.bdvPrevDisplay = el.style.display || "";
+ 988:       }
+ 989:       el.style.setProperty("display", "none", "important");
+ 990:     });
+ 991:     actionsRoot.querySelectorAll("button").forEach((btn) => {
+ 992:       if (btn.classList.contains("bdv-btn") || btn.closest(".bdv-wrap")) return;
+ 993:       const aria = btn.getAttribute("aria-label") || "";
+ 994:       const txt = btn.textContent || "";
+ 995:       if (!isNativeDownloadLabel(aria) && !isNativeDownloadLabel(txt)) return;
+ 996:       const hostEl = btn.closest("ytd-download-button-renderer, yt-button-view-model, button-view-model, ytd-button-renderer") || btn;
+ 997:       if (hostEl.querySelector(".bdv-wrap")) return;
+ 998:       const target = (hostEl !== btn && hostEl.querySelectorAll("button").length > 1) ? btn : hostEl;
+ 999:       if (!target.dataset.bdvHiddenYt) {
+1000:         target.dataset.bdvHiddenYt = "1";
+1001:         target.dataset.bdvPrevDisplay = target.style.display || "";
+1002:       }
+1003:       target.style.setProperty("display", "none", "important");
+1004:     });
+1005:   }
+1006: 
+1007:   function showToast(text, kind = "info", ms = 3800) {
+1008:     let el = document.getElementById("bdv-toast");
+1009:     if (!el) { el = document.createElement("div"); el.id = "bdv-toast"; document.body.appendChild(el); }
+1010:     el.className = `bdv-toast ${kind}`;
+1011:     el.textContent = text;
+1012:     el.style.display = "block";
+1013:     clearTimeout(toastTimer);
+1014:     toastTimer = setTimeout(() => { el.style.display = "none"; }, ms);
+1015:   }
+1016: 
+1017:   const CMP_OPTIONS = [
+1018:     { value: "crf23", label: "Hafif (CRF 23)", badge: "CRF 23" },
+1019:     { value: "crf28", label: "Orta (CRF 28)", badge: "CRF 28" },
+1020:     { value: "crf32", label: "Güçlü (CRF 32)", badge: "CRF 32" },
+1021:     { value: "target_mb", label: "Hedef boyut (MB)", badge: "MB" },
+1022:   ];
+1023: 
+1024:   let cmpCfg = {};
+1025:   try {
+1026:     chrome.storage.local.get(["bdv_cmp_cfg"], (r) => {
+1027:       if (r && r.bdv_cmp_cfg && typeof r.bdv_cmp_cfg === "object") {
+1028:         cmpCfg = r.bdv_cmp_cfg;
+1029:       }
+1030:     });
+1031:     chrome.storage.onChanged.addListener((changes, area) => {
+1032:       if (area === "local" && changes.bdv_cmp_cfg) {
+1033:         const nv = changes.bdv_cmp_cfg.newValue;
+1034:         cmpCfg = (nv && typeof nv === "object") ? nv : {};
+1035:         applyButtonStyleToAll();
+1036:       }
+1037:     });
+1038:   } catch {}
+1039: 
+1040:   function getPresetCmp(presetId) {
+1041:     const raw = (cmpCfg && typeof cmpCfg === "object") ? cmpCfg[presetId] : null;
+1042:     const enabled = Boolean(raw && raw.enabled);
+1043:     const allowed = new Set(["crf23", "crf28", "crf32", "target_mb"]);
+1044:     const preset = (raw && allowed.has(raw.preset)) ? raw.preset : "crf28";
+1045:     const mbNum = Math.round(Number(raw && raw.target_mb));
+1046:     const target_mb = (Number.isFinite(mbNum) && mbNum >= 2) ? Math.min(10240, mbNum) : 50;
+1047:     return { enabled, preset, target_mb };
+1048:   }
+1049: 
+1050:   function setPresetCmp(presetId, nextState) {
+1051:     const prev = getPresetCmp(presetId);
+1052:     const merged = {
+1053:       enabled: nextState.enabled !== undefined ? Boolean(nextState.enabled) : prev.enabled,
+1054:       preset: nextState.preset !== undefined ? nextState.preset : prev.preset,
+1055:       target_mb: nextState.target_mb !== undefined ? nextState.target_mb : prev.target_mb,
+1056:     };
+1057:     const mbNum = Math.round(Number(merged.target_mb));
+1058:     merged.target_mb = (Number.isFinite(mbNum) && mbNum >= 2) ? Math.min(10240, mbNum) : 50;
+1059:     cmpCfg = { ...cmpCfg, [presetId]: merged };
+1060:     try { chrome.storage.local.set({ bdv_cmp_cfg: cmpCfg }); } catch {}
+1061:     return merged;
+1062:   }
+1063: 
+1064:   function formatCmpBadge(cmp) {
+1065:     if (!cmp || !cmp.enabled) return "";
+1066:     if (cmp.preset === "target_mb") return `${cmp.target_mb} MB`;
+1067:     const found = CMP_OPTIONS.find((o) => o.value === cmp.preset);
+1068:     return found ? found.badge : "CRF 28";
+1069:   }
+1070: 
+1071:   function closeMenu() {
+1072:     if (sharedMenu) sharedMenu.classList.remove("open");
+1073:     menuStepToken++; if (sharedMenu) sharedMenu.classList.remove("bdv-step2"); if (menuAnchorWrap) { menuAnchorWrap.classList.remove("bdv-active"); menuAnchorWrap = null; }
+1074:   }
+1075: 
+1076:   function stopBubble(e) {
+1077:     e.stopPropagation();
+1078:   }
+1079: 
+1080:   function openMenuFor(wrap, btn, getUrl, startDownloadFn, isGif = false) {
+1081:     if (sharedMenu && sharedMenu.classList.contains("open") && menuAnchorWrap === wrap) { closeMenu(); return; }
+1082:     if (!sharedMenu) {
+1083:       sharedMenu = document.createElement("div");
+1084:       sharedMenu.className = "bdv-menu";
+1085:       ["pointerdown", "mousedown", "pointerup", "mouseup", "click"].forEach((ev) => {
+1086:         sharedMenu.addEventListener(ev, stopBubble);
+1087:       });
+1088:       document.body.appendChild(sharedMenu);
+1089:     }
+1090:     menuStepToken++;
+1091:     sharedMenu.classList.remove("bdv-step2");
+1092:     sharedMenu.innerHTML = "";
+1093:     const head = document.createElement("div");
+1094:     head.className = "bdv-menu-head";
+1095:     head.innerHTML = isGif
+1096:       ? `<span>\u015eip\u015fak</span><span>${t("GIF Se\u00e7", "Select GIF")}</span>`
+1097:       : `<span>\u015eip\u015fak</span><span>${t("Format Se\u00e7", "Select Format")}</span>`;
+1098:     sharedMenu.appendChild(head);
+1099:     if (!isGif && bdvSkipFmtStep) {
+1100:       const reopenBtn = document.createElement("button");
+1101:       reopenBtn.type = "button";
+1102:       reopenBtn.className = "bdv-fmt-reopen";
+1103:       reopenBtn.textContent = t(
+1104:         "\u00d6neri penceresi kapal\u0131 \u00b7 Tekrar a\u00e7",
+1105:         "Suggestion popup off \u00b7 Re-enable"
+1106:       );
+1107:       ["pointerdown", "mousedown"].forEach((ev) => reopenBtn.addEventListener(ev, stopBubble));
+1108:       reopenBtn.addEventListener("click", (e) => {
+1109:         e.preventDefault();
+1110:         e.stopPropagation();
+1111:         setBdvSkipFmtStep(false);
+1112:         reopenBtn.remove();
+1113:         positionMenu();
+1114:       });
+1115:       sharedMenu.appendChild(reopenBtn);
+1116:     }
+1117: 
+1118:     const positionMenu = () => {
+1119:       const r = btn.getBoundingClientRect();
+1120:       const mw = Math.max(262, sharedMenu.offsetWidth || 262);
+1121:       const mh = sharedMenu.offsetHeight || 320;
+1122:       const vw = window.innerWidth || 1280;
+1123:       const vh = window.innerHeight || 720;
+1124:       let left = r.right - mw;
+1125:       if (left < 10) left = Math.max(10, r.left);
+1126:       if (left + mw > vw - 10) left = vw - mw - 10;
+1127:       let top = r.bottom + 8;
+1128:       if (top + mh > vh - 10) top = Math.max(10, r.top - mh - 8);
+1129:       sharedMenu.style.left = `${Math.round(left)}px`;
+1130:       sharedMenu.style.top = `${Math.round(top)}px`;
+1131:     };
+1132: 
+1133:     const triggerDownload = (p) => {
+1134:       activePresetId = p.id;
+1135:       try { chrome.storage.local.set({ bdv_preset: p.id }); } catch {}
+1136:       closeMenu();
+1137:       const targetUrl = getUrl();
+1138:       if (!targetUrl || !/^https?:\/\//i.test(targetUrl)) {
+1139:         showToast(t("Medya linki bulunamad\u0131.", "Media link not found."), "err");
+1140:         console.warn("[BDV] Geçersiz medya URL:", targetUrl);
+1141:         return;
+1142:       }
+1143:       startDownloadFn(targetUrl, p);
+1144:     };
+1145: 
+1146:     const closeOtherPanels = (keepPanel) => {
+1147:       sharedMenu.querySelectorAll(".bdv-cmp-panel").forEach((el) => {
+1148:         if (el !== keepPanel) el.style.display = "none";
+1149:       });
+1150:       sharedMenu.querySelectorAll(".bdv-menu-row.cmp-open").forEach((el) => {
+1151:         el.classList.remove("cmp-open");
+1152:       });
+1153:     };
+1154: 
+1155:     const list = isGif ? GIF_PRESETS : PRESETS;
+1156:     let lastGroup = "";
+1157:     list.forEach((p) => {
+1158:       if (p.group !== lastGroup) {
+1159:         if (lastGroup) {
+1160:           const sep = document.createElement("div");
+1161:           sep.style.cssText = "height:1px;background:rgba(255,255,255,0.12);margin:4px 6px;";
+1162:           sharedMenu.appendChild(sep);
+1163:         }
+1164:         const gLabel = document.createElement("div");
+1165:         gLabel.textContent = getPresetGroup(p);
+1166:         gLabel.style.cssText = "font-size:10px;font-weight:700;opacity:0.65;padding:4px 10px 2px;letter-spacing:0.04em;text-transform:uppercase;pointer-events:none;user-select:none;";
+1167:         sharedMenu.appendChild(gLabel);
+1168:         lastGroup = p.group;
+1169:       }
+1170: 
+1171:       if (p.format === "video") {
+1172:         const row = document.createElement("div");
+1173:         row.className = "bdv-menu-row";
+1174:         if (p.id === activePresetId) row.classList.add("selected");
+1175: 
+1176:         const item = document.createElement("button");
+1177:         item.type = "button";
+1178:         item.className = "bdv-menu-item";
+1179:         if (p.id === activePresetId) item.classList.add("selected");
+1180: 
+1181:         const lbl = document.createElement("span");
+1182:         lbl.className = "bdv-menu-lbl";
+1183:         lbl.textContent = getPresetLabel(p);
+1184: 
+1185:         const badge = document.createElement("span");
+1186:         badge.className = "bdv-cmp-badge";
+1187: 
+1188:         item.appendChild(lbl);
+1189:         item.appendChild(badge);
+1190: 
+1191:         const cmpBtn = document.createElement("button");
+1192:         cmpBtn.type = "button";
+1193:         cmpBtn.className = "bdv-cmp-trigger";
+1194:         cmpBtn.setAttribute("aria-label", "Sıkıştırma ayarları");
+1195:         cmpBtn.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="7" x2="10" y2="7"></line><line x1="14" y1="7" x2="20" y2="7"></line><circle cx="12" cy="7" r="2"></circle><line x1="4" y1="17" x2="7" y2="17"></line><line x1="11" y1="17" x2="20" y2="17"></line><circle cx="9" cy="17" r="2"></circle></svg>`;
+1196: 
+1197:         const panel = document.createElement("div");
+1198:         panel.className = "bdv-cmp-panel";
+1199:         panel.style.display = "none";
+1200:         ["pointerdown", "mousedown", "pointerup", "mouseup", "click", "keydown", "keyup", "keypress", "input", "change"].forEach((ev) => {
+1201:           panel.addEventListener(ev, stopBubble);
+1202:         });
+1203: 
+1204:         const tgRow = document.createElement("label");
+1205:         tgRow.className = "bdv-cmp-toggle-row";
+1206:         const tgTxt = document.createElement("span");
+1207:         tgTxt.textContent = "Sıkıştır (H.264)";
+1208:         const sw = document.createElement("span");
+1209:         sw.className = "bdv-cmp-sw";
+1210:         const cb = document.createElement("input");
+1211:         cb.type = "checkbox";
+1212:         const swTrack = document.createElement("span");
+1213:         swTrack.className = "bdv-cmp-track";
+1214:         sw.appendChild(cb);
+1215:         sw.appendChild(swTrack);
+1216:         tgRow.appendChild(tgTxt);
+1217:         tgRow.appendChild(sw);
+1218: 
+1219:         const opts = document.createElement("div");
+1220:         opts.className = "bdv-cmp-opts";
+1221: 
+1222:         const sel = document.createElement("select");
+1223:         sel.className = "bdv-cmp-select";
+1224:         CMP_OPTIONS.forEach((o) => {
+1225:           const opt = document.createElement("option");
+1226:           opt.value = o.value;
+1227:           opt.textContent = getCmpLabel(o);
+1228:           sel.appendChild(opt);
+1229:         });
+1230: 
+1231:         const mbWrap = document.createElement("div");
+1232:         mbWrap.className = "bdv-cmp-mb";
+1233:         const mbLbl = document.createElement("span");
+1234:         mbLbl.textContent = t("Hedef:", "Target:");
+1235:         const mbInput = document.createElement("input");
+1236:         mbInput.type = "number";
+1237:         mbInput.min = "2";
+1238:         mbInput.max = "10240";
+1239:         mbInput.step = "1";
+1240:         mbInput.inputMode = "numeric";
+1241:         const mbUnit = document.createElement("span");
+1242:         mbUnit.textContent = "MB";
+1243:         mbWrap.appendChild(mbLbl);
+1244:         mbWrap.appendChild(mbInput);
+1245:         mbWrap.appendChild(mbUnit);
+1246: 
+1247:         opts.appendChild(sel);
+1248:         opts.appendChild(mbWrap);
+1249: 
+1250:         const dlBtn = document.createElement("button");
+1251:         dlBtn.type = "button";
+1252:         dlBtn.className = "bdv-cmp-dl";
+1253: 
+1254:         panel.appendChild(tgRow);
+1255:         panel.appendChild(opts);
+1256:         panel.appendChild(dlBtn);
+1257: 
+1258:         const syncUi = () => {
+1259:           const st = getPresetCmp(p.id);
+1260:           row.classList.toggle("has-cmp", st.enabled);
+1261:           badge.textContent = formatCmpBadge(st);
+1262:           badge.style.display = st.enabled ? "inline-flex" : "none";
+1263:           cmpBtn.title = st.enabled
+1264:             ? t("S\u0131k\u0131\u015ft\u0131rma a\u00e7\u0131k \u2014 d\u00fczenlemek i\u00e7in t\u0131kla", "Compression on \u2014 click to edit")
+1265:             : t("S\u0131k\u0131\u015ft\u0131rma a\u00e7 / kapat", "Toggle compression");
+1266:           cb.checked = st.enabled;
+1267:           sel.value = st.preset;
+1268:           if (document.activeElement !== mbInput) {
+1269:             mbInput.value = String(st.target_mb);
+1270:           }
+1271:           opts.style.display = st.enabled ? "flex" : "none";
+1272:           mbWrap.style.display = (st.enabled && st.preset === "target_mb") ? "flex" : "none";
+1273:           dlBtn.textContent = st.enabled
+1274:             ? t("S\u0131k\u0131\u015ft\u0131rarak \u0130ndir", "Compress & Download")
+1275:             : t("Orijinal \u0130ndir", "Download Original");
+1276:         };
+1277:         syncUi();
+1278: 
+1279:         ["pointerdown", "mousedown"].forEach((ev) => {
+1280:           item.addEventListener(ev, stopBubble);
+1281:           cmpBtn.addEventListener(ev, stopBubble);
+1282:         });
+1283: 
+1284:         const normalizeMbInput = () => {
+1285:           const v = Math.round(Number(mbInput.value));
+1286:           const st = setPresetCmp(p.id, { target_mb: (Number.isFinite(v) && v >= 2) ? Math.min(10240, v) : getPresetCmp(p.id).target_mb });
+1287:           mbInput.value = String(st.target_mb);
+1288:           syncUi();
+1289:         };
+1290: 
+1291:         item.addEventListener("click", (e) => {
+1292:           e.preventDefault();
+1293:           e.stopPropagation();
+1294:           normalizeMbInput();
+1295:           handleVideoPresetClick(p);
+1296:         });
+1297: 
+1298:         cmpBtn.addEventListener("click", (e) => {
+1299:           e.preventDefault();
+1300:           e.stopPropagation();
+1301:           const willOpen = panel.style.display === "none";
+1302:           closeOtherPanels(willOpen ? panel : null);
+1303:           panel.style.display = willOpen ? "flex" : "none";
+1304:           row.classList.toggle("cmp-open", willOpen);
+1305:           syncUi();
+1306:           positionMenu();
+1307:         });
+1308: 
+1309:         cb.addEventListener("change", () => {
+1310:           setPresetCmp(p.id, { enabled: cb.checked });
+1311:           syncUi();
+1312:           positionMenu();
+1313:         });
+1314: 
+1315:         sel.addEventListener("change", () => {
+1316:           setPresetCmp(p.id, { preset: sel.value });
+1317:           syncUi();
+1318:           positionMenu();
+1319:         });
+1320: 
+1321:         mbInput.addEventListener("input", () => {
+1322:           const v = Math.round(Number(mbInput.value));
+1323:           if (Number.isFinite(v) && v >= 2) {
+1324:             setPresetCmp(p.id, { target_mb: Math.min(10240, v) });
+1325:             const st = getPresetCmp(p.id);
+1326:             badge.textContent = formatCmpBadge(st);
+1327:           }
+1328:         });
+1329: 
+1330:         mbInput.addEventListener("change", normalizeMbInput);
+1331:         mbInput.addEventListener("blur", normalizeMbInput);
+1332: 
+1333:         dlBtn.addEventListener("click", (e) => {
+1334:           e.preventDefault();
+1335:           e.stopPropagation();
+1336:           normalizeMbInput();
+1337:           triggerDownload(p, getPresetCmp(p.id).enabled ? "transcode_h264" : "auto");
+1338:         });
+1339: 
+1340:         row.appendChild(item);
+1341:         row.appendChild(cmpBtn);
+1342:         sharedMenu.appendChild(row);
+1343:         sharedMenu.appendChild(panel);
+1344:       } else {
+1345:         const item = document.createElement("button");
+1346:         item.type = "button";
+1347:         item.textContent = getPresetLabel(p);
+1348:         if (p.id === activePresetId) item.classList.add("selected");
+1349:         ["pointerdown", "mousedown"].forEach((ev) => item.addEventListener(ev, stopBubble));
+1350:         item.addEventListener("click", (e) => {
+1351:           e.preventDefault();
+1352:           e.stopPropagation();
+1353:           triggerDownload(p);
+1354:         });
+1355:         sharedMenu.appendChild(item);
+1356:       }
+1357:     });
+1358: 
+1359:     menuAnchorWrap = wrap;
+1360:     menuOpenedAt = Date.now();
+1361:     menuOpenedScrollY = window.scrollY;
+1362:     wrap.classList.add("bdv-active");
+1363:     sharedMenu.classList.add("open");
+1364:     positionMenu();
+1365:   }
+1366: 
+1367:   document.addEventListener("click", (e) => {
+1368:     const path = e.composedPath ? e.composedPath() : [];
+1369:     const insideBdv = path.some(
+1370:       (n) => n?.classList?.contains?.("bdv-wrap") || n?.classList?.contains?.("bdv-menu")
+1371:     );
+1372:     if (!insideBdv) closeMenu();
+1373:   });
+1374: 
+1375:   function enableDragOnOverlay(wrap, anchor) {
+
+=== STOPBUBBLE & STEP2 REFS ===
+
+extension\content.js:172:  let bdvSkipFmtStep = false;
+extension\content.js:173:  let menuStepToken = 0;
+extension\content.js:179:      bdvSkipFmtStep = Boolean(r?.bdv_skip_fmt_ste
+p);
+extension\content.js:183:        bdvSkipFmtStep = Boolean(changes.bdv_skip_
+fmt_step.newValue);
+extension\content.js:188:  function setBdvSkipFmtStep(val) {
+extension\content.js:189:    bdvSkipFmtStep = Boolean(val);
+extension\content.js:191:      chrome.storage.local.set({ bdv_skip_fmt_step
+: bdvSkipFmtStep });
+extension\content.js:1073:    menuStepToken++; if (sharedMenu) sharedMenu.c
+lassList.remove("bdv-step2"); if (menuAnchorWrap) { menuAnchorWrap.classLis
+t.remove("bdv-active"); menuAnchorWrap = null; }
+extension\content.js:1076:  function stopBubble(e) {
+extension\content.js:1080:  function openMenuFor(wrap, btn, getUrl, startDo
+wnloadFn, isGif = false) {
+extension\content.js:1086:        sharedMenu.addEventListener(ev, stopBubbl
+e);
+extension\content.js:1090:    menuStepToken++;
+extension\content.js:1091:    sharedMenu.classList.remove("bdv-step2");
+extension\content.js:1099:    if (!isGif && bdvSkipFmtStep) {
+extension\content.js:1107:      ["pointerdown", "mousedown"].forEach((ev) =
+> reopenBtn.addEventListener(ev, stopBubble));
+extension\content.js:1111:        setBdvSkipFmtStep(false);
+extension\content.js:1201:          panel.addEventListener(ev, stopBubble);
+extension\content.js:1280:          item.addEventListener(ev, stopBubble);
+extension\content.js:1281:          cmpBtn.addEventListener(ev, stopBubble)
+;
+extension\content.js:1349:        ["pointerdown", "mousedown"].forEach((ev)
+ => item.addEventListener(ev, stopBubble));
+extension\content.js:1613:          chip.addEventListener(ev, (e) => { if (
+!dragMode) stopBubble(e); });
+extension\content.js:1906:      btn.addEventListener(ev, (e) => { if (!drag
+Mode) stopBubble(e); });
+extension\content.js:1913:      openMenuFor(wrap, btn, getUrl, startDownloa
+d, isGif);
+extension\content.js:2942:      btn.addEventListener(ev, (e) => stopBubble(
+e));
+extension\content.js:3286:      btn.addEventListener(ev, (e) => stopBubble(
+e));
+
+
+
