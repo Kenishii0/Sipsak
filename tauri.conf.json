@@ -1,24 +1,14 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Şipşak",
-  "version": "1.12.53",
+  "version": "1.12.55",
   "identifier": "com.ege.videoindirici",
   "build": {
     "frontendDist": "./ui"
   },
   "app": {
     "withGlobalTauri": true,
-    "windows": [
-      {
-        "title": "Şipşak",
-        "width": 1000,
-        "height": 700,
-        "minWidth": 860,
-        "minHeight": 560,
-        "resizable": true,
-        "center": true
-      }
-    ],
+    "windows": [],
     "security": {
       "csp": null
     }

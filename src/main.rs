@@ -19,7 +19,7 @@ use tauri::{AppHandle, Emitter, Manager, State, WindowEvent};
 
 
 const CREATE_NO_WINDOW: u32 = 0x08000000;
-const CURRENT_VERSION: &str = "1.12.53";
+const CURRENT_VERSION: &str = "1.12.55";
 const GITHUB_REPO: &str = "Kenishii0/Sipsak";
 const BRIDGE_ADDR: &str = "127.0.0.1:45820";
 const MAX_FINISHED_QUEUE_ITEMS: usize = 60;
@@ -666,11 +666,62 @@ fn apply_autostart_registry(enabled: bool, minimized: bool) -> Result<(), String
     Ok(())
 }
 
+struct BootTiming {
+    started: std::time::Instant,
+    shown: AtomicBool,
+}
+
+fn parse_hex_color_rgba(raw: &str) -> tauri::window::Color {
+    let s = raw.trim();
+    let hex = s.strip_prefix('#').unwrap_or(s);
+    if hex.len() == 6 && hex.bytes().all(|b| b.is_ascii_hexdigit()) {
+        let r = u8::from_str_radix(&hex[0..2], 16).unwrap_or(255);
+        let g = u8::from_str_radix(&hex[2..4], 16).unwrap_or(255);
+        let b = u8::from_str_radix(&hex[4..6], 16).unwrap_or(255);
+        return tauri::window::Color(r, g, b, 255);
+    }
+    tauri::window::Color(255, 255, 255, 255)
+}
+
 fn show_main_window(app: &AppHandle) {
+    if let Some(boot) = app.try_state::<BootTiming>() {
+        boot.shown.store(true, Ordering::SeqCst);
+    }
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.show();
         let _ = w.unminimize();
         let _ = w.set_focus();
+    }
+}
+
+#[tauri::command]
+fn show_boot_window(
+    app: AppHandle,
+    boot: State<'_, BootTiming>,
+    flag: State<'_, StartMinimizedFlag>,
+) {
+    if flag.0 {
+        return;
+    }
+    if !boot.shown.swap(true, Ordering::SeqCst) {
+        let ms = boot.started.elapsed().as_millis();
+        if let Some(w) = app.get_webview_window("main") {
+            let _ = w.show();
+            let _ = w.unminimize();
+            let _ = w.set_focus();
+        }
+        append_log("PERF", &format!("İlk pencere gösterildi: {} ms", ms));
+    }
+}
+
+#[tauri::command]
+fn log_boot_step(boot: State<'_, BootTiming>, label: String) {
+    let clean: String = label.trim().chars().take(160).collect();
+    if !clean.is_empty() {
+        append_log(
+            "PERF",
+            &format!("{} ({} ms)", clean, boot.started.elapsed().as_millis()),
+        );
     }
 }
 
@@ -7776,6 +7827,8 @@ fn main() {
         .set_auto_apply_on_startup(false)
         .run();
 
+    let boot_started = std::time::Instant::now();
+
     if std::env::var("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS").is_err() {
         std::env::set_var(
             "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS",
@@ -7788,7 +7841,10 @@ fn main() {
         inner: Mutex::new(QueueInner::new()),
         cvar: Condvar::new(),
     });
+    let t_settings = std::time::Instant::now();
     let initial_settings = load_app_settings();
+    let settings_ms = t_settings.elapsed().as_millis();
+    let boot_theme = normalize_theme_cfg(initial_settings.theme_cfg.clone());
     let initial_autostart = initial_settings.autostart;
     let initial_autostart_min = initial_settings.autostart_minimized;
     let start_minimized = std::env::args().any(|a| {
@@ -7812,18 +7868,73 @@ fn main() {
         .manage(app_settings)
         .manage(exit_flag)
         .manage(update_state)
+        .manage(BootTiming {
+            started: boot_started,
+            shown: AtomicBool::new(start_minimized),
+        })
         .manage(StartMinimizedFlag(start_minimized))
         .setup(move |app| {
             append_log("INFO", &format!("Şipşak v{} başlatıldı.", CURRENT_VERSION));
+
+            let boot_bg = parse_hex_color_rgba(&boot_theme.bg);
+            let boot_theme_json = serde_json::to_string(&boot_theme)
+                .unwrap_or_else(|_| "null".to_string());
+            let boot_init_script = format!(
+                "window.__SIPSAK_BOOT_THEME__ = {};\nwindow.__SIPSAK_START_IN_TRAY__ = {};\n(function(){{var t=window.__SIPSAK_BOOT_THEME__;if(t&&t.bg&&document.documentElement){{document.documentElement.style.background=t.bg;document.documentElement.style.setProperty('--bg',t.bg);}}}}());",
+                boot_theme_json,
+                if start_minimized { "true" } else { "false" }
+            );
+
+            let t_win = std::time::Instant::now();
+            let app_icon = app.default_window_icon().cloned();
+            let mut win_builder = tauri::WebviewWindowBuilder::new(
+                app,
+                "main",
+                tauri::WebviewUrl::App("index.html".into()),
+            )
+            .title("Şipşak")
+            .inner_size(1000.0, 700.0)
+            .min_inner_size(860.0, 560.0)
+            .resizable(true)
+            .center()
+            .visible(false)
+            .background_color(boot_bg)
+            .initialization_script(&boot_init_script);
+            if let Some(icon) = app_icon {
+                win_builder = win_builder.icon(icon)?;
+            }
+            let _main_win = win_builder.build()?;
+            let win_ms = t_win.elapsed().as_millis();
+
             start_queue_worker(app.handle().clone(), b_worker, q_worker);
             start_local_bridge(app.handle().clone(), b_bridge, q_bridge, s_bridge);
             start_auto_update_check(app.handle().clone(), u_setup);
 
             if initial_autostart {
-                if let Err(e) = apply_autostart_registry(true, initial_autostart_min) {
-                    append_log("WARN", &format!("Başlangıç kaydı yenilenemedi: {}", e));
-                }
+                let min_flag = initial_autostart_min;
+                std::thread::spawn(move || {
+                    let t_reg = std::time::Instant::now();
+                    if let Err(e) = apply_autostart_registry(true, min_flag) {
+                        append_log("WARN", &format!("Başlangıç kaydı yenilenemedi: {}", e));
+                    } else {
+                        append_log(
+                            "PERF",
+                            &format!("autostart registry kontrolü: {} ms", t_reg.elapsed().as_millis()),
+                        );
+                    }
+                });
             }
+
+            append_log(
+                "PERF",
+                &format!(
+                    "Açılış -> settings: {} ms | pencere oluşturma: {} ms | setup ara toplam: {} ms | tray_baslangic={}",
+                    settings_ms,
+                    win_ms,
+                    boot_started.elapsed().as_millis(),
+                    start_minimized
+                ),
+            );
 
             let show_i = MenuItem::with_id(app, "show", "Göster", true, None::<&str>)?;
             let hide_i = MenuItem::with_id(app, "hide", "Tepsiye Gizle", true, None::<&str>)?;
@@ -7871,11 +7982,32 @@ fn main() {
             tray_builder.build(app)?;
 
             if start_minimized {
-                if let Some(w) = app.get_webview_window("main") {
-                    let _ = w.hide();
-                }
                 append_log("INFO", "Uygulama başlangıçta sistem tepsisinde gizli başlatıldı.");
+            } else {
+                let app_fb = app.handle().clone();
+                std::thread::spawn(move || {
+                    std::thread::sleep(std::time::Duration::from_millis(1500));
+                    let should_show = app_fb
+                        .try_state::<BootTiming>()
+                        .map(|b| !b.shown.swap(true, Ordering::SeqCst))
+                        .unwrap_or(false);
+                    if should_show {
+                        if let Some(w) = app_fb.get_webview_window("main") {
+                            let _ = w.show();
+                            let _ = w.unminimize();
+                        }
+                        append_log(
+                            "PERF",
+                            "Açılış penceresi güvenlik zamanlayıcısı ile gösterildi (1500 ms).",
+                        );
+                    }
+                });
             }
+
+            append_log(
+                "PERF",
+                &format!("setup tamamlandı: {} ms", boot_started.elapsed().as_millis()),
+            );
 
             Ok(())
         })
@@ -7901,6 +8033,8 @@ fn main() {
             }
         })
         .invoke_handler(tauri::generate_handler![
+            show_boot_window,
+            log_boot_step,
             cancel_compress,
             get_hardware_profile,
             get_app_version,
