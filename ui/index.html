@@ -2066,6 +2066,10 @@
           <button type="button" id="extw-open-browser-btn" class="extw-btn extw-btn-primary" onclick="extwOpenBrowser()">Chrome'da Aç</button>
           <button type="button" class="extw-btn" onclick="extwCopyUrl()">Adresi Kopyala</button>
         </div>
+        <div id="extw-shot-url" class="sp-guide-shot sp-guide-shot-stack">
+          <img id="extw-shot-url-img" src="onb-ext-url.png" alt="chrome://extensions" loading="lazy" onerror="var w=this.closest('.sp-guide-shot');if(w){w.setAttribute('data-shot-missing','1');w.style.display='none';}" />
+          <span id="extw-shot-url-cap">Chrome örneği: adres çubuğuna bu adresi yazıp Enter'a bas.</span>
+        </div>
         <div id="extw-url-msg" class="extw-msg">Ana buton panodaki klasör yolunu silmez.</div>
       </div>
     </div>
@@ -2075,6 +2079,10 @@
       <div class="extw-step-body">
         <div class="extw-step-title" id="extw-step3-title">Geliştirici Modu'nu aç ve klasör yolunu yapıştır</div>
         <div id="extw-step3-desc" class="extw-step-desc"></div>
+        <div id="extw-shot-dev" class="sp-guide-shot">
+          <img id="extw-shot-dev-img" src="onb-ext-devmode.png" alt="Geliştirici modu" loading="lazy" onerror="var w=this.closest('.sp-guide-shot');if(w){w.setAttribute('data-shot-missing','1');w.style.display='none';}" />
+          <span id="extw-shot-dev-cap">Chrome örneği: sağ üstteki "Geliştirici modu" anahtarını aç.</span>
+        </div>
         <div class="extw-path-row">
           <button type="button" class="extw-btn" onclick="extwPreparePath(true, false)">Klasör Yolunu Tekrar Kopyala</button>
         </div>
@@ -8317,6 +8325,45 @@ document.addEventListener('keydown', (e) => {
   }
   .sp-done-row b { color: var(--text); }
   .sp-done-row span { color: var(--muted); word-break: break-word; }
+  .sp-guide-shot {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px 10px;
+    max-width: 100%;
+    box-sizing: border-box;
+    margin: 7px 0 6px;
+    padding: 6px 9px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--surface-alt);
+  }
+  .sp-guide-shot-stack {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 5px;
+  }
+  .sp-guide-shot img {
+    display: block;
+    width: auto;
+    height: auto;
+    max-width: 100%;
+    max-height: 82px;
+    border-radius: 5px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+  }
+  .sp-guide-shot-stack img {
+    max-height: 44px;
+  }
+  .sp-guide-shot span {
+    font-size: 11.5px;
+    line-height: 1.35;
+    color: var(--muted);
+    max-width: 280px;
+  }
+  .sp-guide-shot-stack span {
+    max-width: none;
+  }
 </style>
 <script id="sipsak-paths-script">
 (function () {
@@ -8324,6 +8371,11 @@ document.addEventListener('keydown', (e) => {
   var sipsakStage = 'ext';
   var folderVisited = false;
   var interceptExtNextUntil = 0;
+  var STAGE_ORDER = { lang: -1, ext: 0, folder: 1, codec: 2, done: 3 };
+  var activeCardAnim = null;
+  var activePaneAnim = null;
+  var activeFootAnim = null;
+  var cardCleanupTimer = null;
 
   function isEn() {
     try {
@@ -8425,6 +8477,7 @@ document.addEventListener('keydown', (e) => {
         : 'Aşama 2/4: İndirilen video, müzik ve GIF dosyalarının kaydedileceği klasörü seç.');
     }
     syncStepper4(sipsakStage);
+    syncGuideShots();
     setT('extw-change-ext-btn', en ? 'Change Location' : 'Konumu Değiştir');
     setT('extw-reset-ext-btn', en ? 'Default' : 'Varsayılan');
     setT('extw-safe-note', en
@@ -8670,17 +8723,83 @@ document.addEventListener('keydown', (e) => {
     row.appendChild(val);
   }
 
+  function prefersReduced() {
+    try {
+      return Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function clearFolderAnims() {
+    if (cardCleanupTimer) {
+      clearTimeout(cardCleanupTimer);
+      cardCleanupTimer = null;
+    }
+    if (activeCardAnim) {
+      try { activeCardAnim.cancel(); } catch (e) {}
+      activeCardAnim = null;
+    }
+    if (activePaneAnim) {
+      try { activePaneAnim.cancel(); } catch (e) {}
+      activePaneAnim = null;
+    }
+    if (activeFootAnim) {
+      try { activeFootAnim.cancel(); } catch (e) {}
+      activeFootAnim = null;
+    }
+  }
+
+  function syncGuideShots() {
+    var en = isEn();
+    var br = activeBrowser();
+    var isFf = (br === 'firefox');
+    var isCh = (br === 'chrome');
+    var urlShot = document.getElementById('extw-shot-url');
+    var devShot = document.getElementById('extw-shot-dev');
+    var urlCap = document.getElementById('extw-shot-url-cap');
+    var devCap = document.getElementById('extw-shot-dev-cap');
+
+    if (urlCap) {
+      urlCap.textContent = isCh
+        ? (en ? "Chrome example: type this in the address bar and press Enter." : "Chrome örneği: adres çubuğuna bu adresi yazıp Enter'a bas.")
+        : (en ? "Example (Chrome): enter your browser's extensions URL and press Enter." : "Örnek (Chrome): tarayıcının eklenti adresini yazıp Enter'a bas.");
+    }
+    if (devCap) {
+      devCap.textContent = isCh
+        ? (en ? 'Chrome example: turn on the "Developer mode" toggle in the top-right corner.' : 'Chrome örneği: sağ üstteki "Geliştirici modu" anahtarını aç.')
+        : (en ? 'Example (Chrome): turn on the Developer mode toggle.' : 'Örnek (Chrome): Geliştirici modu anahtarını aç.');
+    }
+
+    if (urlShot) {
+      urlShot.style.display = (isFf || urlShot.hasAttribute('data-shot-missing')) ? 'none' : '';
+    }
+    if (devShot) {
+      devShot.style.display = (isFf || devShot.hasAttribute('data-shot-missing')) ? 'none' : '';
+    }
+  }
+
   function enterFolderStage() {
+    var prevStage = sipsakStage;
+    var fromIdx = Object.prototype.hasOwnProperty.call(STAGE_ORDER, prevStage) ? STAGE_ORDER[prevStage] : 0;
+    var dir = fromIdx > STAGE_ORDER.folder ? -1 : 1;
+    var bd = document.getElementById('extw-backdrop');
+    var card = bd ? bd.querySelector('.extw-card') : null;
+    var reduce = prefersReduced();
+    var canAnim = !reduce && prevStage !== 'folder';
+    var fromH = (card && canAnim && card.offsetHeight > 0) ? card.getBoundingClientRect().height : 0;
+
+    clearFolderAnims();
+
     sipsakStage = 'folder';
     try {
       if (typeof onbState !== 'undefined' && onbState) onbState.stage = 'folder';
     } catch (e) {}
 
-    var bd = document.getElementById('extw-backdrop');
-    var card = bd ? bd.querySelector('.extw-card') : null;
     if (card) {
       card.classList.remove('onb-lang-mode');
       card.style.height = '';
+      card.style.overflow = '';
       card.style.opacity = '';
       card.style.transform = '';
     }
@@ -8694,12 +8813,16 @@ document.addEventListener('keydown', (e) => {
 
     document.querySelectorAll('#extw-backdrop .onb-pane').forEach(function (el) {
       el.classList.remove('onb-active');
+      el.style.opacity = '';
+      el.style.transform = '';
     });
     var pane = document.getElementById('onb-pane-folder');
     if (pane) pane.classList.add('onb-active');
 
     document.querySelectorAll('#extw-backdrop .onb-foot-group').forEach(function (el) {
       el.classList.remove('onb-active');
+      el.style.opacity = '';
+      el.style.transform = '';
     });
     var foot = document.getElementById('onb-foot-folder');
     if (foot) foot.classList.add('onb-active');
@@ -8710,6 +8833,53 @@ document.addEventListener('keydown', (e) => {
     });
 
     applyTexts();
+
+    if (canAnim) {
+      var toH = (card && fromH > 0) ? card.getBoundingClientRect().height : 0;
+      if (card && typeof card.animate === 'function' && fromH > 0 && toH > 0 && Math.abs(toH - fromH) > 2) {
+        var finishCard = function () {
+          if (cardCleanupTimer) {
+            clearTimeout(cardCleanupTimer);
+            cardCleanupTimer = null;
+          }
+          card.style.height = '';
+          card.style.overflow = '';
+          activeCardAnim = null;
+        };
+        card.style.overflow = 'hidden';
+        activeCardAnim = card.animate(
+          [{ height: fromH + 'px' }, { height: toH + 'px' }],
+          { duration: 280, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+        );
+        activeCardAnim.onfinish = finishCard;
+        activeCardAnim.oncancel = function () {
+          card.style.height = '';
+          card.style.overflow = '';
+        };
+        cardCleanupTimer = setTimeout(finishCard, 330);
+      }
+      if (pane && typeof pane.animate === 'function') {
+        activePaneAnim = pane.animate(
+          [
+            { opacity: 0, transform: 'translate3d(' + (dir * 20) + 'px, 0, 0)' },
+            { opacity: 1, transform: 'translate3d(0, 0, 0)' }
+          ],
+          { duration: 270, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+        );
+        activePaneAnim.onfinish = function () { activePaneAnim = null; };
+      }
+      if (foot && typeof foot.animate === 'function') {
+        activeFootAnim = foot.animate(
+          [
+            { opacity: 0, transform: 'translate3d(0, 5px, 0)' },
+            { opacity: 1, transform: 'translate3d(0, 0, 0)' }
+          ],
+          { duration: 220, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+        );
+        activeFootAnim.onfinish = function () { activeFootAnim = null; };
+      }
+    }
+
     refreshStoragePaths();
   }
 
@@ -8735,6 +8905,13 @@ document.addEventListener('keydown', (e) => {
         enterFolderStage();
         return;
       }
+      clearFolderAnims();
+      var bd = document.getElementById('extw-backdrop');
+      var card = bd ? bd.querySelector('.extw-card') : null;
+      if (card) {
+        card.style.height = '';
+        card.style.overflow = '';
+      }
       restoreBanner();
       var pF = document.getElementById('onb-pane-folder');
       var fF = document.getElementById('onb-foot-folder');
@@ -8743,6 +8920,7 @@ document.addEventListener('keydown', (e) => {
       sipsakStage = stage;
       var ret = origGoStage.apply(this, arguments);
       syncStepper4(stage);
+      syncGuideShots();
       if (stage === 'done') appendDoneFolderRow();
       requestAnimationFrame(function () {
         if (sipsakStage !== stage) return;
@@ -8769,12 +8947,14 @@ document.addEventListener('keydown', (e) => {
   var origWiz = window.openExtWizard;
   if (typeof origWiz === 'function') {
     window.openExtWizard = async function () {
+      clearFolderAnims();
       interceptExtNextUntil = 0;
       restoreBanner();
       var ret = await origWiz.apply(this, arguments);
       setTimeout(function () {
         refreshStoragePaths();
         syncStepper4(sipsakStage);
+        syncGuideShots();
       }, 60);
       return ret;
     };
@@ -8783,7 +8963,10 @@ document.addEventListener('keydown', (e) => {
   var brWrap = document.getElementById('extw-browsers');
   if (brWrap) {
     brWrap.addEventListener('click', function () {
-      setTimeout(function () { if (lastInfo) applyInfo(lastInfo); }, 20);
+      setTimeout(function () {
+        if (lastInfo) applyInfo(lastInfo);
+        else syncGuideShots();
+      }, 20);
     });
   }
 
