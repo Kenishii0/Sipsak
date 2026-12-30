@@ -1481,11 +1481,11 @@
       <h1 class="title">Tarayıcı eklentisi</h1>
       <p class="subtitle">YouTube, TikTok, Instagram, X, Reddit ve tüm HTML5 video sitelerinde "İndir" butonu gösterir.</p>
       <div class="panel">
-        <p class="status" style="margin:0;"><b>Not:</b> Chrome ve Edge güvenlik kuralları gereği masaüstü uygulamalarının eklentiyi sessizce otomatik yüklemesine izin vermez. Butona basınca eklenti <b>İndirilenler\Sipsak-Eklenti</b> klasörüne kaydedilir, yolu panoya kopyalanır ve klasör açılır.</p>
+        <p id="ext-tab-note" class="status" style="margin:0;"><b>Not:</b> Chrome ve Edge güvenlik kuralları gereği masaüstü uygulamalarının eklentiyi sessizce otomatik yüklemesine izin vermez. Butona basınca eklenti varsayılan olarak gizli <b>AppData\Local\VideoIndirici\extension</b> klasörüne (veya Ayarlar'da seçtiğin yere) kaydedilir, yolu panoya kopyalanır ve açılır.</p>
         <p class="status" style="margin:0;">Ardından <b>chrome://extensions</b> (veya <b>edge://extensions</b>) → <b>Geliştirici Modu</b> → <b>Paketlenmemiş öğe yükle</b> ile o klasörü seç.</p>
         <div class="row">
           <button type="button" class="btn btn-primary" onclick="openExtWizard(false)">Kurulum Rehberini Aç (Eklenti &amp; Kodek)</button>
-          <button type="button" class="extw-btn" onclick="setupExt()">Eklentiyi İndirilenler'e Kaydet ve Aç</button>
+          <button type="button" class="extw-btn" onclick="setupExt()">Eklentiyi Hazırla ve Klasörü Aç</button>
         </div>
         <div id="ext-status" class="status"></div>
       </div>
@@ -1598,6 +1598,39 @@
           <button type="button" class="btn" id="check-upd-btn" onclick="checkUpdate(true)">Güncellemeleri Kontrol Et</button>
           <button type="button" class="btn btn-primary hidden" id="do-upd-btn" onclick="restartAndUpdate()">Yeniden başlat ve güncelle</button>
         </div>
+      </div>
+
+      <div class="panel" id="cfg-paths-panel">
+        <h3 id="cfg-paths-title">Klasörler</h3>
+
+        <div class="sp-group">
+          <label id="cfg-dl-lbl" class="fld" for="cfg-dl-path">İndirme Klasörü (Video, Müzik, GIF)</label>
+          <div class="sp-row">
+            <input id="cfg-dl-path" class="extw-path-input" type="text" readonly value="Yükleniyor..." />
+            <button type="button" class="btn" id="cfg-dl-pick-btn" onclick="window.sipsakPickDlDir(false)">Seç</button>
+            <button type="button" class="btn" id="cfg-dl-open-btn" onclick="openDownloads()">Klasörü Aç</button>
+            <button type="button" class="btn" id="cfg-dl-reset-btn" onclick="window.sipsakResetDlDir(false)">Varsayılan</button>
+          </div>
+          <label class="sp-check">
+            <input type="checkbox" id="cfg-org-type" onchange="window.sipsakSetOrgByType(this.checked)" />
+            <span id="cfg-org-type-lbl">Türe göre alt klasörlere ayır (Videolar / Müzik / GIF)</span>
+          </label>
+        </div>
+
+        <div class="sp-group">
+          <label id="cfg-ext-lbl" class="fld" for="cfg-ext-path">Tarayıcı Eklentisi Klasörü</label>
+          <div class="sp-row">
+            <input id="cfg-ext-path" class="extw-path-input" type="text" readonly value="Yükleniyor..." />
+            <button type="button" class="btn" id="cfg-ext-pick-btn" onclick="window.sipsakPickExtDir(false)">Seç</button>
+            <button type="button" class="btn" id="cfg-ext-copy-btn" onclick="window.sipsakCopyExtDir()">Yolu Kopyala</button>
+            <button type="button" class="btn" id="cfg-ext-open-btn" onclick="window.sipsakOpenExtDir()">Klasörü Aç</button>
+            <button type="button" class="btn" id="cfg-ext-reset-btn" onclick="window.sipsakResetExtDir(false)">Varsayılan</button>
+          </div>
+          <div id="cfg-ext-note" class="status" style="margin:0;">Varsayılan olarak gizli <b>AppData</b> alanında tutulur; İndirilenler'i temizlemen eklentiyi bozmaz. Konumu değiştirirsen tarayıcıda eski eklentiyi kaldırıp yeni klasörden bir kez yeniden yükle.</div>
+          <div id="cfg-ext-legacy-warn" class="status sp-warn hidden"></div>
+        </div>
+
+        <div id="cfg-paths-msg" class="status" style="margin:0;"></div>
       </div>
 
       <div class="panel">
@@ -2001,6 +2034,19 @@
       <div id="extw-browsers" class="extw-browsers"></div>
     </div>
 
+    <div id="onb-dl-box" class="sp-onb-box">
+      <div id="onb-dl-lbl" class="sp-onb-lbl">İndirilenler nereye kaydedilsin? (Varsayılan: Videolar)</div>
+      <div class="extw-path-row">
+        <input id="onb-dl-path" class="extw-path-input" type="text" readonly value="Yükleniyor..." />
+        <button type="button" class="extw-btn" id="onb-dl-pick-btn" onclick="window.sipsakPickDlDir(true)">Klasör Seç</button>
+        <button type="button" class="extw-btn" id="onb-dl-reset-btn" onclick="window.sipsakResetDlDir(true)">Varsayılan</button>
+      </div>
+      <label class="sp-check" style="margin-top:6px;">
+        <input type="checkbox" id="onb-org-type" onchange="window.sipsakSetOrgByType(this.checked)" />
+        <span id="onb-org-type-lbl">Türe göre alt klasörlere ayır (Videolar / Müzik / GIF)</span>
+      </label>
+    </div>
+
     <div class="extw-step">
       <div class="extw-step-num">1</div>
       <div class="extw-step-body">
@@ -2009,7 +2055,10 @@
           <input id="extw-path-input" class="extw-path-input" type="text" readonly value="Hazırlanıyor..." />
           <button type="button" id="extw-copy-path-btn" class="extw-btn extw-btn-primary" onclick="extwPreparePath(true, false)">Hazırla ve Yolu Kopyala</button>
           <button type="button" class="extw-btn" onclick="extwOpenFolder()">Klasörü Aç</button>
+          <button type="button" class="extw-btn" id="extw-change-ext-btn" onclick="window.sipsakPickExtDir(true)">Konumu Değiştir</button>
+          <button type="button" class="extw-btn" id="extw-reset-ext-btn" onclick="window.sipsakResetExtDir(true)">Varsayılan</button>
         </div>
+        <div id="extw-safe-note" class="sp-safe-note">Eklenti varsayılan olarak gizli AppData alanında saklanır; İndirilenler'i temizlemen eklentiyi etkilemez.</div>
         <div id="extw-path-msg" class="extw-msg"></div>
       </div>
     </div>
@@ -2347,7 +2396,7 @@ function appTrStaticUI() {
       : 'Ardından <b>chrome://extensions</b> (veya <b>edge://extensions</b>) \u2192 <b>Geliştirici Modu</b> \u2192 <b>Paketlenmemiş öğe yükle</b> ile o klasörü seç.';
   }
   appSetEl('#tab-ext button[onclick="openExtWizard(false)"]', en ? 'Open Setup Guide (Extension & Codecs)' : 'Kurulum Rehberini Aç (Eklenti & Kodek)');
-  appSetEl('#tab-ext button[onclick="setupExt()"]', en ? 'Save Extension to Downloads & Open' : "Eklentiyi \u0130ndirilenler'e Kaydet ve Aç");
+  appSetEl('#tab-ext button[onclick="setupExt()"]', en ? 'Prepare Extension & Open Folder' : 'Eklentiyi Hazırla ve Klasörü Aç');
 
   // Settings tab
   appSetEl('#tab-settings h1.title', en ? 'Settings' : 'Ayarlar');
@@ -3988,8 +4037,9 @@ async function setupExt() {
     const res = await callTauri('prepare_extension');
     st.className = 'status ok';
     st.textContent = appIsEn()
-      ? 'Extension saved to Downloads\\Sipsak-Eklenti, path copied to clipboard, and folder opened.'
+      ? 'Extension prepared, path copied to clipboard, and folder opened.'
       : String(res || '');
+    if (typeof window.refreshStoragePaths === 'function') window.refreshStoragePaths();
   } catch (e) { st.className = 'status err'; st.textContent = String(e); }
 }
 
@@ -8198,6 +8248,285 @@ document.addEventListener('keydown', (e) => {
     }
   } catch (e) {}
   setSnowEnabled(initialOn);
+})();
+</script>
+<style id="sipsak-paths-style">
+  .sp-group { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
+  .sp-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .sp-row .extw-path-input { flex: 1 1 240px; min-width: 180px; }
+  .sp-check { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); cursor: pointer; }
+  .sp-check input { width: 15px; height: 15px; accent-color: var(--accent, #0F7B6C); }
+  .sp-warn { padding: 8px 10px; border-radius: 6px; border: 1px solid rgba(251, 191, 36, 0.45); background: rgba(251, 191, 36, 0.1); color: #fcd34d; font-size: 12px; }
+  .sp-onb-box { padding: 10px 12px; margin: 8px 0 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-alt); }
+  .sp-onb-lbl { font-size: 12px; font-weight: 600; color: var(--text); margin-bottom: 6px; }
+  .sp-safe-note { font-size: 11.5px; color: var(--muted); margin-top: 4px; line-height: 1.4; }
+</style>
+<script id="sipsak-paths-script">
+(function () {
+  var lastInfo = null;
+
+  function isEn() {
+    try {
+      return typeof appIsEn === 'function' ? appIsEn() : window.__sipsakLang === 'en';
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function invokeCmd(cmd, args) {
+    if (typeof callTauri === 'function') return callTauri(cmd, args);
+    if (typeof extwInvoke === 'function') return extwInvoke(cmd, args);
+    if (window.__TAURI__ && window.__TAURI__.core && typeof window.__TAURI__.core.invoke === 'function') {
+      return window.__TAURI__.core.invoke(cmd, args);
+    }
+    return Promise.reject(new Error('Tauri API bulunamadı.'));
+  }
+
+  function activeBrowser() {
+    try {
+      return typeof extwSelected !== 'undefined' && extwSelected ? String(extwSelected) : 'chrome';
+    } catch (e) {
+      return 'chrome';
+    }
+  }
+
+  function setMsg(text, kind, fromWizard) {
+    var el = document.getElementById(fromWizard ? 'extw-path-msg' : 'cfg-paths-msg');
+    if (!el) return;
+    el.className = fromWizard ? ('extw-msg' + (kind === 'err' ? ' err' : '')) : ('status' + (kind ? ' ' + kind : ''));
+    el.textContent = text || '';
+  }
+
+  function applyTexts() {
+    var en = isEn();
+    var setT = function (id, txt) {
+      var n = document.getElementById(id);
+      if (n) n.textContent = txt;
+    };
+    var setH = function (id, html) {
+      var n = document.getElementById(id);
+      if (n) n.innerHTML = html;
+    };
+
+    setH('ext-tab-note', en
+      ? '<b>Note:</b> Chrome and Edge do not let desktop apps install extensions silently. Pressing the button saves the extension to hidden <b>AppData\\Local\\VideoIndirici\\extension</b> by default (or the folder you picked in Settings), copies the path, and opens the folder.'
+      : '<b>Not:</b> Chrome ve Edge güvenlik kuralları gereği masaüstü uygulamalarının eklentiyi sessizce otomatik yüklemesine izin vermez. Butona basınca eklenti varsayılan olarak gizli <b>AppData\\Local\\VideoIndirici\\extension</b> klasörüne (veya Ayarlar\'da seçtiğin yere) kaydedilir, yolu panoya kopyalanır ve açılır.');
+
+    setT('cfg-paths-title', en ? 'Folders' : 'Klasörler');
+    setT('cfg-dl-lbl', en ? 'Download Folder (Video, Music, GIF)' : 'İndirme Klasörü (Video, Müzik, GIF)');
+    setT('cfg-dl-pick-btn', en ? 'Browse' : 'Seç');
+    setT('cfg-dl-open-btn', en ? 'Open Folder' : 'Klasörü Aç');
+    setT('cfg-dl-reset-btn', en ? 'Default' : 'Varsayılan');
+    setT('cfg-org-type-lbl', en ? 'Sort into subfolders by type (Videos / Music / GIF)' : 'Türe göre alt klasörlere ayır (Videolar / Müzik / GIF)');
+
+    setT('cfg-ext-lbl', en ? 'Browser Extension Folder' : 'Tarayıcı Eklentisi Klasörü');
+    setT('cfg-ext-pick-btn', en ? 'Browse' : 'Seç');
+    setT('cfg-ext-copy-btn', en ? 'Copy Path' : 'Yolu Kopyala');
+    setT('cfg-ext-open-btn', en ? 'Open Folder' : 'Klasörü Aç');
+    setT('cfg-ext-reset-btn', en ? 'Default' : 'Varsayılan');
+    setH('cfg-ext-note', en
+      ? 'Stored safely inside hidden <b>AppData</b> by default; clearing Downloads will not break the extension. If you change this path, remove the old extension in your browser and load the new folder once.'
+      : 'Varsayılan olarak gizli <b>AppData</b> alanında tutulur; İndirilenler\'i temizlemen eklentiyi bozmaz. Konumu değiştirirsen tarayıcıda eski eklentiyi kaldırıp yeni klasörden bir kez yeniden yükle.');
+
+    setT('onb-dl-lbl', en ? 'Where should downloads be saved? (Default: Videos)' : 'İndirilenler nereye kaydedilsin? (Varsayılan: Videolar)');
+    setT('onb-dl-pick-btn', en ? 'Choose Folder' : 'Klasör Seç');
+    setT('onb-dl-reset-btn', en ? 'Default' : 'Varsayılan');
+    setT('onb-org-type-lbl', en ? 'Sort into subfolders by type (Videos / Music / GIF)' : 'Türe göre alt klasörlere ayır (Videolar / Müzik / GIF)');
+    setT('extw-change-ext-btn', en ? 'Change Location' : 'Konumu Değiştir');
+    setT('extw-reset-ext-btn', en ? 'Default' : 'Varsayılan');
+    setT('extw-safe-note', en
+      ? 'Stored inside hidden AppData by default; clearing Downloads will not affect the extension.'
+      : 'Eklenti varsayılan olarak gizli AppData alanında saklanır; İndirilenler\'i temizlemen eklentiyi etkilemez.');
+
+    var warn = document.getElementById('cfg-ext-legacy-warn');
+    if (warn && lastInfo) {
+      if (lastInfo.legacy_downloads_ext_exists) {
+        warn.classList.remove('hidden');
+        warn.textContent = en
+          ? 'Old Downloads\\Sipsak-Eklenti still exists (kept so your loaded extension does not break). You can delete it after reloading from the new folder once.'
+          : 'Eski Downloads\\Sipsak-Eklenti klasörü hâlâ mevcut (aktif eklentin bozulmasın diye silinmedi). Tarayıcıda yeni klasörden bir kez yeniden yükledikten sonra silebilirsin.';
+      } else {
+        warn.classList.add('hidden');
+      }
+    }
+  }
+
+  function applyInfo(info) {
+    if (!info) return;
+    lastInfo = info;
+    var dlIn = document.getElementById('cfg-dl-path');
+    var onbDlIn = document.getElementById('onb-dl-path');
+    if (dlIn) dlIn.value = info.download_dir || '';
+    if (onbDlIn) onbDlIn.value = info.download_dir || '';
+
+    var cb1 = document.getElementById('cfg-org-type');
+    var cb2 = document.getElementById('onb-org-type');
+    if (cb1) cb1.checked = Boolean(info.organize_by_type);
+    if (cb2) cb2.checked = Boolean(info.organize_by_type);
+
+    var extIn = document.getElementById('cfg-ext-path');
+    if (extIn) extIn.value = info.extension_dir || '';
+
+    var wizExtIn = document.getElementById('extw-path-input');
+    if (wizExtIn) {
+      wizExtIn.value = activeBrowser() === 'firefox'
+        ? (info.extension_firefox_dir || info.extension_dir || '')
+        : (info.extension_dir || '');
+    }
+    applyTexts();
+  }
+
+  async function refreshStoragePaths() {
+    try {
+      var info = await invokeCmd('get_storage_paths');
+      applyInfo(info);
+      return info;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  window.refreshStoragePaths = refreshStoragePaths;
+
+  window.sipsakPickDlDir = async function (fromWizard) {
+    try {
+      var picked = await invokeCmd('pick_folder_dialog', {
+        title: isEn() ? 'Select download folder' : 'İndirme klasörünü seç',
+        initialDir: lastInfo ? lastInfo.download_dir : null
+      });
+      if (!picked) return;
+      var info = await invokeCmd('set_download_dir', { path: picked });
+      applyInfo(info);
+      setMsg((isEn() ? 'Download folder updated: ' : 'İndirme klasörü güncellendi: ') + info.download_dir, 'ok', fromWizard);
+    } catch (e) {
+      setMsg(String(e), 'err', fromWizard);
+    }
+  };
+
+  window.sipsakResetDlDir = async function (fromWizard) {
+    try {
+      var info = await invokeCmd('set_download_dir', { path: '' });
+      applyInfo(info);
+      setMsg((isEn() ? 'Reset to default folder: ' : 'Varsayılan klasöre dönüldü: ') + info.download_dir, 'ok', fromWizard);
+    } catch (e) {
+      setMsg(String(e), 'err', fromWizard);
+    }
+  };
+
+  window.sipsakSetOrgByType = async function (checked) {
+    try {
+      var info = await invokeCmd('set_organize_by_type', { enabled: Boolean(checked) });
+      applyInfo(info);
+    } catch (e) {
+      setMsg(String(e), 'err', false);
+    }
+  };
+
+  window.sipsakPickExtDir = async function (fromWizard) {
+    try {
+      var browser = activeBrowser();
+      var picked = await invokeCmd('pick_folder_dialog', {
+        title: isEn() ? 'Select extension folder' : 'Eklenti klasörünün yerini seç',
+        initialDir: lastInfo ? lastInfo.extension_dir : null
+      });
+      if (!picked) return;
+      var info = await invokeCmd('set_extension_dir', {
+        path: picked,
+        writeNow: true,
+        browser: browser
+      });
+      applyInfo(info);
+      var shown = browser === 'firefox' ? info.extension_firefox_dir : info.extension_dir;
+      try { await invokeCmd('copy_to_clipboard', { text: shown }); } catch (e) {}
+      setMsg(
+        isEn()
+          ? 'Extension copied to new folder & path copied: ' + shown + ' — reload it once in your browser.'
+          : 'Eklenti yeni konuma yazıldı ve yolu kopyalandı: ' + shown + ' — tarayıcıda bir kez yeniden yükle.',
+        'ok',
+        fromWizard
+      );
+    } catch (e) {
+      setMsg(String(e), 'err', fromWizard);
+    }
+  };
+
+  window.sipsakResetExtDir = async function (fromWizard) {
+    try {
+      var browser = activeBrowser();
+      var info = await invokeCmd('set_extension_dir', {
+        path: '',
+        writeNow: true,
+        browser: browser
+      });
+      applyInfo(info);
+      var shown = browser === 'firefox' ? info.extension_firefox_dir : info.extension_dir;
+      try { await invokeCmd('copy_to_clipboard', { text: shown }); } catch (e) {}
+      setMsg(
+        isEn()
+          ? 'Extension restored to default AppData folder & path copied: ' + shown
+          : 'Eklenti varsayılan AppData klasörüne alındı ve yolu kopyalandı: ' + shown,
+        'ok',
+        fromWizard
+      );
+    } catch (e) {
+      setMsg(String(e), 'err', fromWizard);
+    }
+  };
+
+  window.sipsakCopyExtDir = async function () {
+    try {
+      var p = await invokeCmd('extract_extension_only', {
+        browser: 'chrome',
+        openExplorer: false,
+        copyPath: true
+      });
+      setMsg((isEn() ? 'Extension updated and path copied: ' : 'Eklenti güncellendi ve yol kopyalandı: ') + p, 'ok', false);
+      refreshStoragePaths();
+    } catch (e) {
+      setMsg(String(e), 'err', false);
+    }
+  };
+
+  window.sipsakOpenExtDir = async function () {
+    try {
+      await invokeCmd('extract_extension_only', {
+        browser: 'chrome',
+        openExplorer: true,
+        copyPath: false
+      });
+      refreshStoragePaths();
+    } catch (e) {
+      setMsg(String(e), 'err', false);
+    }
+  };
+
+  var origApplyLang = window.applyAppLanguage;
+  if (typeof origApplyLang === 'function') {
+    window.applyAppLanguage = function () {
+      var ret = origApplyLang.apply(this, arguments);
+      applyTexts();
+      return ret;
+    };
+  }
+
+  var origWiz = window.openExtWizard;
+  if (typeof origWiz === 'function') {
+    window.openExtWizard = async function () {
+      var ret = await origWiz.apply(this, arguments);
+      setTimeout(refreshStoragePaths, 60);
+      return ret;
+    };
+  }
+
+  var brWrap = document.getElementById('extw-browsers');
+  if (brWrap) {
+    brWrap.addEventListener('click', function () {
+      setTimeout(function () { if (lastInfo) applyInfo(lastInfo); }, 20);
+    });
+  }
+
+  applyTexts();
+  setTimeout(refreshStoragePaths, 120);
 })();
 </script>
 </body>

@@ -19,7 +19,7 @@ use tauri::{AppHandle, Emitter, Manager, State, WindowEvent};
 
 
 const CREATE_NO_WINDOW: u32 = 0x08000000;
-const CURRENT_VERSION: &str = "1.12.60";
+const CURRENT_VERSION: &str = "1.12.61";
 const GITHUB_REPO: &str = "Kenishii0/Sipsak";
 const BRIDGE_ADDR: &str = "127.0.0.1:45820";
 const MAX_FINISHED_QUEUE_ITEMS: usize = 60;
@@ -525,6 +525,12 @@ struct AppSettings {
     theme_cfg: ThemeCfg,
     #[serde(default = "default_language")]
     language: String,
+    #[serde(default)]
+    download_dir: String,
+    #[serde(default)]
+    organize_by_type: bool,
+    #[serde(default)]
+    extension_dir: String,
 }
 
 fn default_true() -> bool {
@@ -565,6 +571,9 @@ impl Default for AppSettings {
             button_style: default_button_style(),
             theme_cfg: ThemeCfg::default(),
             language: default_language(),
+            download_dir: String::new(),
+            organize_by_type: false,
+            extension_dir: String::new(),
         }
     }
 }
@@ -959,10 +968,368 @@ fn find_deno_path(tool_dir: &Path) -> Option<PathBuf> {
     None
 }
 
+fn expand_win_env(raw: &str) -> String {
+    let mut out = String::with_capacity(raw.len());
+    let chars: Vec<char> = raw.chars().collect();
+    let mut i = 0;
+    while i < chars.len() {
+        if chars[i] == '%' {
+            if let Some(rel_end) = chars[i + 1..].iter().position(|&c| c == '%') {
+                let end = i + 1 + rel_end;
+                if end > i + 1 {
+                    let var: String = chars[i + 1..end].iter().collect();
+                    if let Ok(val) = std::env::var(&var) {
+                        out.push_str(&val);
+                        i = end + 1;
+                        continue;
+                    }
+                }
+            }
+        }
+        out.push(chars[i]);
+        i += 1;
+    }
+    out
+}
+
+fn default_videos_dir() -> PathBuf {
+    static CACHED: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+    CACHED
+        .get_or_init(|| {
+            if let Ok(out) = silent_cmd("reg")
+                .args([
+                    "query",
+                    r"HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders",
+                    "/v",
+                    "My Video",
+                ])
+                .output()
+            {
+                if out.status.success() {
+                    let text = String::from_utf8_lossy(&out.stdout);
+                    for line in text.lines() {
+                        let trimmed = line.trim();
+                        if trimmed.to_ascii_lowercase().starts_with("my video") {
+                            if let Some(pos) = trimmed.find("REG_") {
+                                let after = &trimmed[pos..];
+                                if let Some(ws) = after.find(char::is_whitespace) {
+                                    let raw_path = after[ws..].trim();
+                                    if !raw_path.is_empty() {
+                                        let expanded = expand_win_env(raw_path);
+                                        if !expanded.contains('\u{FFFD}') {
+                                            let p = PathBuf::from(expanded);
+                                            if p.is_absolute() {
+                                                return p;
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            if let Ok(prof) = std::env::var("USERPROFILE") {
+                let v = PathBuf::from(&prof).join("Videos");
+                if v.is_dir() {
+                    return v;
+                }
+                let d = PathBuf::from(&prof).join("Downloads");
+                if d.is_dir() {
+                    return d;
+                }
+                return v;
+            }
+            PathBuf::from(r"C:\")
+        })
+        .clone()
+}
+
 fn downloads_dir() -> PathBuf {
+    let cfg = load_app_settings();
+    let raw = cfg.download_dir.trim().trim_matches('"');
+    if raw.is_empty() {
+        default_videos_dir()
+    } else {
+        PathBuf::from(raw)
+    }
+}
+
+fn media_output_dir(kind: &str) -> PathBuf {
+    let cfg = load_app_settings();
+    let raw = cfg.download_dir.trim().trim_matches('"');
+    let base = if raw.is_empty() {
+        default_videos_dir()
+    } else {
+        PathBuf::from(raw)
+    };
+    if !cfg.organize_by_type {
+        return base;
+    }
+    let is_en = normalize_language(&cfg.language) == "en";
+    let sub = match kind {
+        "audio" => if is_en { "Music" } else { "Müzik" },
+        "gif" => "GIF",
+        _ => if is_en { "Videos" } else { "Videolar" },
+    };
+    base.join(sub)
+}
+
+fn default_extension_dir(for_firefox: bool) -> PathBuf {
+    app_data_dir().join(if for_firefox {
+        "extension-firefox"
+    } else {
+        "extension"
+    })
+}
+
+fn resolve_extension_dir_from(raw_custom: &str, for_firefox: bool) -> PathBuf {
+    let trimmed = raw_custom.trim().trim_matches('"');
+    if trimmed.is_empty() {
+        return default_extension_dir(for_firefox);
+    }
+    let p = PathBuf::from(trimmed);
+    let low_name = p
+        .file_name()
+        .and_then(|s| s.to_str())
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    if for_firefox {
+        if low_name == "sipsak-eklenti-firefox" || low_name == "extension-firefox" {
+            p
+        } else if low_name == "sipsak-eklenti" || low_name == "extension" {
+            p.parent()
+                .map(|par| par.join("Sipsak-Eklenti-Firefox"))
+                .unwrap_or_else(|| p.join("firefox"))
+        } else {
+            p.join("Sipsak-Eklenti-Firefox")
+        }
+    } else if low_name == "sipsak-eklenti" || low_name == "extension" {
+        p
+    } else {
+        p.join("Sipsak-Eklenti")
+    }
+}
+
+fn resolve_extension_dir(for_firefox: bool) -> PathBuf {
+    let cfg = load_app_settings();
+    resolve_extension_dir_from(&cfg.extension_dir, for_firefox)
+}
+
+fn legacy_downloads_ext_exists() -> bool {
     std::env::var("USERPROFILE")
-        .map(|p| PathBuf::from(p).join("Downloads"))
-        .unwrap_or_else(|_| PathBuf::from(r"C:\"))
+        .map(|p| PathBuf::from(p).join("Downloads").join("Sipsak-Eklenti").is_dir())
+        .unwrap_or(false)
+}
+
+fn verify_dir_writable(dir: &Path) -> Result<(), String> {
+    fs::create_dir_all(dir)
+        .map_err(|e| format!("Klasör oluşturulamadı ({}): {}", dir.display(), e))?;
+    let probe = dir.join(format!(".sipsak_write_test_{}", now_secs()));
+    fs::write(&probe, b"ok")
+        .map_err(|e| format!("Bu klasöre yazma izni yok ({}): {}", dir.display(), e))?;
+    let _ = fs::remove_file(&probe);
+    Ok(())
+}
+
+fn pick_folder_windows(title: &str, initial_dir: Option<&str>) -> Result<Option<String>, String> {
+    let esc_title = title.replace(['\r', '\n'], " ").replace('\'', "''");
+    let esc_init = initial_dir
+        .map(|s| s.trim().replace(['\r', '\n'], "").replace('\'', "''"))
+        .unwrap_or_default();
+    let script = format!(
+        "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; \
+         Add-Type -AssemblyName System.Windows.Forms; \
+         $d = New-Object System.Windows.Forms.FolderBrowserDialog; \
+         $d.Description = '{}'; \
+         $d.ShowNewFolderButton = $true; \
+         $init = '{}'; \
+         if ($init -and (Test-Path -LiteralPath $init)) {{ $d.SelectedPath = $init }}; \
+         $top = New-Object System.Windows.Forms.Form; \
+         $top.TopMost = $true; $top.Opacity = 0; $top.ShowInTaskbar = $false; \
+         $top.StartPosition = 'CenterScreen'; $top.Width = 1; $top.Height = 1; \
+         $top.Show(); $top.Activate(); \
+         $res = $d.ShowDialog($top); \
+         $top.Close(); $top.Dispose(); \
+         if ($res -eq [System.Windows.Forms.DialogResult]::OK -and $d.SelectedPath) {{ \
+             Write-Output $d.SelectedPath \
+         }}",
+        esc_title, esc_init
+    );
+    let out = silent_cmd("powershell")
+        .stdin(std::process::Stdio::null())
+        .args(["-NoProfile", "-STA", "-WindowStyle", "Hidden", "-Command", &script])
+        .output()
+        .map_err(|e| format!("Klasör seçici açılamadı: {}", e))?;
+    if !out.status.success() {
+        let err = String::from_utf8_lossy(&out.stderr).trim().to_string();
+        return Err(if err.is_empty() {
+            "Klasör seçici çalıştırılamadı.".to_string()
+        } else {
+            format!("Klasör seçici hatası: {}", err)
+        });
+    }
+    let path = String::from_utf8_lossy(&out.stdout).trim().to_string();
+    if path.is_empty() {
+        Ok(None)
+    } else {
+        Ok(Some(path))
+    }
+}
+
+#[derive(Serialize, Clone)]
+struct StoragePathsInfo {
+    download_dir: String,
+    default_download_dir: String,
+    download_is_custom: bool,
+    organize_by_type: bool,
+    extension_dir: String,
+    extension_firefox_dir: String,
+    default_extension_dir: String,
+    extension_is_custom: bool,
+    legacy_downloads_ext_exists: bool,
+}
+
+fn build_storage_paths_info(cfg: &AppSettings) -> StoragePathsInfo {
+    let def_dl = default_videos_dir();
+    let raw_dl = cfg.download_dir.trim().trim_matches('"');
+    let cur_dl = if raw_dl.is_empty() {
+        def_dl.clone()
+    } else {
+        PathBuf::from(raw_dl)
+    };
+    let def_ext = default_extension_dir(false);
+    let cur_ext = resolve_extension_dir_from(&cfg.extension_dir, false);
+    let cur_ff = resolve_extension_dir_from(&cfg.extension_dir, true);
+    StoragePathsInfo {
+        download_dir: strip_win_verbatim(&cur_dl),
+        default_download_dir: strip_win_verbatim(&def_dl),
+        download_is_custom: !raw_dl.is_empty(),
+        organize_by_type: cfg.organize_by_type,
+        extension_dir: strip_win_verbatim(&cur_ext),
+        extension_firefox_dir: strip_win_verbatim(&cur_ff),
+        default_extension_dir: strip_win_verbatim(&def_ext),
+        extension_is_custom: !cfg.extension_dir.trim().is_empty(),
+        legacy_downloads_ext_exists: legacy_downloads_ext_exists(),
+    }
+}
+
+#[tauri::command]
+fn get_storage_paths(settings: State<'_, SharedAppSettings>) -> StoragePathsInfo {
+    let cfg = settings
+        .lock()
+        .map(|g| g.clone())
+        .unwrap_or_else(|_| load_app_settings());
+    build_storage_paths_info(&cfg)
+}
+
+#[tauri::command]
+async fn pick_folder_dialog(
+    title: Option<String>,
+    initial_dir: Option<String>,
+) -> Result<Option<String>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let t = title
+            .as_deref()
+            .filter(|s| !s.trim().is_empty())
+            .unwrap_or("Klasör seç");
+        pick_folder_windows(t, initial_dir.as_deref())
+    })
+    .await
+    .map_err(|_| "Klasör seçici iptal edildi.".to_string())?
+}
+
+#[tauri::command]
+fn set_download_dir(
+    settings: State<'_, SharedAppSettings>,
+    path: Option<String>,
+) -> Result<StoragePathsInfo, String> {
+    let raw = path.unwrap_or_default().trim().trim_matches('"').to_string();
+    let def_str = strip_win_verbatim(&default_videos_dir());
+    let saved = if raw.is_empty() || raw.eq_ignore_ascii_case(&def_str) {
+        let _ = fs::create_dir_all(default_videos_dir());
+        String::new()
+    } else {
+        let p = PathBuf::from(&raw);
+        if !p.is_absolute() {
+            return Err("Geçerli bir klasör yolu seç.".to_string());
+        }
+        verify_dir_writable(&p)?;
+        strip_win_verbatim(&p)
+    };
+    let updated = {
+        let mut g = settings
+            .lock()
+            .map_err(|_| "Ayar kilidi alınamadı.".to_string())?;
+        g.download_dir = saved;
+        save_app_settings(&g)?;
+        g.clone()
+    };
+    let info = build_storage_paths_info(&updated);
+    append_log("INFO", &format!("İndirme klasörü güncellendi: {}", info.download_dir));
+    Ok(info)
+}
+
+#[tauri::command]
+fn set_organize_by_type(
+    settings: State<'_, SharedAppSettings>,
+    enabled: bool,
+) -> Result<StoragePathsInfo, String> {
+    let updated = {
+        let mut g = settings
+            .lock()
+            .map_err(|_| "Ayar kilidi alınamadı.".to_string())?;
+        g.organize_by_type = enabled;
+        save_app_settings(&g)?;
+        g.clone()
+    };
+    Ok(build_storage_paths_info(&updated))
+}
+
+#[tauri::command]
+fn set_extension_dir(
+    settings: State<'_, SharedAppSettings>,
+    path: Option<String>,
+    write_now: Option<bool>,
+    browser: Option<String>,
+) -> Result<StoragePathsInfo, String> {
+    let raw = path.unwrap_or_default().trim().trim_matches('"').to_string();
+    let for_firefox = browser
+        .as_deref()
+        .map(|s| s.trim().eq_ignore_ascii_case("firefox"))
+        .unwrap_or(false);
+    let def_str = strip_win_verbatim(&default_extension_dir(false));
+    let (saved, target_check) = if raw.is_empty() || raw.eq_ignore_ascii_case(&def_str) {
+        (String::new(), default_extension_dir(for_firefox))
+    } else {
+        let p = PathBuf::from(&raw);
+        if !p.is_absolute() {
+            return Err("Geçerli bir klasör yolu seç.".to_string());
+        }
+        let resolved_cr = resolve_extension_dir_from(&raw, false);
+        let check = if for_firefox {
+            resolve_extension_dir_from(&raw, true)
+        } else {
+            resolved_cr.clone()
+        };
+        (strip_win_verbatim(&resolved_cr), check)
+    };
+    verify_dir_writable(&target_check)?;
+    let updated = {
+        let mut g = settings
+            .lock()
+            .map_err(|_| "Ayar kilidi alınamadı.".to_string())?;
+        g.extension_dir = saved;
+        save_app_settings(&g)?;
+        g.clone()
+    };
+    if write_now.unwrap_or(true) {
+        let target = resolve_extension_dir_from(&updated.extension_dir, for_firefox);
+        let _ = write_extension_files(&target, for_firefox)?;
+    }
+    let info = build_storage_paths_info(&updated);
+    append_log("INFO", &format!("Eklenti klasörü güncellendi: {}", info.extension_dir));
+    Ok(info)
 }
 
 fn dir_size_mb(dir: &PathBuf) -> f64 {
@@ -2534,7 +2901,7 @@ fn run_download_local(
     let msg = run_download_local_inner(app, bridge, queue, job_id, opts)?;
     if opts.compress_enabled && normalize_format(&opts.format) == "video" {
         let target_path = extract_video_path_from_msg(&msg)
-            .or_else(|| find_newest_video_since(&downloads_dir(), started_at));
+            .or_else(|| find_newest_video_since(&media_output_dir("video"), started_at));
         match target_path {
             Some(path) => {
                 match compress_video_after_download(
@@ -3488,7 +3855,7 @@ fn run_music_download_inner(
         }
     }
 
-    let out_dir = downloads_dir();
+    let out_dir = media_output_dir("audio");
     let _ = fs::create_dir_all(&out_dir);
     let display_stem = if meta.artist.is_empty() {
         meta.title.clone()
@@ -3594,7 +3961,15 @@ fn run_download_local_inner(
         return run_music_download_inner(bridge, queue, job_id, &url, opts);
     }
     let sub_lang = sanitize_sub_lang(&opts.sub_lang);
-    let out_dir = downloads_dir();
+    let out_kind = if is_gif {
+        "gif"
+    } else if matches!(fmt_norm.as_str(), "audio" | "mp3" | "m4a" | "wav" | "flac" | "opus") {
+        "audio"
+    } else {
+        "video"
+    };
+    let out_dir = media_output_dir(out_kind);
+    let _ = fs::create_dir_all(&out_dir);
 
     update_job_progress(
         app,
@@ -6243,7 +6618,9 @@ async fn download_local(
 
 #[tauri::command]
 fn open_downloads() {
-    let _ = Command::new("explorer").arg(downloads_dir()).spawn();
+    let dir = downloads_dir();
+    let _ = fs::create_dir_all(&dir);
+    let _ = Command::new("explorer").arg(dir).spawn();
 }
 
 #[tauri::command]
@@ -6902,7 +7279,7 @@ fn apply_tray_language(app: &tauri::AppHandle, lang: &str) {
         let is_en = normalize_language(lang) == "en";
         let _ = items.show.set_text(if is_en { "Show" } else { "Göster" });
         let _ = items.hide.set_text(if is_en { "Hide to Tray" } else { "Tepsiye Gizle" });
-        let _ = items.downloads.set_text(if is_en { "Downloads Folder" } else { "İndirilenler Klasörü" });
+        let _ = items.downloads.set_text(if is_en { "Download Folder" } else { "İndirme Klasörü" });
         let _ = items.quit.set_text(if is_en { "Quit" } else { "Çıkış" });
     }
 }
@@ -6969,12 +7346,7 @@ fn extract_extension_only(
         .as_deref()
         .map(|s| s.trim().eq_ignore_ascii_case("firefox"))
         .unwrap_or(false);
-    let folder_name = if for_firefox {
-        "Sipsak-Eklenti-Firefox"
-    } else {
-        "Sipsak-Eklenti"
-    };
-    let base = downloads_dir().join(folder_name);
+    let base = resolve_extension_dir(for_firefox);
     let path_str = write_extension_files(&base, for_firefox)?;
     if copy_path.unwrap_or(true) {
         let _ = copy_text_to_clipboard(&path_str);
@@ -7767,13 +8139,13 @@ fn open_browser_extensions(browser: String) -> Result<BrowserOpenResult, String>
 
 #[tauri::command]
 fn prepare_extension() -> Result<String, String> {
-    let base = downloads_dir().join("Sipsak-Eklenti");
+    let base = resolve_extension_dir(false);
     let path_str = write_extension_files(&base, false)?;
     let _ = copy_text_to_clipboard(&path_str);
     let _ = Command::new("explorer").arg(&base).spawn();
 
     Ok(format!(
-        "Eklenti İndirilenler klasörüne çıkarıldı ve yolu panoya kopyalandı:\n{}\n\nChrome/Edge'de chrome://extensions → Geliştirici Modu → Paketlenmemiş öğe yükle → bu klasörü seç.",
+        "Eklenti klasörü hazırlandı, yolu panoya kopyalandı ve açıldı:\n{}\n\nChrome/Edge'de chrome://extensions → Geliştirici Modu → Paketlenmemiş öğe yükle → bu klasörü seç.",
         path_str
     ))
 }
@@ -7938,7 +8310,7 @@ fn main() {
 
             let show_i = MenuItem::with_id(app, "show", "Göster", true, None::<&str>)?;
             let hide_i = MenuItem::with_id(app, "hide", "Tepsiye Gizle", true, None::<&str>)?;
-            let dl_i = MenuItem::with_id(app, "downloads", "İndirilenler Klasörü", true, None::<&str>)?;
+            let dl_i = MenuItem::with_id(app, "downloads", "İndirme Klasörü", true, None::<&str>)?;
             let sep = PredefinedMenuItem::separator(app)?;
             let quit_i = MenuItem::with_id(app, "quit", "Çıkış", true, None::<&str>)?;
             let menu = Menu::with_items(app, &[&show_i, &hide_i, &dl_i, &sep, &quit_i])?;
@@ -7955,7 +8327,9 @@ fn main() {
                         }
                     }
                     "downloads" => {
-                        let _ = Command::new("explorer").arg(downloads_dir()).spawn();
+                        let dir = downloads_dir();
+                        let _ = fs::create_dir_all(&dir);
+                        let _ = Command::new("explorer").arg(dir).spawn();
                     }
                     "quit" => {
                         if let Some(flag) = app.try_state::<SharedExitFlag>() {
@@ -8061,6 +8435,11 @@ fn main() {
             retry_queue_item,
             download_local,
             open_downloads,
+            get_storage_paths,
+            pick_folder_dialog,
+            set_download_dir,
+            set_organize_by_type,
+            set_extension_dir,
             prepare_extension,
             set_ext_setup_done,
             set_app_language,
