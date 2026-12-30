@@ -19,7 +19,7 @@ use tauri::{AppHandle, Emitter, Manager, State, WindowEvent};
 
 
 const CREATE_NO_WINDOW: u32 = 0x08000000;
-const CURRENT_VERSION: &str = "1.12.64";
+const CURRENT_VERSION: &str = "1.12.65";
 const GITHUB_REPO: &str = "Kenishii0/Sipsak";
 const BRIDGE_ADDR: &str = "127.0.0.1:45820";
 const MAX_FINISHED_QUEUE_ITEMS: usize = 60;
@@ -1669,38 +1669,91 @@ fn update_job_progress(
     eta: &str,
     force_emit_queue: bool,
 ) {
-    let safe_pct = percent.clamp(0.0, 100.0);
-    if let Ok(mut b) = bridge.lock() {
-        b.active = true;
-        b.active_id = Some(job_id);
-        b.stage = stage.to_string();
-        b.percent = safe_pct;
-        b.speed = speed.to_string();
-        b.eta = eta.to_string();
-    }
-    emit_progress(app, "download", stage, safe_pct, speed, eta);
+    let safe_pct = if percent.is_finite() {
+        percent.clamp(0.0, 100.0)
+    } else {
+        0.0
+    };
+    let now_ms = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0);
 
-    let snapshot = {
-        if let Ok(mut q) = queue.inner.lock() {
+    static EMIT_TRACK: std::sync::OnceLock<
+        std::sync::Mutex<std::collections::HashMap<u64, (f32, u64)>>,
+    > = std::sync::OnceLock::new();
+
+    let (effective_pct, snapshot) = {
+        let mut eff = safe_pct;
+        let snap = if let Ok(mut q) = queue.inner.lock() {
             let mut should_emit = force_emit_queue;
             if let Some(item) = q.items.iter_mut().find(|it| it.id == job_id) {
-                if item.stage != stage || (safe_pct - item.percent).abs() >= 1.0 {
+                let stage_changed = item.stage != stage;
+                if !stage_changed && safe_pct < item.percent {
+                    let drop = item.percent - safe_pct;
+                    if drop < 20.0 {
+                        eff = item.percent;
+                    }
+                }
+                let meta_changed = item.speed != speed || item.eta != eta;
+                let completed_now = eff >= 100.0 && item.percent < 100.0;
+                if stage_changed || completed_now {
                     should_emit = true;
+                } else if !should_emit {
+                    if let Ok(mut em) = EMIT_TRACK
+                        .get_or_init(|| std::sync::Mutex::new(std::collections::HashMap::new()))
+                        .lock()
+                    {
+                        if let Some(&(last_pct, last_ms)) = em.get(&job_id) {
+                            let elapsed = now_ms.saturating_sub(last_ms);
+                            let delta = (eff - last_pct).abs();
+                            if (delta >= 0.25 && elapsed >= 120)
+                                || (meta_changed && elapsed >= 450)
+                            {
+                                should_emit = true;
+                            }
+                        } else {
+                            should_emit = true;
+                        }
+                    } else if (eff - item.percent).abs() >= 0.5 {
+                        should_emit = true;
+                    }
                 }
                 item.stage = stage.to_string();
-                item.percent = safe_pct;
+                item.percent = eff;
                 item.speed = speed.to_string();
                 item.eta = eta.to_string();
             }
             if should_emit {
+                if let Ok(mut em) = EMIT_TRACK
+                    .get_or_init(|| std::sync::Mutex::new(std::collections::HashMap::new()))
+                    .lock()
+                {
+                    if em.len() > 256 {
+                        em.clear();
+                    }
+                    em.insert(job_id, (eff, now_ms));
+                }
                 Some(q.items.clone())
             } else {
                 None
             }
         } else {
             None
-        }
+        };
+        (eff, snap)
     };
+
+    if let Ok(mut b) = bridge.lock() {
+        b.active = true;
+        b.active_id = Some(job_id);
+        b.stage = stage.to_string();
+        b.percent = effective_pct;
+        b.speed = speed.to_string();
+        b.eta = eta.to_string();
+    }
+    emit_progress(app, "download", stage, effective_pct, speed, eta);
+
     if let Some(items) = snapshot {
         emit_queue_snapshot(app, &items);
     }
