@@ -3066,7 +3066,8 @@ const THEME_PRESETS = {
   mavi:     { name: 'Mavi',     bg: '#0D1A2D', toolbar: '#11223B', side: '#101F36', panel: '#132642', alt: '#172E4E', border: '#23406B', borderSub: '#1B3357', activeNav: '#1B355C', track: '#1E3A64', text: '#EDF4FF', muted: '#9DB8E0', accent: '#3B82F6', ok: '#4ADE80' },
   mor:      { name: 'Mor',      bg: '#161026', toolbar: '#1D1531', side: '#1A132C', panel: '#211838', alt: '#281E42', border: '#3B2B63', borderSub: '#2D204C', activeNav: '#2F2250', track: '#352759', text: '#F6F2FF', muted: '#B9AAD9', accent: '#A855F7', ok: '#5FD3A3' },
   yesil:    { name: 'Yeşil',    bg: '#0B1D18', toolbar: '#0F2620', side: '#0E221C', panel: '#122C24', alt: '#16352C', border: '#214D40', borderSub: '#193C32', activeNav: '#193D32', track: '#1E463A', text: '#EBFDF6', muted: '#95C9B8', accent: '#22C55E', ok: '#6EE7B7' },
-  turuncu:  { name: 'Turuncu',  bg: '#1F1410', toolbar: '#281A14', side: '#241712', panel: '#2C1D17', alt: '#34221B', border: '#4D3228', borderSub: '#3B261E', activeNav: '#3D271F', track: '#442C23', text: '#FFF5EF', muted: '#D6B2A3', accent: '#F97316', ok: '#5FD3A3' }
+  turuncu:  { name: 'Turuncu',  bg: '#1F1410', toolbar: '#281A14', side: '#241712', panel: '#2C1D17', alt: '#34221B', border: '#4D3228', borderSub: '#3B261E', activeNav: '#3D271F', track: '#442C23', text: '#FFF5EF', muted: '#D6B2A3', accent: '#F97316', ok: '#5FD3A3' },
+  yilbasi:  { name: 'Yılbaşı',  bg: '#0F1D18', toolbar: '#14261F', side: '#11211B', panel: '#162B23', alt: '#1B352B', border: '#2A4A3D', borderSub: '#1F382E', activeNav: '#224236', track: '#254438', text: '#F1F5F2', muted: '#9AB5A8', accent: '#C93B3B', ok: '#34D399' }
 };
 
 function hexToRgb(hex) {
@@ -3159,6 +3160,9 @@ function applyThemeCfg(cfg) {
   document.querySelectorAll('.theme-chip').forEach((b) => {
     b.classList.toggle('active', b.dataset.preset === cfg.preset);
   });
+  if (typeof window.setSnowEnabled === 'function') {
+    window.setSnowEnabled(cfg.preset === 'yilbasi');
+  }
 }
 let _themeSyncTimer = null;
 function sendThemeToBackend(cfg) {
@@ -7653,6 +7657,260 @@ document.addEventListener('keydown', (e) => {
   } else {
     installHooks();
   }
+})();
+</script>
+<script id="sipsak-snow-script">
+(function () {
+  var BIN = 4;
+  var canvas = null;
+  var ctx = null;
+  var enabled = false;
+  var rafId = 0;
+  var lastTs = 0;
+  var w = 0;
+  var h = 0;
+  var dpr = 1;
+  var heights = new Float32Array(2);
+  var flakes = [];
+  var pileGrad = null;
+
+  function isReduced() {
+    try {
+      return Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function capAt(i) {
+    var wave = 0.5 + 0.5 * Math.sin(i * 0.14 + 0.8) * Math.cos(i * 0.05);
+    return 8 + wave * 16;
+  }
+
+  function ensureCanvas() {
+    if (canvas) return;
+    canvas = document.createElement('canvas');
+    canvas.id = 'sipsak-snow-canvas';
+    canvas.setAttribute('aria-hidden', 'true');
+    canvas.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:900;display:none;';
+    document.body.appendChild(canvas);
+    ctx = canvas.getContext('2d');
+  }
+
+  function makeFlake(randomY) {
+    return {
+      x: Math.random() * Math.max(1, w),
+      y: randomY ? Math.random() * Math.max(1, h) : -6 - Math.random() * 24,
+      r: 1.2 + Math.random() * 2.2,
+      vy: 26 + Math.random() * 34,
+      vx: -8 + Math.random() * 16,
+      phase: Math.random() * Math.PI * 2,
+      swayAmp: 10 + Math.random() * 14,
+      swaySpd: 0.8 + Math.random() * 0.9,
+      a: 0.55 + Math.random() * 0.4
+    };
+  }
+
+  function resize() {
+    if (!canvas || !ctx) return;
+    var nw = Math.max(1, window.innerWidth || 1000);
+    var nh = Math.max(1, window.innerHeight || 700);
+    var ndpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    var nextCols = Math.max(2, Math.ceil(nw / BIN) + 1);
+    var nextHeights = new Float32Array(nextCols);
+
+    if (heights && heights.length > 1) {
+      for (var i = 0; i < nextCols; i++) {
+        var src = Math.min(heights.length - 1, Math.round((i / (nextCols - 1)) * (heights.length - 1)));
+        nextHeights[i] = heights[src];
+      }
+    }
+
+    w = nw;
+    h = nh;
+    dpr = ndpr;
+    heights = nextHeights;
+
+    canvas.width = Math.max(1, Math.round(w * dpr));
+    canvas.height = Math.max(1, Math.round(h * dpr));
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    pileGrad = ctx.createLinearGradient(0, Math.max(0, h - 26), 0, h);
+    pileGrad.addColorStop(0, 'rgba(255, 255, 255, 0.92)');
+    pileGrad.addColorStop(1, 'rgba(220, 232, 242, 0.88)');
+
+    var targetCount = Math.min(85, Math.max(40, Math.round(w / 18)));
+    while (flakes.length < targetCount) flakes.push(makeFlake(true));
+    if (flakes.length > targetCount) flakes.length = targetCount;
+  }
+
+  function relaxSnow() {
+    var maxDiff = 1.6;
+    for (var i = 0; i < heights.length - 1; i++) {
+      var d = heights[i] - heights[i + 1];
+      if (d > maxDiff) {
+        var mv = (d - maxDiff) * 0.35;
+        heights[i] -= mv;
+        heights[i + 1] += mv;
+      } else if (d < -maxDiff) {
+        var mv2 = (-d - maxDiff) * 0.35;
+        heights[i + 1] -= mv2;
+        heights[i] += mv2;
+      }
+    }
+    for (var j = 0; j < heights.length; j++) {
+      var c = capAt(j);
+      if (heights[j] > c) {
+        var excess = heights[j] - c;
+        heights[j] = c;
+        if (j > 0 && heights[j - 1] < capAt(j - 1)) heights[j - 1] += excess * 0.4;
+        if (j + 1 < heights.length && heights[j + 1] < capAt(j + 1)) heights[j + 1] += excess * 0.4;
+      }
+    }
+  }
+
+  function step(dt) {
+    for (var k = 0; k < flakes.length; k++) {
+      var f = flakes[k];
+      f.phase += f.swaySpd * dt;
+      f.x += (f.vx + Math.sin(f.phase) * f.swayAmp) * dt;
+      f.y += f.vy * dt;
+
+      if (f.x < -8) f.x = w + 8;
+      else if (f.x > w + 8) f.x = -8;
+
+      var idx = Math.max(0, Math.min(heights.length - 1, Math.round(f.x / BIN)));
+      if (f.y + f.r >= h - heights[idx]) {
+        var add = f.r * 0.55;
+        heights[idx] += add;
+        if (idx > 0) heights[idx - 1] += add * 0.45;
+        if (idx + 1 < heights.length) heights[idx + 1] += add * 0.45;
+        flakes[k] = makeFlake(false);
+      }
+    }
+    relaxSnow();
+  }
+
+  function drawFrame() {
+    if (!ctx) return;
+    ctx.clearRect(0, 0, w, h);
+
+    for (var k = 0; k < flakes.length; k++) {
+      var f = flakes[k];
+      ctx.beginPath();
+      ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(244, 248, 255, ' + f.a.toFixed(2) + ')';
+      ctx.fill();
+    }
+
+    var hasAny = false;
+    for (var t = 0; t < heights.length; t++) {
+      if (heights[t] > 0.3) {
+        hasAny = true;
+        break;
+      }
+    }
+    if (!hasAny) return;
+
+    ctx.beginPath();
+    ctx.moveTo(0, h);
+    ctx.lineTo(0, h - heights[0]);
+    for (var i = 1; i < heights.length - 1; i++) {
+      var xc = ((i * BIN) + ((i + 1) * BIN)) * 0.5;
+      var yc = h - ((heights[i] + heights[i + 1]) * 0.5);
+      ctx.quadraticCurveTo(i * BIN, h - heights[i], xc, yc);
+    }
+    var lastX = (heights.length - 1) * BIN;
+    ctx.lineTo(Math.max(w, lastX), h - heights[heights.length - 1]);
+    ctx.lineTo(Math.max(w, lastX), h);
+    ctx.closePath();
+    ctx.fillStyle = pileGrad || 'rgba(255, 255, 255, 0.9)';
+    ctx.fill();
+  }
+
+  function stopLoop() {
+    if (rafId) {
+      cancelAnimationFrame(rafId);
+      rafId = 0;
+    }
+    lastTs = 0;
+  }
+
+  function loop(ts) {
+    if (!enabled || document.hidden) {
+      stopLoop();
+      return;
+    }
+    var dt = lastTs ? Math.min(0.05, Math.max(0.001, (ts - lastTs) / 1000)) : 0.016;
+    lastTs = ts;
+    step(dt);
+    drawFrame();
+    rafId = requestAnimationFrame(loop);
+  }
+
+  function startLoop() {
+    if (!enabled || document.hidden || isReduced() || rafId) return;
+    lastTs = 0;
+    rafId = requestAnimationFrame(loop);
+  }
+
+  function setSnowEnabled(on) {
+    var next = Boolean(on);
+    if (next) {
+      if (enabled) {
+        startLoop();
+        return;
+      }
+      enabled = true;
+      ensureCanvas();
+      canvas.style.display = 'block';
+      heights = new Float32Array(2);
+      flakes = [];
+      resize();
+      if (isReduced()) {
+        for (var i = 0; i < heights.length; i++) heights[i] = capAt(i) * 0.55;
+        drawFrame();
+      } else {
+        startLoop();
+      }
+    } else {
+      enabled = false;
+      stopLoop();
+      flakes = [];
+      heights = new Float32Array(2);
+      if (canvas) {
+        if (ctx) ctx.clearRect(0, 0, w, h);
+        canvas.style.display = 'none';
+      }
+    }
+  }
+
+  window.setSnowEnabled = setSnowEnabled;
+
+  window.addEventListener('resize', function () {
+    if (!enabled) return;
+    resize();
+    if (isReduced()) drawFrame();
+  });
+
+  document.addEventListener('visibilitychange', function () {
+    if (!enabled) return;
+    if (document.hidden) stopLoop();
+    else startLoop();
+  });
+
+  var initialOn = false;
+  try {
+    var cfg = (typeof loadThemeCfg === 'function')
+      ? loadThemeCfg()
+      : JSON.parse(localStorage.getItem('bdv_theme_cfg_v2') || '{}');
+    if (cfg && cfg.preset) {
+      initialOn = cfg.preset === 'yilbasi';
+    } else if (window.__SIPSAK_BOOT_THEME__) {
+      initialOn = window.__SIPSAK_BOOT_THEME__.preset === 'yilbasi';
+    }
+  } catch (e) {}
+  setSnowEnabled(initialOn);
 })();
 </script>
 </body>

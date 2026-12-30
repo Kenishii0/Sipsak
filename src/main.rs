@@ -19,7 +19,7 @@ use tauri::{AppHandle, Emitter, Manager, State, WindowEvent};
 
 
 const CREATE_NO_WINDOW: u32 = 0x08000000;
-const CURRENT_VERSION: &str = "1.12.55";
+const CURRENT_VERSION: &str = "1.12.56";
 const GITHUB_REPO: &str = "Kenishii0/Sipsak";
 const BRIDGE_ADDR: &str = "127.0.0.1:45820";
 const MAX_FINISHED_QUEUE_ITEMS: usize = 60;
@@ -485,7 +485,7 @@ impl Default for ThemeCfg {
 fn normalize_theme_preset(raw: &str) -> String {
     let lower = raw.trim().to_ascii_lowercase();
     match lower.as_str() {
-        "acik" | "koyu" | "lacivert" | "siyah" | "mavi" | "mor" | "yesil" | "turuncu" | "ozel" => lower,
+        "acik" | "koyu" | "lacivert" | "siyah" | "mavi" | "mor" | "yesil" | "turuncu" | "yilbasi" | "ozel" => lower,
         _ => default_theme_preset(),
     }
 }
