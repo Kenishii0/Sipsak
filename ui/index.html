@@ -1316,7 +1316,10 @@
             <span id="queue-count">Kuyruk: 0</span>
             <span id="queue-paused-pill" class="queue-paused-pill hidden">Duraklatıldı</span>
           </div>
-          <button type="button" id="clear-finished-btn" class="link-btn hidden" onclick="clearFinishedQueue()">Bitenleri temizle</button>
+          <div style="display:flex;align-items:center;gap:10px;flex-shrink:0;">
+            <button type="button" id="resume-all-btn" class="link-btn hidden" onclick="resumeAllInterrupted()">Hepsini s&#252;rd&#252;r</button>
+            <button type="button" id="clear-finished-btn" class="link-btn hidden" onclick="clearFinishedQueue()">Bitenleri temizle</button>
+          </div>
         </div>
 
         <div id="local-status" class="status"></div>
@@ -1509,6 +1512,54 @@
           </label>
         </div>
         <div id="lang-status" class="status">Uygulama dili ve sistem tepsisi menüsü anında güncellenir.</div>
+      </div>
+
+      <div class="panel" id="dl-limits-panel">
+        <h3 id="dl-limits-title">&#304;ndirme Limitleri</h3>
+        <div style="display:flex;flex-direction:column;gap:12px;">
+          <div>
+            <div id="dl-conc-label" style="font-weight:600;font-size:13.5px;margin-bottom:6px;">E&#351;zamanl&#305; indirme say&#305;s&#305; (1&#8211;5)</div>
+            <div class="row" style="align-items:center;gap:8px;flex-wrap:wrap;">
+              <label class="extw-chip"><input type="radio" name="opt-max-concurrent" id="opt-mc-1" value="1" checked onchange="saveDownloadLimits(1)" style="accent-color:var(--accent, #0F7B6C);cursor:pointer;" /><span><b>1</b></span></label>
+              <label class="extw-chip"><input type="radio" name="opt-max-concurrent" id="opt-mc-2" value="2" onchange="saveDownloadLimits(2)" style="accent-color:var(--accent, #0F7B6C);cursor:pointer;" /><span><b>2</b></span></label>
+              <label class="extw-chip"><input type="radio" name="opt-max-concurrent" id="opt-mc-3" value="3" onchange="saveDownloadLimits(3)" style="accent-color:var(--accent, #0F7B6C);cursor:pointer;" /><span><b>3</b></span></label>
+              <label class="extw-chip"><input type="radio" name="opt-max-concurrent" id="opt-mc-4" value="4" onchange="saveDownloadLimits(4)" style="accent-color:var(--accent, #0F7B6C);cursor:pointer;" /><span><b>4</b></span></label>
+              <label class="extw-chip"><input type="radio" name="opt-max-concurrent" id="opt-mc-5" value="5" onchange="saveDownloadLimits(5)" style="accent-color:var(--accent, #0F7B6C);cursor:pointer;" /><span><b>5</b></span></label>
+            </div>
+            <div id="dl-conc-hint" style="font-size:12px;opacity:0.78;margin-top:5px;">S&#305;k&#305;&#351;t&#305;rma i&#351;lemleri her zaman tekli kuyrukta s&#305;rayla &#231;al&#305;&#351;&#305;r.</div>
+          </div>
+          <div>
+            <div id="dl-speed-label" style="font-weight:600;font-size:13.5px;margin-bottom:6px;">Toplam h&#305;z limiti (MB/sn, 0 = s&#305;n&#305;rs&#305;z)</div>
+            <div class="row" style="align-items:center;gap:10px;flex-wrap:wrap;">
+              <input type="number" id="opt-speed-limit" min="0" max="1000" step="0.5" value="0" style="width:110px;padding:6px 10px;border-radius:8px;border:1px solid rgba(128,128,128,0.35);background:rgba(128,128,128,0.08);color:inherit;font:inherit;" onkeydown="if(event.key==='Enter'){saveDownloadLimits();}" />
+              <button type="button" id="dl-limits-save-btn" class="btn btn-sm btn-primary" onclick="saveDownloadLimits()">Kaydet</button>
+              <span id="dl-speed-hint" style="font-size:12px;opacity:0.78;">Aktif indirme say&#305;s&#305;na b&#246;l&#252;nerek yeni ba&#351;layan i&#351;lere uygulan&#305;r.</span>
+            </div>
+          </div>
+        </div>
+        <div id="dl-limits-status" class="status">0 = s&#305;n&#305;rs&#305;z h&#305;z. Taray&#305;c&#305; eklentisinden gelen indirmeler de ayn&#305; kuyruk ve limitlere uyar.</div>
+      </div>
+
+      <div class="panel" id="notif-settings-panel">
+        <h3 id="notif-panel-title">Bildirimler</h3>
+        <div style="display:flex;flex-direction:column;gap:9px;">
+          <label style="display:flex;align-items:center;gap:9px;cursor:pointer;font-weight:600;font-size:13.5px;">
+            <input type="checkbox" id="opt-notify-complete" checked onchange="saveNotificationSettings()" style="width:15px;height:15px;cursor:pointer;accent-color:var(--accent, #0F7B6C);" />
+            <span id="opt-notify-complete-lbl">&#304;ndirme tamamlan&#305;nca Windows bildirimi g&#246;ster</span>
+          </label>
+          <label style="display:flex;align-items:center;gap:9px;cursor:pointer;font-weight:600;font-size:13.5px;">
+            <input type="checkbox" id="opt-notify-error" checked onchange="saveNotificationSettings()" style="width:15px;height:15px;cursor:pointer;accent-color:var(--accent, #0F7B6C);" />
+            <span id="opt-notify-error-lbl">&#304;ndirme hata verince Windows bildirimi g&#246;ster</span>
+          </label>
+          <label style="display:flex;align-items:center;gap:9px;cursor:pointer;font-size:13px;padding-left:24px;opacity:0.9;">
+            <input type="checkbox" id="opt-notify-bg" checked onchange="saveNotificationSettings()" style="width:15px;height:15px;cursor:pointer;accent-color:var(--accent, #0F7B6C);" />
+            <span id="opt-notify-bg-lbl">Sadece pencere arka plandayken veya tepsideyken g&#246;nder</span>
+          </label>
+        </div>
+        <div id="notif-status" class="status">&#304;ptal edilen i&#351;ler i&#231;in hata bildirimi g&#246;nderilmez.</div>
+        <div class="row">
+          <button type="button" id="notif-test-btn" class="btn" onclick="sendTestNotificationUI()">Test bildirimi g&#246;nder</button>
+        </div>
       </div>
 
       <div class="panel">
@@ -2365,6 +2416,7 @@ function appTrStaticUI() {
   }
   appSetEl('#queue-paused-pill', en ? 'Paused' : 'Duraklatıldı');
   appSetEl('#clear-finished-btn', en ? 'Clear finished' : 'Bitenleri temizle');
+  appSetEl('#resume-all-btn', en ? 'Resume all' : 'Hepsini s\u00fcrd\u00fcr');
 
   // Options panel
   appSetEl('.options-panel h2', en ? 'Download options' : '\u0130ndirme seçenekleri');
@@ -2545,6 +2597,8 @@ function applyAppLanguage(lang) {
   appSyncLangSettingsUI();
   appTrStaticUI();
   appRefreshTraySummary();
+  if (typeof syncDownloadLimitsI18n === 'function') syncDownloadLimitsI18n();
+  if (typeof syncNotifSettingsI18n === 'function') syncNotifSettingsI18n();
 
   if (typeof syncPauseUI === 'function' && typeof queuePaused !== 'undefined') syncPauseUI(queuePaused);
   if (typeof renderQueue === 'function' && typeof queueItems !== 'undefined') renderQueue(queueItems);
@@ -3548,18 +3602,27 @@ function renderQueue(items) {
   const clearBtn = document.getElementById('clear-finished-btn');
   if (!list) return;
 
-  const activeCount = queueItems.filter((it) => it.status === 'active' || it.status === 'queued').length;
+  const runningCount = queueItems.filter((it) => it.status === 'active').length;
+  const queuedCount = queueItems.filter((it) => it.status === 'queued').length;
+  const activeCount = runningCount + queuedCount;
+  const interruptedCount = queueItems.filter((it) => it.status === 'interrupted').length;
   const finishedCount = queueItems.filter((it) => it.status === 'done' || it.status === 'error' || it.status === 'cancelled').length;
+  const resumeAllBtn = document.getElementById('resume-all-btn');
   const en = appIsEn();
   if (countEl) {
-    countEl.textContent = en
-      ? (activeCount > 0
-        ? ('Queue: ' + activeCount + ' active/queued' + (finishedCount ? (' · ' + finishedCount + ' finished') : ''))
-        : ('Queue: ' + queueItems.length))
-      : (activeCount > 0
-        ? ('Kuyruk: ' + activeCount + ' aktif/sırada' + (finishedCount ? (' · ' + finishedCount + ' biten') : ''))
-        : ('Kuyruk: ' + queueItems.length));
+    const parts = [];
+    if (runningCount > 0) parts.push(en ? (runningCount + ' active') : (runningCount + ' aktif'));
+    if (queuedCount > 0) parts.push(en ? (queuedCount + ' queued') : (queuedCount + ' s\u0131rada'));
+    if (interruptedCount > 0) parts.push(en ? (interruptedCount + ' interrupted') : (interruptedCount + ' yar\u0131m'));
+    if (activeCount > 0 && finishedCount > 0) parts.push(en ? (finishedCount + ' finished') : (finishedCount + ' biten'));
+    if (activeCount > 0) {
+      countEl.textContent = (en ? 'Queue: ' : 'Kuyruk: ') + parts.join(' \u00b7 ');
+    } else {
+      const intPart = interruptedCount > 0 ? (en ? (' \u00b7 ' + interruptedCount + ' interrupted') : (' \u00b7 ' + interruptedCount + ' yar\u0131m')) : '';
+      countEl.textContent = (en ? 'Queue: ' : 'Kuyruk: ') + queueItems.length + intPart;
+    }
   }
+  if (resumeAllBtn) resumeAllBtn.classList.toggle('hidden', interruptedCount === 0);
   if (clearBtn) clearBtn.classList.toggle('hidden', finishedCount === 0);
 
   let hasNewDone = false;
@@ -3638,7 +3701,13 @@ function renderQueue(items) {
       fillPct = 100;
     } else if (it.status === 'cancelled') {
       fillCls += ' muted';
-      stText = 'İptal edildi';
+      stText = en ? 'Cancelled' : '\u0130ptal edildi';
+    } else if (it.status === 'interrupted') {
+      stCls += ' warn';
+      fillCls += ' warn';
+      stText = pct > 0
+        ? (en ? ('Interrupted \u00b7 ' + pct.toFixed(0) + '%') : ('Yar\u0131m kald\u0131 \u00b7 %' + pct.toFixed(0)))
+        : (en ? 'Interrupted' : 'Yar\u0131m kald\u0131');
     } else {
       stCls += ' err';
       fillCls += ' err';
@@ -3656,7 +3725,14 @@ function renderQueue(items) {
       cbtn.onclick = () => cancelQueueItem(it.id, cbtn);
       right.appendChild(cbtn);
     } else {
-      if (it.status === 'error' || it.status === 'cancelled') {
+      if (it.status === 'interrupted') {
+        const rbtn = document.createElement('button');
+        rbtn.type = 'button';
+        rbtn.className = 'btn btn-sm btn-primary';
+        rbtn.textContent = en ? 'Resume' : 'Devam et';
+        rbtn.onclick = () => resumeQueueItem(it.id, rbtn);
+        right.appendChild(rbtn);
+      } else if (it.status === 'error' || it.status === 'cancelled') {
         const rbtn = document.createElement('button');
         rbtn.type = 'button';
         rbtn.className = 'btn btn-sm';
@@ -3792,6 +3868,32 @@ async function removeQueueItem(id) {
   try { await callTauri('remove_queue_item', { id: id }); }
   catch (e) { setLocalStatus(shortError(String(e)), 'err'); }
 }
+async function resumeQueueItem(id, btnEl) {
+  if (btnEl) btnEl.disabled = true;
+  try {
+    await callTauri('resume_queue_item', { id: id });
+    setLocalStatus(appIsEn() ? 'Download resumed in queue.' : '\u0130ndirme kuyru\u011fa geri eklendi.', 'ok');
+  } catch (e) {
+    setLocalStatus((appIsEn() ? 'Resume error: ' : 'S\u00fcrd\u00fcrme hatas\u0131: ') + shortError(String(e)), 'err');
+    if (btnEl) btnEl.disabled = false;
+  }
+}
+async function resumeAllInterrupted() {
+  const btn = document.getElementById('resume-all-btn');
+  if (btn) btn.disabled = true;
+  try {
+    const cnt = Number(await callTauri('resume_all_interrupted')) || 0;
+    setLocalStatus(
+      appIsEn()
+        ? (cnt > 0 ? (cnt + ' download(s) queued to resume.') : 'No interrupted downloads found.')
+        : (cnt > 0 ? (cnt + ' indirme kuyru\u011fa al\u0131nd\u0131.') : 'Yar\u0131m kalan indirme bulunamad\u0131.'),
+      cnt > 0 ? 'ok' : ''
+    );
+  } catch (e) {
+    setLocalStatus((appIsEn() ? 'Resume error: ' : 'S\u00fcrd\u00fcrme hatas\u0131: ') + shortError(String(e)), 'err');
+  }
+  if (btn) btn.disabled = false;
+}
 async function clearFinishedQueue() {
   try { await callTauri('clear_finished_queue'); } catch (e) {}
 }
@@ -3855,6 +3957,8 @@ async function loadAppSettings() {
     if (elMin) elMin.checked = lastAutostartMin;
     syncAutostartSubUI();
     syncButtonStyleUI((cfg && cfg.button_style) || 'classic');
+    if (typeof syncDownloadLimitsUI === 'function') syncDownloadLimitsUI(cfg && cfg.max_concurrent != null ? cfg.max_concurrent : 1, cfg && cfg.speed_limit_mbps != null ? cfg.speed_limit_mbps : 0);
+    if (typeof syncNotifSettingsUI === 'function') syncNotifSettingsUI(cfg && cfg.notify_on_complete !== false, cfg && cfg.notify_on_error !== false, cfg && cfg.notify_only_background !== false);
     if (typeof applyAppLanguage === 'function' && cfg && cfg.language) applyAppLanguage(cfg.language);
     if (cfg && cfg.ext_setup_done === false && typeof window.__extWizAutoChecked === 'undefined') {
       window.__extWizAutoChecked = true;
@@ -3868,6 +3972,182 @@ async function loadAppSettings() {
     if (st) { st.className = 'status err'; st.textContent = (appIsEn() ? 'Could not read settings: ' : 'Ayar okunamadı: ') + e; }
   }
 }
+window.__notifCfg = { complete: true, error: true, onlyBg: true };
+
+function syncNotifSettingsI18n() {
+  const en = typeof appIsEn === 'function' && appIsEn();
+  const setTxt = (id, txt) => { const el = document.getElementById(id); if (el) el.textContent = txt; };
+  setTxt('notif-panel-title', en ? 'Notifications' : 'Bildirimler');
+  setTxt('opt-notify-complete-lbl', en ? 'Show Windows notification when download completes' : '\u0130ndirme tamamlan\u0131nca Windows bildirimi g\u00f6ster');
+  setTxt('opt-notify-error-lbl', en ? 'Show Windows notification when download fails' : '\u0130ndirme hata verince Windows bildirimi g\u00f6ster');
+  setTxt('opt-notify-bg-lbl', en ? 'Only notify while window is in background or tray' : 'Sadece pencere arka plandayken veya tepsideyken g\u00f6nder');
+  setTxt('notif-test-btn', en ? 'Send test notification' : 'Test bildirimi g\u00f6nder');
+  const st = document.getElementById('notif-status');
+  if (st && !st.classList.contains('err') && !st.classList.contains('ok')) {
+    st.textContent = en ? 'Cancelled jobs do not trigger error notifications.' : '\u0130ptal edilen i\u015fler i\u00e7in hata bildirimi g\u00f6nderilmez.';
+  }
+}
+
+function syncNotifSettingsUI(onComplete, onError, onlyBg) {
+  const c = onComplete !== false;
+  const e = onError !== false;
+  const b = onlyBg !== false;
+  window.__notifCfg = { complete: c, error: e, onlyBg: b };
+  const elC = document.getElementById('opt-notify-complete');
+  const elE = document.getElementById('opt-notify-error');
+  const elB = document.getElementById('opt-notify-bg');
+  if (elC) elC.checked = c;
+  if (elE) elE.checked = e;
+  if (elB) {
+    elB.checked = b;
+    elB.disabled = !(c || e);
+  }
+  syncNotifSettingsI18n();
+}
+
+async function saveNotificationSettings() {
+  const en = typeof appIsEn === 'function' && appIsEn();
+  const elC = document.getElementById('opt-notify-complete');
+  const elE = document.getElementById('opt-notify-error');
+  const elB = document.getElementById('opt-notify-bg');
+  const st = document.getElementById('notif-status');
+  if (!elC || !elE || !elB) return;
+  const prev = window.__notifCfg || { complete: true, error: true, onlyBg: true };
+  const nextC = Boolean(elC.checked);
+  const nextE = Boolean(elE.checked);
+  const nextB = Boolean(elB.checked);
+  elC.disabled = true; elE.disabled = true; elB.disabled = true;
+  try {
+    const u = await callTauri('set_notification_settings', {
+      notifyOnComplete: nextC,
+      notifyOnError: nextE,
+      notifyOnlyBackground: nextB
+    });
+    syncNotifSettingsUI(
+      u && u.notify_on_complete !== false,
+      u && u.notify_on_error !== false,
+      u && u.notify_only_background !== false
+    );
+    if (st) {
+      st.className = 'status ok';
+      st.textContent = en ? 'Saved: Notification preferences updated.' : 'Kaydedildi: Bildirim tercihleri g\u00fcncellendi.';
+    }
+  } catch (err) {
+    syncNotifSettingsUI(prev.complete, prev.error, prev.onlyBg);
+    if (st) {
+      st.className = 'status err';
+      st.textContent = (en ? 'Could not save notification settings: ' : 'Bildirim ayarlar\u0131 kaydedilemedi: ') + String(err);
+    }
+  }
+  if (elC) elC.disabled = false;
+  if (elE) elE.disabled = false;
+  if (elB) elB.disabled = !(elC.checked || elE.checked);
+}
+
+async function sendTestNotificationUI() {
+  const en = typeof appIsEn === 'function' && appIsEn();
+  const btn = document.getElementById('notif-test-btn');
+  const st = document.getElementById('notif-status');
+  if (btn) btn.disabled = true;
+  try {
+    await callTauri('send_test_notification');
+    if (st) {
+      st.className = 'status ok';
+      st.textContent = en ? 'Test notification sent.' : 'Test bildirimi g\u00f6nderildi.';
+    }
+  } catch (err) {
+    if (st) {
+      st.className = 'status err';
+      st.textContent = (en ? 'Notification error: ' : 'Bildirim hatas\u0131: ') + String(err);
+    }
+  }
+  if (btn) btn.disabled = false;
+}
+
+window.__dlMaxConc = 1;
+window.__dlSpeedMbps = 0;
+
+function formatDownloadLimitsSummary(mc, sl, en, savedPrefix) {
+  const pref = savedPrefix ? (en ? 'Saved: ' : 'Kaydedildi: ') : '';
+  const concTxt = en
+    ? ('up to ' + mc + ' concurrent')
+    : ('en fazla ' + mc + ' e\u015fzamanl\u0131');
+  if (sl > 0) {
+    const perJob = Math.round((sl / Math.max(1, mc)) * 100) / 100;
+    const shareTxt = mc > 1
+      ? (en ? (' (~' + perJob + ' MB/s each at full load)') : (' (tam y\u00fckte ~' + perJob + ' MB/sn / indirme)'))
+      : '';
+    return pref + concTxt + ', ' + (en ? 'total ' : 'toplam ') + sl + ' MB/s' + (en ? '' : 'n') + shareTxt + '.';
+  }
+  return pref + concTxt + ', ' + (en ? 'unlimited speed.' : 's\u0131n\u0131rs\u0131z h\u0131z.');
+}
+
+function syncDownloadLimitsI18n() {
+  const en = typeof appIsEn === 'function' && appIsEn();
+  const setTxt = (id, txt) => { const el = document.getElementById(id); if (el) el.textContent = txt; };
+  setTxt('dl-limits-title', en ? 'Download Limits' : '\u0130ndirme Limitleri');
+  setTxt('dl-conc-label', en ? 'Concurrent downloads (1\u20135)' : 'E\u015fzamanl\u0131 indirme say\u0131s\u0131 (1\u20135)');
+  setTxt('dl-conc-hint', en ? 'Compression always runs sequentially in a single queue.' : 'S\u0131k\u0131\u015ft\u0131rma i\u015flemleri her zaman tekli kuyrukta s\u0131rayla \u00e7al\u0131\u015f\u0131r.');
+  setTxt('dl-speed-label', en ? 'Total speed limit (MB/s, 0 = unlimited)' : 'Toplam h\u0131z limiti (MB/sn, 0 = s\u0131n\u0131rs\u0131z)');
+  setTxt('dl-limits-save-btn', en ? 'Save' : 'Kaydet');
+  setTxt('dl-speed-hint', en ? 'Divided across active downloads when each new job starts.' : 'Aktif indirme say\u0131s\u0131na b\u00f6l\u00fcnerek yeni ba\u015flayan i\u015flere uygulan\u0131r.');
+  const st = document.getElementById('dl-limits-status');
+  if (st && !st.classList.contains('err')) {
+    st.textContent = formatDownloadLimitsSummary(window.__dlMaxConc || 1, window.__dlSpeedMbps || 0, en, false)
+      + (en ? ' Browser extension downloads share the same queue and limits.' : ' Taray\u0131c\u0131 eklentisinden gelen indirmeler de ayn\u0131 kuyruk ve limitlere uyar.');
+  }
+}
+
+function syncDownloadLimitsUI(maxConc, speedMbps) {
+  const mc = Math.min(5, Math.max(1, Math.round(Number(maxConc) || 1)));
+  const rawSl = Number(speedMbps);
+  const sl = Number.isFinite(rawSl) && rawSl > 0 ? Math.min(1000, Math.round(rawSl * 10) / 10) : 0;
+  window.__dlMaxConc = mc;
+  window.__dlSpeedMbps = sl;
+  const radio = document.getElementById('opt-mc-' + mc);
+  if (radio) radio.checked = true;
+  const spEl = document.getElementById('opt-speed-limit');
+  if (spEl) spEl.value = String(sl);
+  syncDownloadLimitsI18n();
+}
+
+async function saveDownloadLimits(overrideConc) {
+  const en = typeof appIsEn === 'function' && appIsEn();
+  const st = document.getElementById('dl-limits-status');
+  const btn = document.getElementById('dl-limits-save-btn');
+  const checked = document.querySelector('input[name="opt-max-concurrent"]:checked');
+  const mc = Math.min(5, Math.max(1, Math.round(Number(overrideConc != null ? overrideConc : (checked ? checked.value : 1)) || 1)));
+  const spEl = document.getElementById('opt-speed-limit');
+  const rawText = spEl ? String(spEl.value || '').trim().replace(',', '.') : '0';
+  const parsed = rawText === '' ? 0 : Number(rawText);
+  if (!Number.isFinite(parsed) || parsed < 0) {
+    if (st) {
+      st.className = 'status err';
+      st.textContent = en ? 'Enter a valid speed limit (0 or higher).' : 'Ge\u00e7erli bir h\u0131z limiti gir (0 veya daha b\u00fcy\u00fck).';
+    }
+    return;
+  }
+  const sl = Math.min(1000, Math.round(parsed * 10) / 10);
+  if (btn) btn.disabled = true;
+  try {
+    const u = await callTauri('set_download_limits', { maxConcurrent: mc, speedLimitMbps: sl });
+    const savedMc = u && u.max_concurrent != null ? u.max_concurrent : mc;
+    const savedSl = u && u.speed_limit_mbps != null ? u.speed_limit_mbps : sl;
+    syncDownloadLimitsUI(savedMc, savedSl);
+    if (st) {
+      st.className = 'status ok';
+      st.textContent = formatDownloadLimitsSummary(savedMc, savedSl, en, true);
+    }
+  } catch (e) {
+    syncDownloadLimitsUI(window.__dlMaxConc || 1, window.__dlSpeedMbps || 0);
+    if (st) {
+      st.className = 'status err';
+      st.textContent = (en ? 'Could not save limits: ' : 'Limitler kaydedilemedi: ') + String(e);
+    }
+  }
+  if (btn) btn.disabled = false;
+}
+
 async function saveCloseToTray() {
   const el = document.getElementById('opt-close-to-tray');
   const st = document.getElementById('tray-status');
@@ -6830,9 +7110,11 @@ document.addEventListener('keydown', (e) => {
     const en = (typeof appIsEn === 'function') && appIsEn();
     const bucket = (it.status === 'queued' || it.status === 'active')
       ? ('live|' + (en ? 'en' : 'tr'))
-      : ((it.status === 'error' || it.status === 'cancelled')
-        ? ('retry|' + (en ? 'en' : 'tr'))
-        : ('done|' + (en ? 'en' : 'tr')));
+      : (it.status === 'interrupted'
+        ? ('interrupted|' + (en ? 'en' : 'tr'))
+        : ((it.status === 'error' || it.status === 'cancelled')
+          ? ('retry|' + (en ? 'en' : 'tr'))
+          : ('done|' + (en ? 'en' : 'tr'))));
     if (entry.btnBucket === bucket) return;
     entry.btnBucket = bucket;
     entry.actionsEl.innerHTML = '';
@@ -6845,7 +7127,14 @@ document.addEventListener('keydown', (e) => {
       cbtn.onclick = () => cancelQueueItem(it.id, cbtn);
       entry.actionsEl.appendChild(cbtn);
     } else {
-      if (it.status === 'error' || it.status === 'cancelled') {
+      if (it.status === 'interrupted') {
+        const rbtn = document.createElement('button');
+        rbtn.type = 'button';
+        rbtn.className = 'btn btn-sm btn-primary';
+        rbtn.textContent = en ? 'Resume' : 'Devam et';
+        rbtn.onclick = () => resumeQueueItem(it.id, rbtn);
+        entry.actionsEl.appendChild(rbtn);
+      } else if (it.status === 'error' || it.status === 'cancelled') {
         const rbtn = document.createElement('button');
         rbtn.type = 'button';
         rbtn.className = 'btn btn-sm';
@@ -6926,7 +7215,15 @@ document.addEventListener('keydown', (e) => {
       }
     } else if (it.status === 'cancelled') {
       fillCls += ' muted';
-      stText = '\u0130ptal edildi';
+      stText = (typeof appIsEn === 'function' && appIsEn()) ? 'Cancelled' : '\u0130ptal edildi';
+    } else if (it.status === 'interrupted') {
+      const enI = (typeof appIsEn === 'function') && appIsEn();
+      entry.row.classList.add('q-is-paused');
+      stCls += ' warn';
+      fillCls += ' warn';
+      stText = pct > 0
+        ? (enI ? ('Interrupted \u00b7 ' + pct.toFixed(0) + '%') : ('Yar\u0131m kald\u0131 \u00b7 %' + pct.toFixed(0)))
+        : (enI ? 'Interrupted' : 'Yar\u0131m kald\u0131');
     } else {
       entry.row.classList.add('q-is-err');
       stCls += ' err';
@@ -6998,6 +7295,8 @@ document.addEventListener('keydown', (e) => {
               row.classList.add(isPaused ? 'q-is-paused' : 'q-is-running');
             } else if (st === 'done' || st === 'completed') {
               row.classList.add('q-is-done');
+            } else if (st === 'interrupted') {
+              row.classList.add('q-is-paused');
             } else if (st === 'error' || st === 'failed') {
               row.classList.add('q-is-err');
             }
@@ -7027,6 +7326,14 @@ document.addEventListener('keydown', (e) => {
             }
           }
         });
+      }
+      const intCntMa = arr.filter((x) => x && x.status === 'interrupted').length;
+      const raBtnMa = document.getElementById('resume-all-btn');
+      if (raBtnMa) raBtnMa.classList.toggle('hidden', intCntMa === 0);
+      const cntElMa = document.getElementById('queue-count');
+      if (cntElMa && intCntMa > 0 && !/yar\u0131m|interrupted/i.test(cntElMa.textContent || '')) {
+        const enMa = (typeof appIsEn === 'function') && appIsEn();
+        cntElMa.appendChild(document.createTextNode(enMa ? (' \u00b7 ' + intCntMa + ' interrupted') : (' \u00b7 ' + intCntMa + ' yar\u0131m')));
       }
       hadFirstQueueSync = true;
     } catch (e) {

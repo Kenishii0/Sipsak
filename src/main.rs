@@ -19,7 +19,7 @@ use tauri::{AppHandle, Emitter, Manager, State, WindowEvent};
 
 
 const CREATE_NO_WINDOW: u32 = 0x08000000;
-const CURRENT_VERSION: &str = "1.12.65";
+const CURRENT_VERSION: &str = "1.12.66";
 const GITHUB_REPO: &str = "Kenishii0/Sipsak";
 const BRIDGE_ADDR: &str = "127.0.0.1:45820";
 const MAX_FINISHED_QUEUE_ITEMS: usize = 60;
@@ -86,7 +86,7 @@ struct VideoPreview {
     subtitles: Vec<SubtitleOption>,
 }
 
-#[derive(Serialize, Clone)]
+#[derive(Serialize, Deserialize, Clone)]
 struct QueueItem {
     id: u64,
     url: String,
@@ -112,7 +112,8 @@ struct QueueItem {
     created_at: u64,
 }
 
-#[derive(Clone)]
+#[derive(Serialize, Deserialize, Clone, Default)]
+#[serde(default)]
 struct DownloadOptions {
     url: String,
     title: String,
@@ -142,13 +143,372 @@ struct QueueInner {
     pending: VecDeque<u64>,
     jobs: HashMap<u64, DownloadOptions>,
     waiters: HashMap<u64, SyncSender<Result<String, String>>>,
-    active_id: Option<u64>,
-    active_pid: Option<u32>,
-    cancel_requested_id: Option<u64>,
+    active_ids: std::collections::HashSet<u64>,
+    active_pids: HashMap<u64, u32>,
+    cancel_requested_ids: std::collections::HashSet<u64>,
     history_opts: HashMap<u64, DownloadOptions>,
+    resume_video_paths: HashMap<u64, String>,
+    resume_ids: std::collections::HashSet<u64>,
+    active_is_resume_ids: std::collections::HashSet<u64>,
+    shutting_down: bool,
+    save_rev: u64,
     paused: bool,
-    paused_pids: Vec<u32>,
+    paused_pids_by_job: HashMap<u64, Vec<u32>>,
+    max_concurrent: usize,
+    speed_limit_mbps: f64,
     next_id: u64,
+}
+
+#[derive(Serialize, Deserialize, Clone)]
+struct PersistedQueueOpt {
+    id: u64,
+    opts: DownloadOptions,
+    #[serde(default)]
+    resume_video_path: Option<String>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Default)]
+#[serde(default)]
+struct PersistedQueueData {
+    next_id: u64,
+    items: Vec<QueueItem>,
+    opts: Vec<PersistedQueueOpt>,
+}
+
+static QUEUE_IO_LOCK: std::sync::OnceLock<Mutex<()>> = std::sync::OnceLock::new();
+static QUEUE_TMP_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+static QUEUE_LAST_SAVED_REV: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+fn queue_file_path() -> PathBuf {
+    app_data_dir().join("queue.json")
+}
+
+fn queue_backup_path() -> PathBuf {
+    app_data_dir().join("queue.json.bak")
+}
+
+fn save_queue_atomic(data: &PersistedQueueData) -> Result<(), String> {
+    use std::io::Write;
+    let dir = app_data_dir();
+    fs::create_dir_all(&dir).map_err(|e| format!("Kuyruk klas\u{00F6}r\u{00FC} olu\u{015F}turulamad\u{0131}: {}", e))?;
+    let target = queue_file_path();
+    let bak = queue_backup_path();
+    let seq = QUEUE_TMP_SEQ.fetch_add(1, Ordering::SeqCst);
+    let tmp = dir.join(format!("queue.json.tmp.{}.{}", std::process::id(), seq));
+
+    let bytes = serde_json::to_vec_pretty(data)
+        .map_err(|e| format!("Kuyruk JSON olu\u{015F}turulamad\u{0131}: {}", e))?;
+
+    {
+        let mut f = fs::File::create(&tmp)
+            .map_err(|e| format!("Ge\u{00E7}ici kuyruk dosyas\u{0131} olu\u{015F}turulamad\u{0131}: {}", e))?;
+        if let Err(e) = f.write_all(&bytes) {
+            let _ = fs::remove_file(&tmp);
+            return Err(format!("Ge\u{00E7}ici kuyruk dosyas\u{0131}na yaz\u{0131}lamad\u{0131}: {}", e));
+        }
+        if let Err(e) = f.sync_all() {
+            let _ = fs::remove_file(&tmp);
+            return Err(format!("Ge\u{00E7}ici kuyruk dosyas\u{0131} diske yaz\u{0131}lamad\u{0131}: {}", e));
+        }
+    }
+
+    if let Ok(existing) = fs::read(&target) {
+        if serde_json::from_slice::<PersistedQueueData>(&existing).is_ok() {
+            let _ = fs::copy(&target, &bak);
+        }
+    }
+
+    if let Err(e) = fs::rename(&tmp, &target) {
+        let _ = fs::remove_file(&target);
+        if let Err(e2) = fs::rename(&tmp, &target) {
+            let _ = fs::remove_file(&tmp);
+            if !target.is_file() && bak.is_file() {
+                let _ = fs::copy(&bak, &target);
+            }
+            return Err(format!("Kuyruk dosyas\u{0131} g\u{00FC}ncellenemedi: {} / {}", e, e2));
+        }
+    }
+    Ok(())
+}
+
+fn persist_queue_sync(rev: u64, data: &PersistedQueueData) {
+    let lock = QUEUE_IO_LOCK.get_or_init(|| Mutex::new(()));
+    let Ok(_guard) = lock.lock() else {
+        return;
+    };
+    if rev <= QUEUE_LAST_SAVED_REV.load(Ordering::SeqCst) {
+        return;
+    }
+    match save_queue_atomic(data) {
+        Ok(()) => {
+            QUEUE_LAST_SAVED_REV.store(rev, Ordering::SeqCst);
+        }
+        Err(e) => {
+            append_log("WARN", &format!("Kuyruk diske kaydedilemedi: {}", e));
+        }
+    }
+}
+
+fn persist_queue_from_state(queue: &SharedQueue) {
+    let snap = queue.inner.lock().ok().map(|mut q| q.to_persisted_snapshot());
+    if let Some((rev, data)) = snap {
+        persist_queue_sync(rev, &data);
+    }
+}
+
+fn is_shutting_down(queue: &SharedQueue) -> bool {
+    queue
+        .inner
+        .lock()
+        .map(|g| g.shutting_down)
+        .unwrap_or(false)
+}
+
+fn default_max_concurrent() -> u32 {
+    1
+}
+
+fn normalize_max_concurrent(v: u32) -> u32 {
+    v.clamp(1, 5)
+}
+
+fn normalize_speed_limit_mbps(v: f64) -> f64 {
+    if v.is_finite() && v > 0.0 {
+        ((v.clamp(0.0, 1000.0)) * 10.0).round() / 10.0
+    } else {
+        0.0
+    }
+}
+
+fn format_ytdlp_rate_limit(total_mbps: f64, active_count: usize) -> Option<String> {
+    if !total_mbps.is_finite() || total_mbps <= 0.0 {
+        return None;
+    }
+    let divisor = active_count.max(1) as f64;
+    let per_job_mbps = total_mbps / divisor;
+    let kb_per_sec = (per_job_mbps * 1024.0).round() as u64;
+    Some(format!("{}K", kb_per_sec.max(16)))
+}
+
+fn active_rate_limit_arg(queue: &SharedQueue) -> Option<String> {
+    let g = queue.inner.lock().ok()?;
+    let active_n = g.active_ids.len().max(1);
+    format_ytdlp_rate_limit(g.speed_limit_mbps, active_n)
+}
+
+static COMPRESS_SLOT: std::sync::OnceLock<(Mutex<Option<u64>>, Condvar)> = std::sync::OnceLock::new();
+
+fn compress_slot() -> &'static (Mutex<Option<u64>>, Condvar) {
+    COMPRESS_SLOT.get_or_init(|| (Mutex::new(None), Condvar::new()))
+}
+
+fn is_compress_active_job(job_id: u64) -> bool {
+    let (lock, _) = compress_slot();
+    lock.lock().map(|g| *g == Some(job_id)).unwrap_or(false)
+}
+
+struct CompressSlotGuard {
+    job_id: u64,
+}
+
+impl Drop for CompressSlotGuard {
+    fn drop(&mut self) {
+        let (lock, cvar) = compress_slot();
+        if let Ok(mut g) = lock.lock() {
+            if *g == Some(self.job_id) {
+                *g = None;
+                cvar.notify_all();
+            }
+        }
+    }
+}
+
+fn acquire_compress_slot(
+    app: &AppHandle,
+    bridge: &SharedBridgeStatus,
+    queue: &SharedQueue,
+    job_id: u64,
+) -> Result<CompressSlotGuard, String> {
+    let (lock, cvar) = compress_slot();
+    let mut waited = false;
+    loop {
+        if is_shutting_down(queue) {
+            return Err("Uygulama kapat\u{0131}l\u{0131}yor.".to_string());
+        }
+        if is_job_cancelled(queue, job_id) {
+            return Err("\u{0130}ptal edildi.".to_string());
+        }
+        let mut g = lock
+            .lock()
+            .map_err(|_| "S\u{0131}k\u{0131}\u{015F}t\u{0131}rma kilidi al\u{0131}namad\u{0131}.".to_string())?;
+        if g.is_none() {
+            *g = Some(job_id);
+            return Ok(CompressSlotGuard { job_id });
+        }
+        if !waited {
+            waited = true;
+            drop(g);
+            update_job_progress(
+                app,
+                bridge,
+                queue,
+                job_id,
+                "S\u{0131}k\u{0131}\u{015F}t\u{0131}rma s\u{0131}ras\u{0131} bekleniyor...",
+                0.0,
+                "-",
+                "-",
+                true,
+            );
+            continue;
+        }
+        let _ = cvar.wait_timeout(g, std::time::Duration::from_millis(350));
+    }
+}
+
+fn is_job_resume(queue: &SharedQueue, job_id: u64) -> bool {
+    queue
+        .inner
+        .lock()
+        .map(|g| g.active_is_resume_ids.contains(&job_id))
+        .unwrap_or(false)
+}
+
+fn set_resume_video_path(queue: &SharedQueue, job_id: u64, path: &Path) {
+    let p_str = path.to_string_lossy().to_string();
+    let persist = if let Ok(mut q) = queue.inner.lock() {
+        if q.shutting_down {
+            None
+        } else if q.resume_video_paths.get(&job_id).map(|s| s.as_str()) == Some(p_str.as_str()) {
+            None
+        } else {
+            q.resume_video_paths.insert(job_id, p_str);
+            Some(q.to_persisted_snapshot())
+        }
+    } else {
+        None
+    };
+    if let Some((rev, data)) = persist {
+        persist_queue_sync(rev, &data);
+    }
+}
+
+fn run_resume_compress_only(
+    app: &AppHandle,
+    bridge: &SharedBridgeStatus,
+    queue: &SharedQueue,
+    job_id: u64,
+    input_path: &Path,
+    opts: &DownloadOptions,
+) -> Result<String, String> {
+    if is_shutting_down(queue) {
+        return Err("Uygulama kapat\u{0131}l\u{0131}yor.".to_string());
+    }
+    if is_job_cancelled(queue, job_id) {
+        return Err("\u{0130}ptal edildi.".to_string());
+    }
+    append_log(
+        "INFO",
+        &format!(
+            "[{}] (#{}) Yar\u{0131}m kalan s\u{0131}k\u{0131}\u{015F}t\u{0131}rma ba\u{015F}tan ba\u{015F}lat\u{0131}l\u{0131}yor: {}",
+            opts.source,
+            job_id,
+            input_path.display()
+        ),
+    );
+    update_job_progress(
+        app,
+        bridge,
+        queue,
+        job_id,
+        "S\u{0131}k\u{0131}\u{015F}t\u{0131}rma ba\u{015F}tan ba\u{015F}lat\u{0131}l\u{0131}yor...",
+        0.0,
+        "-",
+        "-",
+        true,
+    );
+    let (final_path, cmp_msg) = compress_video_after_download(
+        app,
+        bridge,
+        queue,
+        job_id,
+        input_path,
+        &opts.compress_preset,
+        opts.compress_target_mb,
+        &opts.compress_codec,
+    )?;
+    if is_shutting_down(queue) {
+        return Err("Uygulama kapat\u{0131}l\u{0131}yor.".to_string());
+    }
+    record_download_history(&final_path, "video", &opts.title, &opts.url, &opts.source);
+    let ok_msg = format!("{} | {}", cmp_msg, final_path.display());
+    append_log(
+        "INFO",
+        &format!(
+            "[{}] (#{}) S\u{0131}k\u{0131}\u{015F}t\u{0131}rma tamamland\u{0131}: {}",
+            opts.source,
+            job_id,
+            final_path.display()
+        ),
+    );
+    emit_progress(app, "download", "Tamamland\u{0131}!", 100.0, "-", "0s");
+    Ok(ok_msg)
+}
+
+fn shutdown_queue_and_processes(app: &AppHandle) {
+    let Some(queue_state) = app.try_state::<SharedQueue>() else {
+        return;
+    };
+    let queue = queue_state.inner();
+    let (pids_to_kill, persist_data) = {
+        let mut q = match queue.inner.lock() {
+            Ok(g) => g,
+            Err(_) => return,
+        };
+        if q.shutting_down {
+            return;
+        }
+        q.shutting_down = true;
+        for it in q.items.iter_mut() {
+            if matches!(it.status.as_str(), "active" | "queued") {
+                it.status = "interrupted".to_string();
+                it.stage = "Yar\u{0131}m kald\u{0131}".to_string();
+                it.speed = "-".to_string();
+                it.eta = "-".to_string();
+                it.error.clear();
+            }
+        }
+        q.pending.clear();
+        q.jobs.clear();
+        let mut pids: Vec<u32> = Vec::new();
+        for (_, list) in q.paused_pids_by_job.drain() {
+            for p in list {
+                if p > 0 && !pids.contains(&p) {
+                    pids.push(p);
+                }
+            }
+        }
+        for (_, apid) in q.active_pids.drain() {
+            if apid > 0 && !pids.contains(&apid) {
+                pids.push(apid);
+            }
+        }
+        let snap = q.to_persisted_snapshot();
+        (pids, snap)
+    };
+    queue.cvar.notify_all();
+    persist_queue_sync(persist_data.0, &persist_data.1);
+    resume_process_pids(&pids_to_kill);
+    for pid in pids_to_kill {
+        if pid > 0 {
+            resume_process_tree(pid);
+            kill_process_tree(pid);
+        }
+    }
+    get_compress_cancel().cancel();
+    append_log(
+        "INFO",
+        "Uygulama kapan\u{0131}\u{015F}\u{0131}: aktif s\u{00FC}re\u{00E7}ler sonland\u{0131}r\u{0131}ld\u{0131} ve kuyruk diske kaydedildi.",
+    );
 }
 
 impl QueueInner {
@@ -158,14 +518,101 @@ impl QueueInner {
             pending: VecDeque::new(),
             jobs: HashMap::new(),
             waiters: HashMap::new(),
-            active_id: None,
-            active_pid: None,
-            cancel_requested_id: None,
+            active_ids: std::collections::HashSet::new(),
+            active_pids: HashMap::new(),
+            cancel_requested_ids: std::collections::HashSet::new(),
             history_opts: HashMap::new(),
+            resume_video_paths: HashMap::new(),
+            resume_ids: std::collections::HashSet::new(),
+            active_is_resume_ids: std::collections::HashSet::new(),
+            shutting_down: false,
+            save_rev: 0,
             paused: false,
-            paused_pids: Vec::new(),
+            paused_pids_by_job: HashMap::new(),
+            max_concurrent: 1,
+            speed_limit_mbps: 0.0,
             next_id: 1,
         }
+    }
+
+    fn to_persisted_snapshot(&mut self) -> (u64, PersistedQueueData) {
+        self.save_rev = self.save_rev.saturating_add(1);
+        let mut opts_list = Vec::with_capacity(self.history_opts.len());
+        for (&id, opts) in &self.history_opts {
+            if self.items.iter().any(|it| it.id == id) {
+                opts_list.push(PersistedQueueOpt {
+                    id,
+                    opts: opts.clone(),
+                    resume_video_path: self.resume_video_paths.get(&id).cloned(),
+                });
+            }
+        }
+        (
+            self.save_rev,
+            PersistedQueueData {
+                next_id: self.next_id,
+                items: self.items.clone(),
+                opts: opts_list,
+            },
+        )
+    }
+
+    fn load_from_disk() -> Self {
+        let mut q = Self::new();
+        let candidates = [queue_file_path(), queue_backup_path()];
+        let mut loaded: Option<PersistedQueueData> = None;
+        for p in &candidates {
+            if let Ok(bytes) = fs::read(p) {
+                if let Ok(parsed) = serde_json::from_slice::<PersistedQueueData>(&bytes) {
+                    loaded = Some(parsed);
+                    break;
+                }
+            }
+        }
+        let Some(data) = loaded else {
+            return q;
+        };
+
+        let mut max_id = 0u64;
+        let mut converted = 0usize;
+        for mut it in data.items {
+            if it.id > max_id {
+                max_id = it.id;
+            }
+            if matches!(it.status.as_str(), "active" | "queued") {
+                it.status = "interrupted".to_string();
+                it.stage = "Yar\u{0131}m kald\u{0131}".to_string();
+                it.speed = "-".to_string();
+                it.eta = "-".to_string();
+                it.error.clear();
+                converted += 1;
+            }
+            q.items.push(it);
+        }
+        for entry in data.opts {
+            if entry.id > max_id {
+                max_id = entry.id;
+            }
+            q.history_opts.insert(entry.id, entry.opts);
+            if let Some(vp) = entry.resume_video_path {
+                if !vp.trim().is_empty() {
+                    q.resume_video_paths.insert(entry.id, vp);
+                }
+            }
+        }
+        q.next_id = data.next_id.max(max_id.saturating_add(1)).max(1);
+        if converted > 0 {
+            let (rev, snap) = q.to_persisted_snapshot();
+            persist_queue_sync(rev, &snap);
+            append_log(
+                "INFO",
+                &format!(
+                    "{} yar\u{0131}m kalan indirme kuyruktan y\u{00FC}klendi.",
+                    converted
+                ),
+            );
+        }
+        q
     }
 }
 
@@ -530,7 +977,17 @@ struct AppSettings {
     #[serde(default)]
     organize_by_type: bool,
     #[serde(default)]
-    extension_dir: String,
+        extension_dir: String,
+    #[serde(default = "default_max_concurrent")]
+    max_concurrent: u32,
+    #[serde(default)]
+        speed_limit_mbps: f64,
+    #[serde(default = "default_true")]
+    notify_on_complete: bool,
+    #[serde(default = "default_true")]
+    notify_on_error: bool,
+    #[serde(default = "default_true")]
+    notify_only_background: bool,
 }
 
 fn default_true() -> bool {
@@ -574,6 +1031,11 @@ impl Default for AppSettings {
             download_dir: String::new(),
             organize_by_type: false,
             extension_dir: String::new(),
+            max_concurrent: default_max_concurrent(),
+            speed_limit_mbps: 0.0,
+            notify_on_complete: true,
+            notify_on_error: true,
+            notify_only_background: true,
         }
     }
 }
@@ -588,7 +1050,9 @@ fn settings_file_path() -> PathBuf {
 fn load_app_settings() -> AppSettings {
     let path = settings_file_path();
     if let Ok(raw) = fs::read_to_string(&path) {
-        if let Ok(parsed) = serde_json::from_str::<AppSettings>(&raw) {
+        if let Ok(mut parsed) = serde_json::from_str::<AppSettings>(&raw) {
+            parsed.max_concurrent = normalize_max_concurrent(parsed.max_concurrent);
+            parsed.speed_limit_mbps = normalize_speed_limit_mbps(parsed.speed_limit_mbps);
             return parsed;
         }
     }
@@ -747,6 +1211,170 @@ fn get_app_settings(settings: State<'_, SharedAppSettings>) -> AppSettings {
 }
 
 #[tauri::command]
+fn set_download_limits(
+    settings: State<'_, SharedAppSettings>,
+    queue: State<'_, SharedQueue>,
+    max_concurrent: u32,
+    speed_limit_mbps: f64,
+) -> Result<AppSettings, String> {
+    let mc = normalize_max_concurrent(max_concurrent);
+    let sl = normalize_speed_limit_mbps(speed_limit_mbps);
+    let updated = {
+        let mut g = settings
+            .lock()
+            .map_err(|_| "Ayar kilidi al\u{0131}namad\u{0131}.".to_string())?;
+        g.max_concurrent = mc;
+        g.speed_limit_mbps = sl;
+        save_app_settings(&g)?;
+        g.clone()
+    };
+    if let Ok(mut q) = queue.inner.lock() {
+        q.max_concurrent = mc as usize;
+        q.speed_limit_mbps = sl;
+    }
+    queue.cvar.notify_all();
+    append_log(
+        "INFO",
+        &format!(
+            "\u{0130}ndirme limitleri g\u{00FC}ncellendi: e\u{015F}zamanl\u{0131}={}, toplam h\u{0131}z={}",
+            mc,
+            if sl > 0.0 {
+                format!("{} MB/s", sl)
+            } else {
+                "s\u{0131}n\u{0131}rs\u{0131}z".to_string()
+            }
+        ),
+    );
+    Ok(updated)
+}
+
+fn truncate_notif_text(s: &str, max_chars: usize) -> String {
+    let cleaned = s.split_whitespace().collect::<Vec<_>>().join(" ");
+    let mut chars = cleaned.chars();
+    let prefix: String = chars.by_ref().take(max_chars).collect();
+    if chars.next().is_some() {
+        format!("{}\u{2026}", prefix.trim_end())
+    } else {
+        prefix
+    }
+}
+
+fn build_notif_body(title: &str, detail: &str) -> String {
+    let t = truncate_notif_text(title, 80);
+    let d = truncate_notif_text(detail, 120);
+    if t.is_empty() {
+        d
+    } else if d.is_empty() {
+        t
+    } else {
+        format!("{} \u{2014} {}", t, d)
+    }
+}
+
+fn is_main_window_in_background(app: &AppHandle) -> bool {
+    let Some(w) = app.get_webview_window("main") else {
+        return true;
+    };
+    if !w.is_visible().unwrap_or(false) {
+        return true;
+    }
+    if w.is_minimized().unwrap_or(false) {
+        return true;
+    }
+    !w.is_focused().unwrap_or(false)
+}
+
+fn send_desktop_notification_checked(
+    app: &AppHandle,
+    kind: &str,
+    detail: &str,
+) -> Result<(), String> {
+    use tauri_plugin_notification::NotificationExt;
+    let is_en = app
+        .try_state::<SharedAppSettings>()
+        .and_then(|s| s.lock().ok().map(|g| g.language == "en"))
+        .unwrap_or(false);
+    let (title, fallback_body) = match (kind, is_en) {
+        ("done", true) => ("\u{015E}ip\u{015F}ak \u{2014} Download complete", "Your file is ready."),
+        ("done", false) => ("\u{015E}ip\u{015F}ak \u{2014} \u{0130}ndirme tamamland\u{0131}", "Dosyan\u{0131}z haz\u{0131}r."),
+        ("error", true) => ("\u{015E}ip\u{015F}ak \u{2014} Download failed", "An error occurred during download."),
+        ("error", false) => ("\u{015E}ip\u{015F}ak \u{2014} \u{0130}ndirme ba\u{015F}ar\u{0131}s\u{0131}z", "\u{0130}ndirme s\u{0131}ras\u{0131}nda bir hata olu\u{015F}tu."),
+        ("test", true) => ("\u{015E}ip\u{015F}ak \u{2014} Test notification", "Desktop notifications are working."),
+        _ => ("\u{015E}ip\u{015F}ak \u{2014} Test bildirimi", "Masa\u{00FC}st\u{00FC} bildirimleri \u{00E7}al\u{0131}\u{015F}\u{0131}yor."),
+    };
+    let body = if detail.trim().is_empty() {
+        fallback_body.to_string()
+    } else {
+        truncate_notif_text(detail, 180)
+    };
+    app.notification()
+        .builder()
+        .title(title)
+        .body(body)
+        .show()
+        .map_err(|e| e.to_string())
+}
+
+fn send_desktop_notification(app: &AppHandle, kind: &str, detail: &str, force: bool) {
+    if !force {
+        let (enabled, only_bg) = app
+            .try_state::<SharedAppSettings>()
+            .and_then(|s| {
+                s.lock().ok().map(|g| {
+                    let on = match kind {
+                        "done" => g.notify_on_complete,
+                        "error" => g.notify_on_error,
+                        _ => true,
+                    };
+                    (on, g.notify_only_background)
+                })
+            })
+            .unwrap_or((true, true));
+        if !enabled {
+            return;
+        }
+        if only_bg && !is_main_window_in_background(app) {
+            return;
+        }
+    }
+    if let Err(e) = send_desktop_notification_checked(app, kind, detail) {
+        append_log("WARN", &format!("Bildirim g\u{00F6}nderilemedi: {}", e));
+    }
+}
+
+#[tauri::command]
+fn set_notification_settings(
+    settings: State<'_, SharedAppSettings>,
+    notify_on_complete: bool,
+    notify_on_error: bool,
+    notify_only_background: bool,
+) -> Result<AppSettings, String> {
+    let updated = {
+        let mut g = settings
+            .lock()
+            .map_err(|_| "Ayar kilidi al\u{0131}namad\u{0131}.".to_string())?;
+        g.notify_on_complete = notify_on_complete;
+        g.notify_on_error = notify_on_error;
+        g.notify_only_background = notify_only_background;
+        save_app_settings(&g)?;
+        g.clone()
+    };
+    append_log(
+        "INFO",
+        &format!(
+            "Bildirim ayarlar\u{0131} g\u{00FC}ncellendi: tamamland\u{0131}={}, hata={}, arka_plan={}",
+            notify_on_complete, notify_on_error, notify_only_background
+        ),
+    );
+    Ok(updated)
+}
+
+#[tauri::command]
+fn send_test_notification(app: AppHandle) -> Result<(), String> {
+    send_desktop_notification_checked(&app, "test", "")
+}
+
+#[tauri::command]
 fn set_close_to_tray(
     settings: State<'_, SharedAppSettings>,
     enabled: bool,
@@ -805,6 +1433,7 @@ fn hide_to_tray(app: AppHandle) {
 
 #[tauri::command]
 fn quit_app(app: AppHandle, exit_flag: State<'_, SharedExitFlag>) {
+    shutdown_queue_and_processes(&app);
     exit_flag.store(true, Ordering::SeqCst);
     app.exit(0);
 }
@@ -1622,18 +2251,22 @@ fn is_job_cancelled(queue: &SharedQueue, job_id: u64) -> bool {
     queue
         .inner
         .lock()
-        .map(|g| g.cancel_requested_id == Some(job_id))
+        .map(|g| g.cancel_requested_ids.contains(&job_id))
         .unwrap_or(false)
 }
 
 fn set_active_pid(queue: &SharedQueue, job_id: u64, pid: Option<u32>) -> bool {
     let (cancelled, should_suspend) = if let Ok(mut g) = queue.inner.lock() {
-        if g.active_id == Some(job_id) {
-            g.active_pid = pid;
-            if pid.is_none() { g.paused_pids.clear(); }
+        if g.active_ids.contains(&job_id) {
+            if let Some(p) = pid {
+                g.active_pids.insert(job_id, p);
+            } else {
+                g.active_pids.remove(&job_id);
+                g.paused_pids_by_job.remove(&job_id);
+            }
         }
-        let c = g.cancel_requested_id == Some(job_id);
-        let s = !c && g.paused && g.active_id == Some(job_id);
+        let c = g.cancel_requested_ids.contains(&job_id) || g.shutting_down;
+        let s = !c && g.paused && g.active_ids.contains(&job_id);
         (c, s)
     } else {
         (false, false)
@@ -1643,9 +2276,15 @@ fn set_active_pid(queue: &SharedQueue, job_id: u64, pid: Option<u32>) -> bool {
             if p > 0 {
                 let suspended = suspend_process_tree(p);
                 if let Ok(mut g) = queue.inner.lock() {
-                    if g.paused && g.active_id == Some(job_id) && g.active_pid == Some(p) {
+                    if g.paused
+                        && g.active_ids.contains(&job_id)
+                        && g.active_pids.get(&job_id).copied() == Some(p)
+                    {
+                        let entry = g.paused_pids_by_job.entry(job_id).or_default();
                         for sp in suspended {
-                            if !g.paused_pids.contains(&sp) { g.paused_pids.push(sp); }
+                            if !entry.contains(&sp) {
+                                entry.push(sp);
+                            }
                         }
                     } else {
                         drop(g);
@@ -2574,6 +3213,19 @@ fn compress_video_after_download(
         .len();
     if orig_bytes == 0 {
         return Err("İndirilen video dosyası boş.".to_string());
+    }
+
+    if is_shutting_down(queue) {
+        return Err("Uygulama kapat\u{0131}l\u{0131}yor.".to_string());
+    }
+    set_resume_video_path(queue, job_id, input_path);
+    let _compress_guard = acquire_compress_slot(app, bridge, queue, job_id)?;
+    get_compress_cancel().reset();
+    if is_shutting_down(queue) {
+        return Err("Uygulama kapat\u{0131}l\u{0131}yor.".to_string());
+    }
+    if is_job_cancelled(queue, job_id) {
+        return Err("\u{0130}ptal edildi.".to_string());
     }
 
     let preset_norm = normalize_compress_preset(Some(preset));
@@ -3803,7 +4455,7 @@ fn run_music_download_inner(
 
     let ts = now_secs();
     let temp_dir = std::env::temp_dir();
-    let raw_prefix = format!("bdv_music_raw_{}_{}", ts, job_id);
+    let raw_prefix = format!("bdv_music_raw_{}_", job_id);
     let raw_tpl = temp_dir
         .join(format!("{}.%(ext)s", raw_prefix))
         .to_string_lossy()
@@ -3816,6 +4468,14 @@ fn run_music_download_inner(
     ycmd.env("PATH", format!("{};{}", dir.display(), old_path));
     ycmd.env("PYTHONIOENCODING", "utf-8");
     ycmd.stdout(Stdio::piped()).stderr(Stdio::piped());
+    if is_job_resume(queue, job_id) {
+        ycmd.args(["--continue", "--part"]);
+    } else {
+        ycmd.arg("--part");
+    }
+    if let Some(rate) = active_rate_limit_arg(queue) {
+        ycmd.args(["--limit-rate", &rate]);
+    }
     ycmd.args([
         "--newline",
         "--progress",
@@ -3883,8 +4543,10 @@ fn run_music_download_inner(
         return Err("İptal edildi.".to_string());
     }
     if !status.success() || raw_file_opt.is_none() {
-        if let Some(rf) = raw_file_opt {
-            let _ = fs::remove_file(rf);
+        if !is_shutting_down(queue) {
+            if let Some(rf) = raw_file_opt {
+                let _ = fs::remove_file(rf);
+            }
         }
         let tail = tail_utf8(&stderr_s, 260);
         return Err(if tail.is_empty() {
@@ -4112,7 +4774,7 @@ fn run_download_local_inner(
     }
 
     let ts = now_secs();
-    let temp_gif_src = std::env::temp_dir().join(format!("bdv_gif_src_{}_{}.mp4", ts, job_id));
+    let temp_gif_src = std::env::temp_dir().join(format!("bdv_gif_src_{}.mp4", job_id));
     let out_tpl = if is_gif {
         temp_gif_src.to_string_lossy().to_string()
     } else {
@@ -4140,10 +4802,17 @@ fn run_download_local_inner(
         "--newline",
         "--progress",
         "--no-playlist",
-        "--force-overwrites",
         "--concurrent-fragments",
         "8",
     ]);
+    if is_job_resume(queue, job_id) {
+        cmd.args(["--continue", "--part"]);
+    } else {
+        cmd.args(["--force-overwrites", "--part"]);
+    }
+    if let Some(rate) = active_rate_limit_arg(queue) {
+        cmd.args(["--limit-rate", &rate]);
+    }
 
     if has_ffmpeg {
         cmd.args(["--ffmpeg-location", &dir.to_string_lossy()]);
@@ -4505,7 +5174,9 @@ fn run_download_local_inner(
             ff_cmd.args(["-vf", &vf, "-loop", "0"]).arg(&gif_out);
 
             let ff_res = run_ffmpeg_cancellable(ff_cmd, queue, job_id);
-            let _ = fs::remove_file(&temp_gif_src);
+            if !is_shutting_down(queue) {
+                let _ = fs::remove_file(&temp_gif_src);
+            }
 
             match ff_res {
                 Ok((true, _)) if gif_out.exists() => {
@@ -4840,6 +5511,9 @@ fn enqueue_job(
             .inner
             .lock()
             .map_err(|_| "Kuyruk kilidi alınamadı.".to_string())?;
+        if q.shutting_down {
+            return Err("Uygulama kapat\u{0131}l\u{0131}yor.".to_string());
+        }
         let id = q.next_id;
         q.next_id += 1;
 
@@ -4892,6 +5566,7 @@ fn enqueue_job(
     if let Ok(mut b) = bridge.lock() {
         b.queue_len = queue_len;
     }
+    persist_queue_from_state(queue);
     emit_queue_snapshot(app, &snapshot);
     queue.cvar.notify_one();
 
@@ -4899,164 +5574,258 @@ fn enqueue_job(
 }
 
 fn start_queue_worker(app: AppHandle, bridge: SharedBridgeStatus, queue: SharedQueue) {
+    let init_cfg = load_app_settings();
+    if let Ok(mut q) = queue.inner.lock() {
+        q.max_concurrent = normalize_max_concurrent(init_cfg.max_concurrent) as usize;
+        q.speed_limit_mbps = normalize_speed_limit_mbps(init_cfg.speed_limit_mbps);
+    }
+
     std::thread::spawn(move || loop {
-        let (job_id, opts, waiter, snap_start, q_len_start) = {
+        let (claimed, snap_start, q_len_start, persist_start) = {
             let mut q = match queue.inner.lock() {
                 Ok(g) => g,
                 Err(_) => break,
             };
-            while q.pending.is_empty() || q.paused {
+            while !q.shutting_down
+                && (q.pending.is_empty()
+                    || q.paused
+                    || q.active_ids.len() >= q.max_concurrent.max(1))
+            {
                 q = match queue.cvar.wait(q) {
                     Ok(g) => g,
                     Err(_) => return,
                 };
             }
-            let Some(id) = q.pending.pop_front() else {
-                continue;
-            };
-            let Some(opts) = q.jobs.remove(&id) else {
-                continue;
-            };
-            let still_queued = q
-                .items
-                .iter()
-                .any(|it| it.id == id && it.status == "queued");
-            if !still_queued {
+            if q.shutting_down {
+                return;
+            }
+            let max_c = q.max_concurrent.max(1);
+            let mut claimed = Vec::new();
+            while q.active_ids.len() < max_c && !q.pending.is_empty() {
+                let Some(id) = q.pending.pop_front() else {
+                    break;
+                };
+                let Some(opts) = q.jobs.remove(&id) else {
+                    continue;
+                };
+                let still_queued = q
+                    .items
+                    .iter()
+                    .any(|it| it.id == id && it.status == "queued");
+                if !still_queued {
+                    continue;
+                }
+                let is_resume = q.resume_ids.remove(&id);
+                let resume_cmp_path = q
+                    .resume_video_paths
+                    .get(&id)
+                    .cloned()
+                    .filter(|p| Path::new(p).is_file());
+                if let Some(it) = q.items.iter_mut().find(|it| it.id == id) {
+                    it.status = "active".to_string();
+                    if resume_cmp_path.is_some() {
+                        it.stage = "S\u{0131}k\u{0131}\u{015F}t\u{0131}rma ba\u{015F}tan ba\u{015F}lat\u{0131}l\u{0131}yor...".to_string();
+                        it.percent = 0.0;
+                    } else if is_resume {
+                        it.stage = "S\u{00FC}rd\u{00FC}r\u{00FC}l\u{00FC}yor...".to_string();
+                    } else {
+                        it.stage = "Ba\u{015F}lat\u{0131}l\u{0131}yor...".to_string();
+                        it.percent = 0.0;
+                    }
+                    it.speed = "-".to_string();
+                    it.eta = "-".to_string();
+                    it.error.clear();
+                    it.message.clear();
+                }
+                q.active_ids.insert(id);
+                q.active_pids.remove(&id);
+                q.paused_pids_by_job.remove(&id);
+                q.cancel_requested_ids.remove(&id);
+                if is_resume {
+                    q.active_is_resume_ids.insert(id);
+                } else {
+                    q.active_is_resume_ids.remove(&id);
+                }
+                let waiter = q.waiters.remove(&id);
+                claimed.push((id, opts, waiter, resume_cmp_path));
+            }
+            if claimed.is_empty() {
                 continue;
             }
-            if let Some(it) = q.items.iter_mut().find(|it| it.id == id) {
-                it.status = "active".to_string();
-                it.stage = "Başlatılıyor...".to_string();
-                it.percent = 0.0;
-                it.speed = "-".to_string();
-                it.eta = "-".to_string();
-                it.error.clear();
-                it.message.clear();
-            }
-            q.active_id = Some(id);
-            q.active_pid = None;
-            q.paused_pids.clear();
-            q.cancel_requested_id = None;
-            let waiter = q.waiters.remove(&id);
             let q_len = q.pending.len();
             let snap = q.items.clone();
-            (id, opts, waiter, snap, q_len)
+            let persist_start = q.to_persisted_snapshot();
+            (claimed, snap, q_len, persist_start)
         };
 
         if let Ok(mut b) = bridge.lock() {
+            let was_active = b.active;
             b.active = true;
-            b.active_id = Some(job_id);
+            if !was_active {
+                if let Some((first_id, _, _, _)) = claimed.first() {
+                    b.active_id = Some(*first_id);
+                }
+                b.stage = "Ba\u{015F}lat\u{0131}l\u{0131}yor...".to_string();
+                b.percent = 0.0;
+                b.speed = "-".to_string();
+                b.eta = "-".to_string();
+                b.last_ok = false;
+                b.last_msg.clear();
+                b.last_error.clear();
+            }
             b.queue_len = q_len_start;
-            b.stage = "Başlatılıyor...".to_string();
-            b.percent = 0.0;
-            b.speed = "-".to_string();
-            b.eta = "-".to_string();
-            b.last_ok = false;
-            b.last_msg.clear();
-            b.last_error.clear();
         }
+        persist_queue_sync(persist_start.0, &persist_start.1);
         emit_queue_snapshot(&app, &snap_start);
 
-        let result = run_download_local(&app, &bridge, &queue, job_id, &opts);
+        for (job_id, opts, waiter, resume_cmp_path) in claimed {
+            let app_w = app.clone();
+            let bridge_w = bridge.clone();
+            let queue_w = queue.clone();
+            std::thread::spawn(move || {
+                let result = if let Some(ref cmp_p) = resume_cmp_path {
+                    run_resume_compress_only(
+                        &app_w,
+                        &bridge_w,
+                        &queue_w,
+                        job_id,
+                        Path::new(cmp_p),
+                        &opts,
+                    )
+                } else {
+                    run_download_local(&app_w, &bridge_w, &queue_w, job_id, &opts)
+                };
 
-        let (snap_end, q_len_end, final_res) = {
-            let mut q = match queue.inner.lock() {
-                Ok(g) => g,
-                Err(_) => break,
-            };
-            let was_cancelled = q.cancel_requested_id == Some(job_id);
-            q.active_id = None;
-            q.active_pid = None;
-            q.paused_pids.clear();
-            q.cancel_requested_id = None;
+                let (snap_end, q_len_end, still_active_id, was_cancelled_end, notif_title, final_res) = {
+                    let mut q = match queue_w.inner.lock() {
+                        Ok(g) => g,
+                        Err(_) => return,
+                    };
+                    let was_cancelled = q.cancel_requested_ids.remove(&job_id);
+                    let notif_title = q.items.iter().find(|it| it.id == job_id).map(|it| it.title.clone()).unwrap_or_default();
+                    q.active_ids.remove(&job_id);
+                    q.active_pids.remove(&job_id);
+                    q.active_is_resume_ids.remove(&job_id);
+                    q.paused_pids_by_job.remove(&job_id);
+                    if q.shutting_down {
+                        if let Some(tx) = waiter {
+                            let _ = tx.send(Err("Uygulama kapat\u{0131}ld\u{0131}.".to_string()));
+                        }
+                        return;
+                    }
+                    q.resume_video_paths.remove(&job_id);
+                    q.resume_ids.remove(&job_id);
 
-            let final_res = if was_cancelled {
-                Err("İptal edildi.".to_string())
-            } else {
-                result
-            };
+                    let final_res = if was_cancelled {
+                        Err("\u{0130}ptal edildi.".to_string())
+                    } else {
+                        result
+                    };
 
-            if let Some(it) = q.items.iter_mut().find(|it| it.id == job_id) {
-                it.speed = "-".to_string();
+                    if let Some(it) = q.items.iter_mut().find(|it| it.id == job_id) {
+                        it.speed = "-".to_string();
+                        match &final_res {
+                            Ok(msg) => {
+                                it.status = "done".to_string();
+                                it.stage = "Tamamland\u{0131}!".to_string();
+                                it.percent = 100.0;
+                                it.eta = "0s".to_string();
+                                it.message = msg.clone();
+                                it.error.clear();
+                            }
+                            Err(err) => {
+                                it.status = if was_cancelled {
+                                    "cancelled".to_string()
+                                } else {
+                                    "error".to_string()
+                                };
+                                it.stage = if was_cancelled {
+                                    "\u{0130}ptal edildi".to_string()
+                                } else {
+                                    "Hata".to_string()
+                                };
+                                it.eta = "-".to_string();
+                                it.error = err.clone();
+                            }
+                        }
+                    }
+
+                    let finished_count = q
+                        .items
+                        .iter()
+                        .filter(|it| matches!(it.status.as_str(), "done" | "error" | "cancelled"))
+                        .count();
+                    if finished_count > MAX_FINISHED_QUEUE_ITEMS {
+                        let mut to_remove = finished_count - MAX_FINISHED_QUEUE_ITEMS;
+                        let mut pruned_ids: Vec<u64> = Vec::new();
+                        q.items.retain(|it| {
+                            if to_remove > 0
+                                && matches!(it.status.as_str(), "done" | "error" | "cancelled")
+                            {
+                                pruned_ids.push(it.id);
+                                to_remove -= 1;
+                                false
+                            } else {
+                                true
+                            }
+                        });
+                        for pid in pruned_ids {
+                            q.history_opts.remove(&pid);
+                            q.resume_video_paths.remove(&pid);
+                            q.resume_ids.remove(&pid);
+                        }
+                    }
+
+                    let q_len = q.pending.len();
+                    let next_active = q.active_ids.iter().next().copied();
+                    let snap = q.items.clone();
+                    (snap, q_len, next_active, was_cancelled, notif_title, final_res)
+                };
+
+                queue_w.cvar.notify_all();
+
+                if let Ok(mut b) = bridge_w.lock() {
+                    b.active = still_active_id.is_some();
+                    b.active_id = still_active_id;
+                    b.queue_len = q_len_end;
+                    match &final_res {
+                        Ok(msg) => {
+                            if still_active_id.is_none() {
+                                b.stage = "Tamamland\u{0131}!".to_string();
+                                b.percent = 100.0;
+                            }
+                            b.last_ok = true;
+                            b.last_msg = msg.clone();
+                            b.last_error.clear();
+                        }
+                        Err(err) => {
+                            if still_active_id.is_none() {
+                                b.stage = "Hata".to_string();
+                            }
+                            b.last_ok = false;
+                            b.last_error = err.clone();
+                        }
+                    }
+                }
+
+                persist_queue_from_state(&queue_w);
+                emit_queue_snapshot(&app_w, &snap_end);
                 match &final_res {
                     Ok(msg) => {
-                        it.status = "done".to_string();
-                        it.stage = "Tamamlandı!".to_string();
-                        it.percent = 100.0;
-                        it.eta = "0s".to_string();
-                        it.message = msg.clone();
-                        it.error.clear();
+                        let body = build_notif_body(&notif_title, msg);
+                        send_desktop_notification(&app_w, "done", &body, false);
                     }
                     Err(err) => {
-                        it.status = if was_cancelled {
-                            "cancelled".to_string()
-                        } else {
-                            "error".to_string()
-                        };
-                        it.stage = if was_cancelled {
-                            "İptal edildi".to_string()
-                        } else {
-                            "Hata".to_string()
-                        };
-                        it.eta = "-".to_string();
-                        it.error = err.clone();
+                        if !was_cancelled_end {
+                            let body = build_notif_body(&notif_title, err);
+                            send_desktop_notification(&app_w, "error", &body, false);
+                        }
                     }
                 }
-            }
-
-            // Eski tamamlanmış kayıtları sınırla
-            let finished_count = q
-                .items
-                .iter()
-                .filter(|it| matches!(it.status.as_str(), "done" | "error" | "cancelled"))
-                .count();
-            if finished_count > MAX_FINISHED_QUEUE_ITEMS {
-                let mut to_remove = finished_count - MAX_FINISHED_QUEUE_ITEMS;
-                let mut pruned_ids: Vec<u64> = Vec::new();
-                q.items.retain(|it| {
-                    if to_remove > 0
-                        && matches!(it.status.as_str(), "done" | "error" | "cancelled")
-                    {
-                        pruned_ids.push(it.id);
-                        to_remove -= 1;
-                        false
-                    } else {
-                        true
-                    }
-                });
-                for pid in pruned_ids {
-                    q.history_opts.remove(&pid);
+                if let Some(tx) = waiter {
+                    let _ = tx.send(final_res);
                 }
-            }
-
-            let q_len = q.pending.len();
-            let snap = q.items.clone();
-            (snap, q_len, final_res)
-        };
-
-        if let Ok(mut b) = bridge.lock() {
-            b.active = false;
-            b.active_id = None;
-            b.queue_len = q_len_end;
-            match &final_res {
-                Ok(msg) => {
-                    b.stage = "Tamamlandı!".to_string();
-                    b.percent = 100.0;
-                    b.last_ok = true;
-                    b.last_msg = msg.clone();
-                    b.last_error.clear();
-                }
-                Err(err) => {
-                    b.stage = "Hata".to_string();
-                    b.last_ok = false;
-                    b.last_error = err.clone();
-                }
-            }
-        }
-
-        emit_queue_snapshot(&app, &snap_end);
-        if let Some(tx) = waiter {
-            let _ = tx.send(final_res);
+            });
         }
     });
 }
@@ -5900,7 +6669,7 @@ fn cancel_queue_item(
     id: u64,
 ) -> Result<String, String> {
     enum CancelAction {
-        KillActive(u32, Vec<u32>),
+        KillActive(u64, u32, Vec<u32>),
         RemovedQueued(Option<SyncSender<Result<String, String>>>, usize),
         NotFound,
     }
@@ -5909,23 +6678,28 @@ fn cancel_queue_item(
         let mut q = queue
             .inner
             .lock()
-            .map_err(|_| "Kuyruk kilidi alınamadı.".to_string())?;
-        if q.active_id == Some(id) {
-            q.cancel_requested_id = Some(id);
+            .map_err(|_| "Kuyruk kilidi al\u{0131}namad\u{0131}.".to_string())?;
+        if q.active_ids.contains(&id) {
+            q.cancel_requested_ids.insert(id);
             if let Some(it) = q.items.iter_mut().find(|it| it.id == id) {
-                it.stage = "İptal ediliyor...".to_string();
+                it.stage = "\u{0130}ptal ediliyor...".to_string();
             }
-            let pid = q.active_pid.unwrap_or(0);
-            let paused_pids = std::mem::take(&mut q.paused_pids);
-            (CancelAction::KillActive(pid, paused_pids), Some(q.items.clone()))
+            let pid = q.active_pids.get(&id).copied().unwrap_or(0);
+            let paused_pids = q.paused_pids_by_job.remove(&id).unwrap_or_default();
+            (
+                CancelAction::KillActive(id, pid, paused_pids),
+                Some(q.items.clone()),
+            )
         } else if q.items.iter().any(|it| it.id == id && it.status == "queued") {
             q.pending.retain(|&x| x != id);
             q.jobs.remove(&id);
+            q.resume_video_paths.remove(&id);
+            q.resume_ids.remove(&id);
             let waiter = q.waiters.remove(&id);
             if let Some(it) = q.items.iter_mut().find(|it| it.id == id) {
                 it.status = "cancelled".to_string();
-                it.stage = "İptal edildi".to_string();
-                it.error = "İptal edildi.".to_string();
+                it.stage = "\u{0130}ptal edildi".to_string();
+                it.error = "\u{0130}ptal edildi.".to_string();
                 it.speed = "-".to_string();
                 it.eta = "-".to_string();
             }
@@ -5937,11 +6711,15 @@ fn cancel_queue_item(
     };
 
     if let Some(items) = snap {
+        persist_queue_from_state(queue.inner());
         emit_queue_snapshot(&app, &items);
     }
 
     match action {
-        CancelAction::KillActive(pid, paused_pids) => {
+        CancelAction::KillActive(job_id, pid, paused_pids) => {
+            if is_compress_active_job(job_id) {
+                get_compress_cancel().cancel();
+            }
             resume_process_pids(&paused_pids);
             if pid > 0 {
                 resume_process_tree(pid);
@@ -5954,11 +6732,11 @@ fn cancel_queue_item(
                 b.queue_len = q_len;
             }
             if let Some(tx) = waiter {
-                let _ = tx.send(Err("İptal edildi.".to_string()));
+                let _ = tx.send(Err("\u{0130}ptal edildi.".to_string()));
             }
             Ok("Kuyruktan iptal edildi.".to_string())
         }
-        CancelAction::NotFound => Err("İptal edilecek öğe bulunamadı.".to_string()),
+        CancelAction::NotFound => Err("\u{0130}ptal edilecek \u{00F6}\u{011F}e bulunamad\u{0131}.".to_string()),
     }
 }
 
@@ -5969,15 +6747,18 @@ fn remove_queue_item(app: AppHandle, queue: State<'_, SharedQueue>, id: u64) -> 
             .inner
             .lock()
             .map_err(|_| "Kuyruk kilidi alınamadı.".to_string())?;
-        if q.active_id == Some(id) {
+        if q.active_ids.contains(&id) {
             return Err("Aktif indirmeyi önce iptal et.".to_string());
         }
         q.pending.retain(|&x| x != id);
         q.jobs.remove(&id);
         q.history_opts.remove(&id);
+        q.resume_video_paths.remove(&id);
+        q.resume_ids.remove(&id);
         q.items.retain(|it| it.id != id);
         q.items.clone()
     };
+    persist_queue_from_state(queue.inner());
     emit_queue_snapshot(&app, &snap);
     Ok(())
 }
@@ -6001,6 +6782,7 @@ fn clear_finished_queue(app: AppHandle, queue: State<'_, SharedQueue>) {
         }
     };
     if let Some(items) = snap {
+        persist_queue_from_state(queue.inner());
         emit_queue_snapshot(&app, &items);
     }
 }
@@ -6013,31 +6795,54 @@ fn get_queue_paused(queue: State<'_, SharedQueue>) -> bool {
 #[tauri::command]
 fn toggle_queue_pause(app: AppHandle, queue: State<'_, SharedQueue>) -> Result<bool, String> {
     use tauri::Emitter;
-    let (next_paused, active_id, active_pid, paused_pids, snap) = {
-        let mut q = queue.inner.lock().map_err(|_| "Kuyruk kilidi alinamadi.".to_string())?;
+    let (next_paused, active_jobs, prev_paused_all, snap) = {
+        let mut q = queue
+            .inner
+            .lock()
+            .map_err(|_| "Kuyruk kilidi al\u{0131}namad\u{0131}.".to_string())?;
         let next = !q.paused;
         q.paused = next;
-        if let Some(aid) = q.active_id {
-            if let Some(it) = q.items.iter_mut().find(|it| it.id == aid) {
+        let active_ids: Vec<u64> = q.active_ids.iter().copied().collect();
+        for aid in &active_ids {
+            if let Some(it) = q.items.iter_mut().find(|it| it.id == *aid) {
                 if next {
-                    it.stage = "Duraklat?ld?".to_string();
+                    it.stage = "Duraklat\u{0131}ld\u{0131}".to_string();
                     it.speed = "-".to_string();
                 } else {
-                    it.stage = "S?rd?r?l?yor...".to_string();
+                    it.stage = "S\u{00FC}rd\u{00FC}r\u{00FC}l\u{00FC}yor...".to_string();
                 }
             }
         }
-        let prev_paused = if next { Vec::new() } else { std::mem::take(&mut q.paused_pids) };
-        (next, q.active_id, q.active_pid, prev_paused, q.items.clone())
+        let jobs: Vec<(u64, u32)> = active_ids
+            .into_iter()
+            .filter_map(|aid| q.active_pids.get(&aid).copied().map(|p| (aid, p)))
+            .collect();
+        let prev_paused: Vec<u32> = if next {
+            Vec::new()
+        } else {
+            q.paused_pids_by_job
+                .drain()
+                .flat_map(|(_, v)| v.into_iter())
+                .collect()
+        };
+        (next, jobs, prev_paused, q.items.clone())
     };
 
     if next_paused {
-        if let (Some(aid), Some(pid)) = (active_id, active_pid) {
+        for (aid, pid) in active_jobs {
             if pid > 0 {
                 let suspended = suspend_process_tree(pid);
                 if let Ok(mut q) = queue.inner.lock() {
-                    if q.paused && q.active_id == Some(aid) && q.active_pid == Some(pid) {
-                        q.paused_pids = suspended;
+                    if q.paused
+                        && q.active_ids.contains(&aid)
+                        && q.active_pids.get(&aid).copied() == Some(pid)
+                    {
+                        let entry = q.paused_pids_by_job.entry(aid).or_default();
+                        for sp in suspended {
+                            if !entry.contains(&sp) {
+                                entry.push(sp);
+                            }
+                        }
                     } else {
                         drop(q);
                         resume_process_pids(&suspended);
@@ -6046,13 +6851,16 @@ fn toggle_queue_pause(app: AppHandle, queue: State<'_, SharedQueue>) -> Result<b
             }
         }
     } else {
-        resume_process_pids(&paused_pids);
-        if let Some(pid) = active_pid {
-            if pid > 0 { resume_process_tree(pid); }
+        resume_process_pids(&prev_paused_all);
+        for (_, pid) in active_jobs {
+            if pid > 0 {
+                resume_process_tree(pid);
+            }
         }
         queue.cvar.notify_all();
     }
 
+    persist_queue_from_state(queue.inner());
     emit_queue_snapshot(&app, &snap);
     let _ = app.emit("queue-paused", next_paused);
     Ok(next_paused)
@@ -6067,7 +6875,7 @@ fn retry_queue_item(
 ) -> Result<QueueItem, String> {
     let opts = {
         let q = queue.inner.lock().map_err(|_| "Kuyruk kilidi alinamadi.".to_string())?;
-        let ok = q.items.iter().any(|it| it.id == id && matches!(it.status.as_str(), "error" | "cancelled"));
+        let ok = q.items.iter().any(|it| it.id == id && matches!(it.status.as_str(), "error" | "cancelled" | "interrupted"));
         if !ok {
             return Err("Yaln?zca hatal? veya iptal edilen indirmeler tekrar denenebilir.".to_string());
         }
@@ -6080,14 +6888,142 @@ fn retry_queue_item(
     let snap = if let Ok(mut q) = queue.inner.lock() {
         q.items.retain(|it| it.id != id);
         q.history_opts.remove(&id);
+        q.resume_video_paths.remove(&id);
+        q.resume_ids.remove(&id);
         Some(q.items.clone())
     } else {
         None
     };
     if let Some(items) = snap {
+        persist_queue_from_state(queue.inner());
         emit_queue_snapshot(&app, &items);
     }
     Ok(item)
+}
+
+#[tauri::command]
+fn resume_queue_item(
+    app: AppHandle,
+    queue: State<'_, SharedQueue>,
+    bridge: State<'_, SharedBridgeStatus>,
+    id: u64,
+) -> Result<QueueItem, String> {
+    let (item, snap, q_len, persist) = {
+        let mut q = queue
+            .inner
+            .lock()
+            .map_err(|_| "Kuyruk kilidi al\u{0131}namad\u{0131}.".to_string())?;
+        if q.shutting_down {
+            return Err("Uygulama kapat\u{0131}l\u{0131}yor.".to_string());
+        }
+        let ok = q
+            .items
+            .iter()
+            .any(|it| it.id == id && it.status == "interrupted");
+        if !ok {
+            return Err("Yaln\u{0131}zca yar\u{0131}m kalan indirmeler s\u{00FC}rd\u{00FC}r\u{00FC}lebilir.".to_string());
+        }
+        let opts = q
+            .history_opts
+            .get(&id)
+            .cloned()
+            .ok_or_else(|| "Orijinal ayarlar bulunamad\u{0131}; linki yeniden ekle.".to_string())?;
+        if let Some(vp) = q.resume_video_paths.get(&id) {
+            if !Path::new(vp).is_file() {
+                q.resume_video_paths.remove(&id);
+            }
+        }
+        let ret_item = {
+            let it = q
+                .items
+                .iter_mut()
+                .find(|it| it.id == id)
+                .ok_or_else(|| "Yar\u{0131}m kalan indirme bulunamad\u{0131}.".to_string())?;
+            it.status = "queued".to_string();
+            it.stage = "S\u{0131}rada".to_string();
+            it.speed = "-".to_string();
+            it.eta = "-".to_string();
+            it.error.clear();
+            it.clone()
+        };
+        if !q.pending.contains(&id) {
+            q.pending.push_back(id);
+        }
+        q.jobs.insert(id, opts);
+        q.resume_ids.insert(id);
+        let q_len = q.pending.len();
+        let snap = q.items.clone();
+        let persist = q.to_persisted_snapshot();
+        (ret_item, snap, q_len, persist)
+    };
+    if let Ok(mut b) = bridge.lock() {
+        b.queue_len = q_len;
+    }
+    persist_queue_sync(persist.0, &persist.1);
+    emit_queue_snapshot(&app, &snap);
+    queue.cvar.notify_one();
+    Ok(item)
+}
+
+#[tauri::command]
+fn resume_all_interrupted(
+    app: AppHandle,
+    queue: State<'_, SharedQueue>,
+    bridge: State<'_, SharedBridgeStatus>,
+) -> Result<usize, String> {
+    let (count, snap, q_len, persist) = {
+        let mut q = queue
+            .inner
+            .lock()
+            .map_err(|_| "Kuyruk kilidi al\u{0131}namad\u{0131}.".to_string())?;
+        if q.shutting_down {
+            return Err("Uygulama kapat\u{0131}l\u{0131}yor.".to_string());
+        }
+        let target_ids: Vec<u64> = q
+            .items
+            .iter()
+            .filter(|it| it.status == "interrupted" && q.history_opts.contains_key(&it.id))
+            .map(|it| it.id)
+            .collect();
+        if target_ids.is_empty() {
+            return Ok(0);
+        }
+        let mut count = 0usize;
+        for id in target_ids {
+            let Some(opts) = q.history_opts.get(&id).cloned() else {
+                continue;
+            };
+            if let Some(vp) = q.resume_video_paths.get(&id) {
+                if !Path::new(vp).is_file() {
+                    q.resume_video_paths.remove(&id);
+                }
+            }
+            if let Some(it) = q.items.iter_mut().find(|it| it.id == id) {
+                it.status = "queued".to_string();
+                it.stage = "S\u{0131}rada".to_string();
+                it.speed = "-".to_string();
+                it.eta = "-".to_string();
+                it.error.clear();
+            }
+            if !q.pending.contains(&id) {
+                q.pending.push_back(id);
+            }
+            q.jobs.insert(id, opts);
+            q.resume_ids.insert(id);
+            count += 1;
+        }
+        let q_len = q.pending.len();
+        let snap = q.items.clone();
+        let persist = q.to_persisted_snapshot();
+        (count, snap, q_len, persist)
+    };
+    if let Ok(mut b) = bridge.lock() {
+        b.queue_len = q_len;
+    }
+    persist_queue_sync(persist.0, &persist.1);
+    emit_queue_snapshot(&app, &snap);
+    queue.cvar.notify_all();
+    Ok(count)
 }
 
 #[tauri::command]
@@ -6222,7 +7158,7 @@ fn is_any_download_busy(bridge: &SharedBridgeStatus, queue: &SharedQueue) -> boo
     let q_busy = queue
         .inner
         .lock()
-        .map(|g| g.active_id.is_some() || !g.pending.is_empty())
+        .map(|g| !g.active_ids.is_empty() || !g.pending.is_empty())
         .unwrap_or(false);
     let b_busy = bridge.lock().map(|g| g.active).unwrap_or(false);
     q_busy || b_busy
@@ -6436,9 +7372,7 @@ fn apply_update_and_restart(
     queue: State<'_, SharedQueue>,
     exit_flag: State<'_, SharedExitFlag>,
 ) -> Result<String, String> {
-    if is_any_download_busy(bridge.inner(), queue.inner()) {
-        return Err("Aktif veya sırada bekleyen bir indirme var. İndirme tamamlanmadan veya iptal edilmeden yeniden başlatılamaz.".to_string());
-    }
+    let _ = (bridge, queue);
 
     let pending_asset = {
         let g = state.lock().map_err(|_| "Güncelleme durumu okunamadı.".to_string())?;
@@ -6464,6 +7398,7 @@ fn apply_update_and_restart(
         .map_err(|e| format!("Güncelleme uygulanamadı: {}", e))?;
 
     append_log("INFO", &format!("v{} güncellemesi uygulanıyor, uygulama yeniden başlatılıyor.", ver));
+    shutdown_queue_and_processes(&app);
     exit_flag.store(true, Ordering::SeqCst);
 
     let app_exit = app.clone();
@@ -8263,7 +9198,7 @@ fn main() {
 
     let bridge_status: SharedBridgeStatus = Arc::new(Mutex::new(BridgeStatus::default()));
     let queue_state: SharedQueue = Arc::new(QueueState {
-        inner: Mutex::new(QueueInner::new()),
+        inner: Mutex::new(QueueInner::load_from_disk()),
         cvar: Condvar::new(),
     });
     let t_settings = std::time::Instant::now();
@@ -8288,6 +9223,7 @@ fn main() {
     let u_setup = update_state.clone();
 
     tauri::Builder::default()
+        .plugin(tauri_plugin_notification::init())
         .manage(bridge_status)
         .manage(queue_state)
         .manage(app_settings)
@@ -8385,6 +9321,7 @@ fn main() {
                         let _ = Command::new("explorer").arg(dir).spawn();
                     }
                     "quit" => {
+                        shutdown_queue_and_processes(app);
                         if let Some(flag) = app.try_state::<SharedExitFlag>() {
                             flag.store(true, Ordering::SeqCst);
                         }
@@ -8456,6 +9393,8 @@ fn main() {
                     api.prevent_close();
                     let _ = window.hide();
                     append_log("INFO", "Pencere sistem tepsisine gizlendi.");
+                } else {
+                    shutdown_queue_and_processes(app);
                 }
             }
         })
@@ -8468,6 +9407,9 @@ fn main() {
             was_started_minimized,
             get_app_settings,
             set_close_to_tray,
+            set_download_limits,
+            set_notification_settings,
+            send_test_notification,
             set_autostart,
             hide_to_tray,
             quit_app,
@@ -8486,6 +9428,8 @@ fn main() {
             get_queue_paused,
             toggle_queue_pause,
             retry_queue_item,
+            resume_queue_item,
+            resume_all_interrupted,
             download_local,
             open_downloads,
             get_storage_paths,
@@ -8514,6 +9458,11 @@ fn main() {
             open_log_file,
             clear_logs
         ])
-        .run(tauri::generate_context!())
-        .expect("Tauri başlatılamadı");
+        .build(tauri::generate_context!())
+        .expect("Tauri uygulamas\u{0131} ba\u{015F}lat\u{0131}lamad\u{0131}")
+        .run(|app_handle, event| {
+            if matches!(event, tauri::RunEvent::ExitRequested { .. } | tauri::RunEvent::Exit) {
+                shutdown_queue_and_processes(app_handle);
+            }
+        });
 }
