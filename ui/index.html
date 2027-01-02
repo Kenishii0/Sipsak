@@ -1499,29 +1499,42 @@
       <style id="cfg-v2-style">
         #tab-settings.active { padding-bottom: 42vh; }
         #tab-settings .hidden { display: none !important; }
-        #tab-settings > h1.title { font-size: 22px; font-weight: 600; margin: 0; }
+        #tab-settings > h1.title { font-size: 25px; font-weight: 600; margin: 0; }
         #tab-settings .cfg-tabs {
           display: flex;
+          flex-wrap: wrap;
           gap: 4px;
           margin-top: 10px;
           border-bottom: 1px solid var(--border);
           position: sticky;
           top: 0;
-          z-index: 6;
+          z-index: 20;
           background: var(--bg);
-          padding-top: 4px;
-          overflow-x: auto;
+          padding-top: 6px;
+          overflow: visible;
+        }
+        #tab-settings .cfg-tabs.is-stuck::before {
+          content: "";
+          position: absolute;
+          left: calc(-1 * var(--cfg-pl, 0px));
+          right: calc(-1 * var(--cfg-pr, 0px));
+          bottom: 100%;
+          height: 96px;
+          background: var(--bg);
+          pointer-events: none;
         }
         #tab-settings .cfg-tab {
+          position: relative;
+          z-index: 1;
           font: inherit;
-          font-size: 13.5px;
+          font-size: 15px;
           color: var(--muted);
           background: none;
           border: 0;
           border-bottom: 2px solid transparent;
           border-radius: 0;
-          height: 38px;
-          padding: 0 10px;
+          height: 42px;
+          padding: 0 13px;
           white-space: nowrap;
           cursor: pointer;
           flex: none;
@@ -1536,49 +1549,59 @@
         #tab-settings .cfg-sec {
           display: flex;
           flex-direction: column;
-          margin-top: 26px;
+          margin-top: 28px;
+          scroll-margin-top: 72px;
         }
         #tab-settings .cfg-sec-title {
-          font-size: 16px;
+          font-size: 19px;
           font-weight: 600;
           color: var(--text);
           margin: 0;
-          padding-bottom: 4px;
+          padding-bottom: 6px;
           border-bottom: 1px solid var(--border);
         }
         #tab-settings .cfg-row {
           display: flex;
           justify-content: space-between;
           align-items: center;
-          gap: 16px;
-          min-height: 52px;
-          padding: 6px 0;
+          gap: 18px;
+          min-height: 58px;
+          padding: 8px 0;
           border-bottom: 1px solid var(--border-subtle);
           transition: opacity .15s;
         }
         #tab-settings .cfg-row.cfg-sub { padding-left: 24px; }
         #tab-settings .cfg-meta {
-          flex: none;
-          max-width: 320px;
+          flex: 1 1 auto;
+          min-width: 180px;
+          max-width: 600px;
+        }
+        #tab-settings #cfg-sec-folders .cfg-meta {
+          flex: 0 0 165px;
+          max-width: 190px;
           min-width: 0;
+        }
+        #tab-settings #cfg-sec-folders .cfg-row.cfg-sub .cfg-meta {
+          flex: 1 1 auto;
+          max-width: none;
         }
         #tab-settings .cfg-row-ext .cfg-meta {
           flex: 1 1 auto;
-          max-width: 440px;
+          max-width: 560px;
         }
         #tab-settings .cfg-lbl {
           display: block;
-          font-size: 14px;
-          font-weight: 400;
+          font-size: 15.5px;
+          font-weight: 500;
           color: var(--text);
           margin: 0;
         }
         #tab-settings label.cfg-lbl[for] { cursor: pointer; }
         #tab-settings .cfg-desc {
-          font-size: 12px;
+          font-size: 13.5px;
           color: var(--muted);
-          margin: 2px 0 0;
-          line-height: 1.35;
+          margin: 3px 0 0;
+          line-height: 1.4;
         }
         #tab-settings .cfg-desc.ok { color: var(--ok); }
         #tab-settings .cfg-desc.err { color: var(--err); }
@@ -1586,6 +1609,7 @@
         #tab-settings .cfg-actions {
           display: flex;
           gap: 6px;
+          flex: 0 0 auto;
           flex-wrap: wrap;
           justify-content: flex-end;
           align-items: center;
@@ -1593,13 +1617,13 @@
         #tab-settings .btn,
         #tab-settings .cfg-btn {
           font: inherit;
-          font-size: 13.5px;
+          font-size: 14.5px;
           color: var(--text);
           background: none;
           border: 1px solid var(--border);
           border-radius: 4px;
-          height: 32px;
-          padding: 0 12px;
+          height: 36px;
+          padding: 0 14px;
           white-space: nowrap;
           cursor: pointer;
           transition: background .12s, border-color .12s;
@@ -1614,8 +1638,8 @@
         }
         #tab-settings .btn.btn-primary:hover { background: var(--accent-hover); }
         #tab-settings .cfg-chk {
-          width: 18px;
-          height: 18px;
+          width: 19px;
+          height: 19px;
           accent-color: var(--accent);
           margin: 0;
           cursor: pointer;
@@ -1633,9 +1657,9 @@
           display: inline-flex;
           align-items: center;
           justify-content: center;
-          height: 32px;
-          padding: 0 12px;
-          font-size: 13.5px;
+          height: 35px;
+          padding: 0 14px;
+          font-size: 14.5px;
           color: var(--text);
           background: transparent;
           border: 0;
@@ -1669,29 +1693,30 @@
           display: flex;
           align-items: center;
           gap: 8px;
-          font-size: 13.5px;
+          font-size: 14.5px;
           color: var(--text);
           margin: 0;
         }
         #tab-settings .cfg-num {
           font: inherit;
+          font-size: 14.5px;
           color: var(--text);
           background: transparent;
           border: 1px solid var(--border);
           border-radius: 4px;
-          height: 30px;
-          width: 80px;
+          height: 34px;
+          width: 84px;
           padding: 0 10px;
         }
         #tab-settings .cfg-feedback {
-          font-size: 12px;
+          font-size: 13.5px;
           color: var(--muted);
           margin: 6px 0 0;
         }
         #tab-settings .cfg-feedback:empty { display: none; }
         #tab-settings .cfg-feedback.ok { color: var(--ok); }
         #tab-settings .cfg-feedback.err { color: var(--err); }
-        #tab-settings .cfg-row-theme .cfg-meta { max-width: 120px; }
+        #tab-settings .cfg-row-theme .cfg-meta { flex: 0 0 auto; max-width: 120px; min-width: 0; }
         #tab-settings .theme-grid {
           display: flex;
           flex-wrap: wrap;
@@ -1702,14 +1727,14 @@
           display: inline-flex;
           align-items: center;
           gap: 6px;
-          height: 32px;
-          padding: 0 12px;
+          height: 35px;
+          padding: 0 13px;
           border: 1px solid var(--border);
           border-radius: 4px;
           background: transparent;
           color: var(--text);
           font: inherit;
-          font-size: 13.5px;
+          font-size: 14.5px;
           white-space: nowrap;
           cursor: pointer;
         }
@@ -1743,7 +1768,7 @@
           display: inline-flex;
           align-items: center;
           gap: 6px;
-          font-size: 12px;
+          font-size: 13.5px;
           color: var(--muted);
           cursor: pointer;
           margin: 0;
@@ -1769,15 +1794,15 @@
         #tab-settings .cfg-path {
           flex: 1;
           min-width: 110px;
-          height: 32px;
-          line-height: 30px;
+          height: 35px;
+          line-height: 33px;
           padding: 0 10px;
           border: 1px solid var(--border);
           border-radius: 4px;
           background: transparent;
           color: var(--muted);
           font: inherit;
-          font-size: 12px;
+          font-size: 13px;
           text-overflow: ellipsis;
           overflow: hidden;
           white-space: nowrap;
@@ -1787,27 +1812,30 @@
           border-left: 3px solid var(--warn);
           background: var(--warn-soft);
           color: var(--text);
-          padding: 8px 12px;
-          font-size: 13px;
-          line-height: 1.4;
+          padding: 10px 12px;
+          font-size: 14px;
+          line-height: 1.45;
         }
         #tab-settings .cfg-ext-note {
           margin-top: 6px;
         }
         #tab-settings #upd-status,
         #tab-settings #tool-status {
-          display: flex;
-          align-items: center;
-          gap: 8px;
-          margin: 2px 0 0;
-          font-size: 12px;
+          display: block;
+          position: relative;
+          padding-left: 16px;
+          margin: 3px 0 0;
+          font-size: 13.5px;
           color: var(--muted);
-          line-height: 1.35;
+          line-height: 1.45;
+          word-break: break-word;
         }
         #tab-settings #upd-status::before,
         #tab-settings #tool-status::before {
           content: "";
-          flex: 0 0 8px;
+          position: absolute;
+          left: 0;
+          top: 0.48em;
           width: 8px;
           height: 8px;
           background: var(--muted);
@@ -1840,7 +1868,7 @@
           border: 1px solid var(--border);
           border-radius: 4px;
           background: var(--surface-alt);
-          font-size: 12.5px;
+          font-size: 13.5px;
           white-space: pre-wrap;
           max-height: 160px;
           overflow: auto;
@@ -1853,9 +1881,9 @@
           background: var(--input);
           color: var(--text);
           font-family: Consolas, monospace;
-          font-size: 12px;
-          line-height: 1.45;
-          max-height: 180px;
+          font-size: 13px;
+          line-height: 1.48;
+          max-height: 200px;
           overflow: auto;
           white-space: pre-wrap;
           word-break: break-word;
@@ -2178,81 +2206,124 @@
         } catch (e) { return false; }
       }
 
+      function isSettingsVisible() {
+        return sectionEl.getClientRects().length > 0 && getComputedStyle(sectionEl).display !== 'none';
+      }
+
+      function isWindowScroller(sc) {
+        return !sc || sc === window || sc === document || sc === document.body || sc === document.documentElement || sc === document.scrollingElement;
+      }
+
       function getScrollParent(el) {
+        var firstAuto = null;
         var p = el && el.parentElement;
         while (p && p !== document.body && p !== document.documentElement) {
           var oy = getComputedStyle(p).overflowY;
-          if (oy === 'auto' || oy === 'scroll' || oy === 'overlay') return p;
+          if (oy === 'auto' || oy === 'scroll' || oy === 'overlay') {
+            if (!firstAuto) firstAuto = p;
+            if (p.scrollHeight > p.clientHeight + 2) return p;
+          }
           p = p.parentElement;
         }
-        return window;
+        return firstAuto || document.scrollingElement || window;
       }
 
       function setActiveTab(idx) {
         tabs.forEach(function (t, i) { t.classList.toggle('is-active', i === idx); });
       }
 
-      function syncStickyTop() {
-        var sc = getScrollParent(sectionEl);
-        if (sc && sc !== window) {
-          var pt = parseFloat(getComputedStyle(sc).paddingTop) || 0;
+      function syncStickyTop(forcedSc) {
+        var sc = (forcedSc && !isWindowScroller(forcedSc)) ? forcedSc : getScrollParent(sectionEl);
+        if (!isWindowScroller(sc)) {
+          var cs = getComputedStyle(sc);
+          var pt = parseFloat(cs.paddingTop) || 0;
+          var pl = parseFloat(cs.paddingLeft) || 0;
+          var pr = parseFloat(cs.paddingRight) || 0;
           tabsEl.style.top = (-pt) + 'px';
-          if (pt > 0) tabsEl.style.paddingTop = '6px';
+          tabsEl.style.setProperty('--cfg-pl', Math.ceil(pl + 4) + 'px');
+          tabsEl.style.setProperty('--cfg-pr', Math.ceil(pr + 4) + 'px');
         } else {
           tabsEl.style.top = '0px';
+          tabsEl.style.setProperty('--cfg-pl', '0px');
+          tabsEl.style.setProperty('--cfg-pr', '0px');
         }
         return sc;
       }
 
-      function syncSpy() {
-        if (!sectionEl.classList.contains('active')) return;
+      function syncSpy(forcedSc) {
+        if (!isSettingsVisible()) return;
+        var sc = syncStickyTop(forcedSc);
+        var isWin = isWindowScroller(sc);
+        var scTop = isWin ? 0 : sc.getBoundingClientRect().top;
+        var pt = isWin ? 0 : (parseFloat(getComputedStyle(sc).paddingTop) || 0);
+        var scrollTop = isWin ? (window.scrollY || document.documentElement.scrollTop || 0) : sc.scrollTop;
+        var stuck = scrollTop > 2 && tabsEl.getBoundingClientRect().top <= scTop + pt + 6;
+        tabsEl.classList.toggle('is-stuck', stuck);
+
         if (Date.now() < clickLockUntil) return;
-        var sc = boundScroller || getScrollParent(sectionEl);
-        var scTop = sc === window ? 0 : sc.getBoundingClientRect().top;
-        var tabsH = tabsEl.getBoundingClientRect().height || 40;
+        var tabsBottom = tabsEl.getBoundingClientRect().bottom;
+        var threshold = Math.max(tabsBottom + 28, scTop + 60);
         var activeIdx = 0;
         for (var i = 0; i < secs.length; i++) {
           if (!secs[i]) continue;
-          var relTop = secs[i].getBoundingClientRect().top - scTop;
-          if (relTop <= tabsH + 30) activeIdx = i;
+          if (secs[i].getBoundingClientRect().top <= threshold) activeIdx = i;
         }
+        var atBottom = isWin
+          ? (document.documentElement.scrollHeight - scrollTop - window.innerHeight) <= 10
+          : (sc.scrollHeight - scrollTop - sc.clientHeight) <= 10;
+        if (atBottom) activeIdx = secs.length - 1;
         setActiveTab(activeIdx);
+      }
+
+      function scrollToSection(i) {
+        var target = secs[i];
+        if (!target) return;
+        var sc = syncStickyTop();
+        var isWin = isWindowScroller(sc);
+        setActiveTab(i);
+        clickLockUntil = Date.now() + 700;
+        if (i === 0) {
+          if (isWin) window.scrollTo({ top: 0, behavior: 'smooth' });
+          else sc.scrollTo({ top: 0, behavior: 'smooth' });
+          setTimeout(function () { clickLockUntil = 0; syncSpy(sc); }, 720);
+          return;
+        }
+        var tabsH = tabsEl.getBoundingClientRect().height || 48;
+        if (isWin) {
+          var y = (window.scrollY || document.documentElement.scrollTop || 0) + target.getBoundingClientRect().top - tabsH - 12;
+          window.scrollTo({ top: Math.max(0, y), behavior: 'smooth' });
+        } else {
+          var scTop = sc.getBoundingClientRect().top;
+          var y2 = sc.scrollTop + (target.getBoundingClientRect().top - scTop) - tabsH - 12;
+          sc.scrollTo({ top: Math.max(0, y2), behavior: 'smooth' });
+        }
+        setTimeout(function () { clickLockUntil = 0; syncSpy(sc); }, 720);
       }
 
       function bindScroller() {
         var sc = syncStickyTop();
         if (sc === boundScroller) return;
-        if (boundScroller) boundScroller.removeEventListener('scroll', syncSpy);
         boundScroller = sc;
-        boundScroller.addEventListener('scroll', syncSpy, { passive: true });
       }
 
-      tabs.forEach(function (tab, i) {
-        tab.addEventListener('click', function () {
-          bindScroller();
-          setActiveTab(i);
-          clickLockUntil = Date.now() + 550;
-          var target = secs[i];
-          if (!target) return;
-          if (boundScroller === window) {
-            if (i === 0) {
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            } else {
-              var th = tabsEl.getBoundingClientRect().height || 40;
-              var y = window.scrollY + target.getBoundingClientRect().top - th - 10;
-              window.scrollTo({ top: Math.max(0, y), behavior: 'smooth' });
-            }
-          } else {
-            if (i === 0) {
-              boundScroller.scrollTo({ top: 0, behavior: 'smooth' });
-            } else {
-              var scTop = boundScroller.getBoundingClientRect().top;
-              var th2 = tabsEl.getBoundingClientRect().height || 40;
-              var y2 = boundScroller.scrollTop + (target.getBoundingClientRect().top - scTop) - th2 - 10;
-              boundScroller.scrollTo({ top: Math.max(0, y2), behavior: 'smooth' });
-            }
+      document.addEventListener('scroll', function (ev) {
+        if (!isSettingsVisible()) return;
+        var t = ev && ev.target;
+        if (t && t.nodeType === 1) {
+          if (t.id === 'log-box' || t.id === 'upd-notes') return;
+          if (t.contains && t.contains(sectionEl)) {
+            syncSpy(t);
+            return;
           }
-        });
+        }
+        syncSpy();
+      }, true);
+
+      tabsEl.addEventListener('click', function (ev) {
+        var btn = ev.target && ev.target.closest ? ev.target.closest('.cfg-tab') : null;
+        if (!btn) return;
+        var idx = tabs.indexOf(btn);
+        if (idx >= 0) scrollToSection(idx);
       });
 
       function syncCfgSegs() {

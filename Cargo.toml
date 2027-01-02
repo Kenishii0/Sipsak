@@ -1,6 +1,6 @@
 [package]
 name = "video_indirici_desktop"
-version = "1.12.67"
+version = "1.12.68"
 edition = "2021"
 
 [build-dependencies]

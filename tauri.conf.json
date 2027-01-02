@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Şipşak",
-  "version": "1.12.67",
+  "version": "1.12.68",
   "identifier": "com.ege.videoindirici",
   "build": {
     "frontendDist": "./ui"
