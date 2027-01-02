@@ -1496,225 +1496,884 @@
 
     <!-- Ayarlar -->
     <section class="page" id="tab-settings">
+      <style id="cfg-v2-style">
+        #tab-settings.active { padding-bottom: 42vh; }
+        #tab-settings .hidden { display: none !important; }
+        #tab-settings > h1.title { font-size: 22px; font-weight: 600; margin: 0; }
+        #tab-settings .cfg-tabs {
+          display: flex;
+          gap: 4px;
+          margin-top: 10px;
+          border-bottom: 1px solid var(--border);
+          position: sticky;
+          top: 0;
+          z-index: 6;
+          background: var(--bg);
+          padding-top: 4px;
+          overflow-x: auto;
+        }
+        #tab-settings .cfg-tab {
+          font: inherit;
+          font-size: 13.5px;
+          color: var(--muted);
+          background: none;
+          border: 0;
+          border-bottom: 2px solid transparent;
+          border-radius: 0;
+          height: 38px;
+          padding: 0 10px;
+          white-space: nowrap;
+          cursor: pointer;
+          flex: none;
+          transition: color .12s, border-color .12s;
+        }
+        #tab-settings .cfg-tab:hover { color: var(--text); }
+        #tab-settings .cfg-tab.is-active {
+          color: var(--text);
+          border-bottom-color: var(--accent);
+          font-weight: 600;
+        }
+        #tab-settings .cfg-sec {
+          display: flex;
+          flex-direction: column;
+          margin-top: 26px;
+        }
+        #tab-settings .cfg-sec-title {
+          font-size: 16px;
+          font-weight: 600;
+          color: var(--text);
+          margin: 0;
+          padding-bottom: 4px;
+          border-bottom: 1px solid var(--border);
+        }
+        #tab-settings .cfg-row {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          gap: 16px;
+          min-height: 52px;
+          padding: 6px 0;
+          border-bottom: 1px solid var(--border-subtle);
+          transition: opacity .15s;
+        }
+        #tab-settings .cfg-row.cfg-sub { padding-left: 24px; }
+        #tab-settings .cfg-meta {
+          flex: none;
+          max-width: 320px;
+          min-width: 0;
+        }
+        #tab-settings .cfg-row-ext .cfg-meta {
+          flex: 1 1 auto;
+          max-width: 440px;
+        }
+        #tab-settings .cfg-lbl {
+          display: block;
+          font-size: 14px;
+          font-weight: 400;
+          color: var(--text);
+          margin: 0;
+        }
+        #tab-settings label.cfg-lbl[for] { cursor: pointer; }
+        #tab-settings .cfg-desc {
+          font-size: 12px;
+          color: var(--muted);
+          margin: 2px 0 0;
+          line-height: 1.35;
+        }
+        #tab-settings .cfg-desc.ok { color: var(--ok); }
+        #tab-settings .cfg-desc.err { color: var(--err); }
+        #tab-settings .cfg-desc.warn { color: var(--warn); }
+        #tab-settings .cfg-actions {
+          display: flex;
+          gap: 6px;
+          flex-wrap: wrap;
+          justify-content: flex-end;
+          align-items: center;
+        }
+        #tab-settings .btn,
+        #tab-settings .cfg-btn {
+          font: inherit;
+          font-size: 13.5px;
+          color: var(--text);
+          background: none;
+          border: 1px solid var(--border);
+          border-radius: 4px;
+          height: 32px;
+          padding: 0 12px;
+          white-space: nowrap;
+          cursor: pointer;
+          transition: background .12s, border-color .12s;
+        }
+        #tab-settings .btn:hover,
+        #tab-settings .cfg-btn:hover { background: var(--surface-alt); }
+        #tab-settings .btn.btn-primary {
+          background: var(--accent);
+          border-color: var(--accent);
+          color: var(--accent-fg);
+          font-weight: 600;
+        }
+        #tab-settings .btn.btn-primary:hover { background: var(--accent-hover); }
+        #tab-settings .cfg-chk {
+          width: 18px;
+          height: 18px;
+          accent-color: var(--accent);
+          margin: 0;
+          cursor: pointer;
+          flex: none;
+        }
+        #tab-settings .cfg-seg {
+          display: inline-flex;
+          border: 1px solid var(--border);
+          border-radius: 4px;
+          flex: none;
+          overflow: hidden;
+        }
+        #tab-settings .cfg-seg-item {
+          position: relative;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          height: 32px;
+          padding: 0 12px;
+          font-size: 13.5px;
+          color: var(--text);
+          background: transparent;
+          border: 0;
+          border-radius: 3px;
+          white-space: nowrap;
+          cursor: pointer;
+          user-select: none;
+          margin: 0;
+          transition: background .12s, color .12s;
+        }
+        #tab-settings .cfg-seg-item:hover { background: var(--surface-alt); }
+        #tab-settings .cfg-seg-item > input[type="radio"] {
+          position: absolute;
+          opacity: 0;
+          width: 1px;
+          height: 1px;
+          margin: 0;
+          pointer-events: none;
+        }
+        #tab-settings .cfg-seg-item.active,
+        #tab-settings .cfg-seg-item:has(input[type="radio"]:checked) {
+          background: var(--accent);
+          color: var(--accent-fg);
+          font-weight: 600;
+        }
+        #tab-settings .cfg-seg-item:focus-within {
+          outline: 2px solid var(--accent);
+          outline-offset: -2px;
+        }
+        #tab-settings .cfg-num-wrap {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          font-size: 13.5px;
+          color: var(--text);
+          margin: 0;
+        }
+        #tab-settings .cfg-num {
+          font: inherit;
+          color: var(--text);
+          background: transparent;
+          border: 1px solid var(--border);
+          border-radius: 4px;
+          height: 30px;
+          width: 80px;
+          padding: 0 10px;
+        }
+        #tab-settings .cfg-feedback {
+          font-size: 12px;
+          color: var(--muted);
+          margin: 6px 0 0;
+        }
+        #tab-settings .cfg-feedback:empty { display: none; }
+        #tab-settings .cfg-feedback.ok { color: var(--ok); }
+        #tab-settings .cfg-feedback.err { color: var(--err); }
+        #tab-settings .cfg-row-theme .cfg-meta { max-width: 120px; }
+        #tab-settings .theme-grid {
+          display: flex;
+          flex-wrap: wrap;
+          justify-content: flex-end;
+          gap: 6px;
+        }
+        #tab-settings .theme-chip {
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+          height: 32px;
+          padding: 0 12px;
+          border: 1px solid var(--border);
+          border-radius: 4px;
+          background: transparent;
+          color: var(--text);
+          font: inherit;
+          font-size: 13.5px;
+          white-space: nowrap;
+          cursor: pointer;
+        }
+        #tab-settings .theme-chip:hover { background: var(--surface-alt); }
+        #tab-settings .theme-chip.active {
+          border-color: var(--accent);
+          background: var(--accent-soft);
+          font-weight: 600;
+        }
+        #tab-settings .theme-dot {
+          width: 10px;
+          height: 10px;
+          border-radius: 0;
+          flex: none;
+          border: 1px solid rgba(128,128,128,0.28);
+        }
+        #tab-settings .cfg-colors-wrap {
+          display: flex;
+          gap: 12px;
+          align-items: center;
+          flex-wrap: wrap;
+          justify-content: flex-end;
+        }
+        #tab-settings .cfg-color-list {
+          display: flex;
+          gap: 12px;
+          align-items: center;
+          flex-wrap: wrap;
+        }
+        #tab-settings .cfg-color-item {
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+          font-size: 12px;
+          color: var(--muted);
+          cursor: pointer;
+          margin: 0;
+        }
+        #tab-settings .cfg-color-item input[type="color"] {
+          width: 40px;
+          height: 32px;
+          border: 1px solid var(--border);
+          border-radius: 4px;
+          background: none;
+          padding: 2px;
+          cursor: pointer;
+        }
+        #tab-settings .cfg-hex-sr { display: none; }
+        #tab-settings .cfg-path-wrap {
+          display: flex;
+          align-items: center;
+          gap: 6px;
+          flex: 1;
+          min-width: 0;
+          justify-content: flex-end;
+        }
+        #tab-settings .cfg-path {
+          flex: 1;
+          min-width: 110px;
+          height: 32px;
+          line-height: 30px;
+          padding: 0 10px;
+          border: 1px solid var(--border);
+          border-radius: 4px;
+          background: transparent;
+          color: var(--muted);
+          font: inherit;
+          font-size: 12px;
+          text-overflow: ellipsis;
+          overflow: hidden;
+          white-space: nowrap;
+        }
+        #tab-settings .cfg-warn {
+          margin-top: 8px;
+          border-left: 3px solid var(--warn);
+          background: var(--warn-soft);
+          color: var(--text);
+          padding: 8px 12px;
+          font-size: 13px;
+          line-height: 1.4;
+        }
+        #tab-settings .cfg-ext-note {
+          margin-top: 6px;
+        }
+        #tab-settings #upd-status,
+        #tab-settings #tool-status {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          margin: 2px 0 0;
+          font-size: 12px;
+          color: var(--muted);
+          line-height: 1.35;
+        }
+        #tab-settings #upd-status::before,
+        #tab-settings #tool-status::before {
+          content: "";
+          flex: 0 0 8px;
+          width: 8px;
+          height: 8px;
+          background: var(--muted);
+        }
+        #tab-settings #upd-status.ok::before,
+        #tab-settings #tool-status.ok::before { background: var(--ok); }
+        #tab-settings #upd-status.err::before,
+        #tab-settings #tool-status.err::before { background: var(--err); }
+        #tab-settings #upd-status.warn::before,
+        #tab-settings #tool-status.warn::before { background: var(--warn); }
+        #tab-settings .cfg-prog {
+          display: flex;
+          flex-direction: column;
+          gap: 6px;
+          margin-top: 8px;
+          padding: 10px 12px;
+          border: 1px solid var(--border);
+          border-radius: 4px;
+          background: var(--surface-alt);
+        }
+        #tab-settings .cfg-prog-top {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          gap: 8px;
+        }
+        #tab-settings .cfg-notes {
+          margin-top: 8px;
+          padding: 10px 12px;
+          border: 1px solid var(--border);
+          border-radius: 4px;
+          background: var(--surface-alt);
+          font-size: 12.5px;
+          white-space: pre-wrap;
+          max-height: 160px;
+          overflow: auto;
+        }
+        #tab-settings .cfg-log {
+          margin: 8px 0 0;
+          padding: 12px;
+          border: 1px solid var(--border);
+          border-radius: 4px;
+          background: var(--input);
+          color: var(--text);
+          font-family: Consolas, monospace;
+          font-size: 12px;
+          line-height: 1.45;
+          max-height: 180px;
+          overflow: auto;
+          white-space: pre-wrap;
+          word-break: break-word;
+        }
+        #tab-settings :is(button, input, label.cfg-seg-item):focus-visible {
+          outline: 2px solid var(--accent);
+          outline-offset: 1px;
+        }
+      </style>
+
       <h1 class="title">Ayarlar</h1>
-            <p class="subtitle">Dil, görünüm temaları, uygulama güncellemeleri, yerel araç kurulumları ve log kayıtları.</p>
 
-      <div class="panel" id="lang-settings-panel">
-        <h3 id="lang-panel-title">Dil / Language</h3>
-        <div class="row">
-          <label class="extw-chip" id="opt-lang-tr-lbl">
-            <input type="radio" name="opt-app-lang" id="opt-lang-tr" value="tr" checked onchange="appSetLanguage('tr')" style="accent-color:var(--accent, #0F7B6C);cursor:pointer;" />
-            <span><b>TR</b> — Türkçe</span>
-          </label>
-          <label class="extw-chip" id="opt-lang-en-lbl">
-            <input type="radio" name="opt-app-lang" id="opt-lang-en" value="en" onchange="appSetLanguage('en')" style="accent-color:var(--accent, #0F7B6C);cursor:pointer;" />
-            <span><b>EN</b> — English</span>
-          </label>
-        </div>
-        <div id="lang-status" class="status">Uygulama dili ve sistem tepsisi menüsü anında güncellenir.</div>
+      <div id="cfg-tabs" class="cfg-tabs" role="tablist" aria-label="Ayar kategorileri">
+        <button type="button" class="cfg-tab is-active" id="cfg-tab-general" data-sec="cfg-sec-general">Genel</button>
+        <button type="button" class="cfg-tab" id="cfg-tab-download" data-sec="cfg-sec-download">İndirme</button>
+        <button type="button" class="cfg-tab" id="cfg-tab-notif" data-sec="cfg-sec-notif">Bildirimler</button>
+        <button type="button" class="cfg-tab" id="cfg-tab-appearance" data-sec="cfg-sec-appearance">Görünüm</button>
+        <button type="button" class="cfg-tab" id="cfg-tab-ext" data-sec="cfg-sec-ext">Eklenti</button>
+        <button type="button" class="cfg-tab" id="cfg-tab-folders" data-sec="cfg-sec-folders">Klasörler</button>
+        <button type="button" class="cfg-tab" id="cfg-tab-system" data-sec="cfg-sec-system">Sistem</button>
       </div>
 
-      <div class="panel" id="dl-limits-panel">
-        <h3 id="dl-limits-title">&#304;ndirme Limitleri</h3>
-        <div style="display:flex;flex-direction:column;gap:12px;">
-          <div>
-            <div id="dl-conc-label" style="font-weight:600;font-size:13.5px;margin-bottom:6px;">E&#351;zamanl&#305; indirme say&#305;s&#305; (1&#8211;5)</div>
-            <div class="row" style="align-items:center;gap:8px;flex-wrap:wrap;">
-              <label class="extw-chip"><input type="radio" name="opt-max-concurrent" id="opt-mc-1" value="1" checked onchange="saveDownloadLimits(1)" style="accent-color:var(--accent, #0F7B6C);cursor:pointer;" /><span><b>1</b></span></label>
-              <label class="extw-chip"><input type="radio" name="opt-max-concurrent" id="opt-mc-2" value="2" onchange="saveDownloadLimits(2)" style="accent-color:var(--accent, #0F7B6C);cursor:pointer;" /><span><b>2</b></span></label>
-              <label class="extw-chip"><input type="radio" name="opt-max-concurrent" id="opt-mc-3" value="3" onchange="saveDownloadLimits(3)" style="accent-color:var(--accent, #0F7B6C);cursor:pointer;" /><span><b>3</b></span></label>
-              <label class="extw-chip"><input type="radio" name="opt-max-concurrent" id="opt-mc-4" value="4" onchange="saveDownloadLimits(4)" style="accent-color:var(--accent, #0F7B6C);cursor:pointer;" /><span><b>4</b></span></label>
-              <label class="extw-chip"><input type="radio" name="opt-max-concurrent" id="opt-mc-5" value="5" onchange="saveDownloadLimits(5)" style="accent-color:var(--accent, #0F7B6C);cursor:pointer;" /><span><b>5</b></span></label>
-            </div>
-            <div id="dl-conc-hint" style="font-size:12px;opacity:0.78;margin-top:5px;">S&#305;k&#305;&#351;t&#305;rma i&#351;lemleri her zaman tekli kuyrukta s&#305;rayla &#231;al&#305;&#351;&#305;r.</div>
+      <!-- Genel -->
+      <div class="cfg-sec" id="cfg-sec-general">
+        <h2 class="cfg-sec-title" id="lang-panel-title">Genel</h2>
+
+        <div class="cfg-row" id="lang-settings-panel">
+          <div class="cfg-meta">
+            <div class="cfg-lbl" id="cfg-lang-lbl">Dil</div>
+            <div class="cfg-desc" id="lang-status">Tepsi menüsü de değişir</div>
           </div>
-          <div>
-            <div id="dl-speed-label" style="font-weight:600;font-size:13.5px;margin-bottom:6px;">Toplam h&#305;z limiti (MB/sn, 0 = s&#305;n&#305;rs&#305;z)</div>
-            <div class="row" style="align-items:center;gap:10px;flex-wrap:wrap;">
-              <input type="number" id="opt-speed-limit" min="0" max="1000" step="0.5" value="0" style="width:110px;padding:6px 10px;border-radius:8px;border:1px solid rgba(128,128,128,0.35);background:rgba(128,128,128,0.08);color:inherit;font:inherit;" onkeydown="if(event.key==='Enter'){saveDownloadLimits();}" />
-              <button type="button" id="dl-limits-save-btn" class="btn btn-sm btn-primary" onclick="saveDownloadLimits()">Kaydet</button>
-              <span id="dl-speed-hint" style="font-size:12px;opacity:0.78;">Aktif indirme say&#305;s&#305;na b&#246;l&#252;nerek yeni ba&#351;layan i&#351;lere uygulan&#305;r.</span>
-            </div>
+          <div class="cfg-seg">
+            <label class="cfg-seg-item active" id="opt-lang-tr-lbl">
+              <input type="radio" name="opt-app-lang" id="opt-lang-tr" value="tr" checked onchange="appSetLanguage('tr')" />
+              <span>Türkçe</span>
+            </label>
+            <label class="cfg-seg-item" id="opt-lang-en-lbl">
+              <input type="radio" name="opt-app-lang" id="opt-lang-en" value="en" onchange="appSetLanguage('en')" />
+              <span>English</span>
+            </label>
           </div>
         </div>
-        <div id="dl-limits-status" class="status">0 = s&#305;n&#305;rs&#305;z h&#305;z. Taray&#305;c&#305; eklentisinden gelen indirmeler de ayn&#305; kuyruk ve limitlere uyar.</div>
-      </div>
 
-      <div class="panel" id="notif-settings-panel">
-        <h3 id="notif-panel-title">Bildirimler</h3>
-        <div style="display:flex;flex-direction:column;gap:9px;">
-          <label style="display:flex;align-items:center;gap:9px;cursor:pointer;font-weight:600;font-size:13.5px;">
-            <input type="checkbox" id="opt-notify-complete" checked onchange="saveNotificationSettings()" style="width:15px;height:15px;cursor:pointer;accent-color:var(--accent, #0F7B6C);" />
-            <span id="opt-notify-complete-lbl">&#304;ndirme tamamlan&#305;nca Windows bildirimi g&#246;ster</span>
-          </label>
-          <label style="display:flex;align-items:center;gap:9px;cursor:pointer;font-weight:600;font-size:13.5px;">
-            <input type="checkbox" id="opt-notify-error" checked onchange="saveNotificationSettings()" style="width:15px;height:15px;cursor:pointer;accent-color:var(--accent, #0F7B6C);" />
-            <span id="opt-notify-error-lbl">&#304;ndirme hata verince Windows bildirimi g&#246;ster</span>
-          </label>
-          <label style="display:flex;align-items:center;gap:9px;cursor:pointer;font-size:13px;padding-left:24px;opacity:0.9;">
-            <input type="checkbox" id="opt-notify-bg" checked onchange="saveNotificationSettings()" style="width:15px;height:15px;cursor:pointer;accent-color:var(--accent, #0F7B6C);" />
-            <span id="opt-notify-bg-lbl">Sadece pencere arka plandayken veya tepsideyken g&#246;nder</span>
-          </label>
+        <div class="cfg-row">
+          <div class="cfg-meta">
+            <label class="cfg-lbl" for="opt-close-to-tray" id="cfg-tray-lbl">Kapatınca tepsiye küçült</label>
+            <div class="cfg-desc" id="tray-status"></div>
+          </div>
+          <input type="checkbox" class="cfg-chk" id="opt-close-to-tray" checked onchange="saveCloseToTray()" />
         </div>
-        <div id="notif-status" class="status">&#304;ptal edilen i&#351;ler i&#231;in hata bildirimi g&#246;nderilmez.</div>
-        <div class="row">
-          <button type="button" id="notif-test-btn" class="btn" onclick="sendTestNotificationUI()">Test bildirimi g&#246;nder</button>
-        </div>
-      </div>
 
-      <div class="panel">
-        <h3>Pencere, Başlangıç ve Sistem Tepsisi</h3>
-        <div style="display:flex;flex-direction:column;gap:9px;">
-          <label style="display:flex;align-items:center;gap:9px;cursor:pointer;font-weight:600;font-size:13.5px;">
-            <input type="checkbox" id="opt-close-to-tray" checked onchange="saveCloseToTray()" style="width:15px;height:15px;cursor:pointer;accent-color:var(--accent, #0F7B6C);" />
-            <span>Kapatınca (X) sistem tepsisine küçült</span>
-          </label>
-          <label style="display:flex;align-items:center;gap:9px;cursor:pointer;font-weight:600;font-size:13.5px;">
-            <input type="checkbox" id="opt-autostart" onchange="saveAutostart()" style="width:15px;height:15px;cursor:pointer;accent-color:var(--accent, #0F7B6C);" />
-            <span>Windows açıldığında otomatik başlat</span>
-          </label>
-          <label style="display:flex;align-items:center;gap:9px;cursor:pointer;font-size:13px;padding-left:24px;opacity:0.9;">
-            <input type="checkbox" id="opt-autostart-min" checked onchange="saveAutostart()" style="width:15px;height:15px;cursor:pointer;accent-color:var(--accent, #0F7B6C);" />
-            <span>Otomatik başlangıçta sistem tepsisinde gizli aç</span>
-          </label>
+        <div class="cfg-row">
+          <div class="cfg-meta">
+            <label class="cfg-lbl" for="opt-autostart" id="cfg-autostart-lbl">Windows açılınca başlat</label>
+          </div>
+          <input type="checkbox" class="cfg-chk" id="opt-autostart" onchange="saveAutostart()" />
         </div>
-        <div id="tray-status" class="status">Açıkken X'e bastığında uygulama kapanmaz, arka planda tarayıcı eklentisi için çalışmaya devam eder.</div>
-        <div class="row">
-          <button type="button" class="btn" onclick="hideToTray()">Tepsiye Gizle</button>
-          <button type="button" class="btn" onclick="quitApp()">Uygulamadan Çık</button>
+
+        <div class="cfg-row cfg-sub">
+          <div class="cfg-meta">
+            <label class="cfg-lbl" for="opt-autostart-min" id="cfg-autostart-min-lbl">Tepside gizli aç</label>
+          </div>
+          <input type="checkbox" class="cfg-chk" id="opt-autostart-min" checked onchange="saveAutostart()" />
+        </div>
+
+        <div class="cfg-row">
+          <div class="cfg-meta">
+            <div class="cfg-lbl" id="cfg-app-lbl">Uygulama</div>
+          </div>
+          <div class="cfg-actions">
+            <button type="button" class="btn" onclick="hideToTray()">Tepsiye gizle</button>
+            <button type="button" class="btn" onclick="quitApp()">Çıkış</button>
+          </div>
         </div>
       </div>
 
-      <div class="panel">
-        <h3>Tarayıcı Eklentisi Buton Stili</h3>
-        <div class="row">
-          <label class="extw-chip" id="btn-style-classic-lbl">
-            <input type="radio" name="opt-button-style" id="opt-btn-style-classic" value="classic" checked onchange="saveButtonStyle('classic')" style="accent-color:var(--accent, #0F7B6C);cursor:pointer;" />
-            <span><b>Klasik</b> — Mevcut buton ve tıklayınca detaylı menü</span>
-          </label>
-          <label class="extw-chip" id="btn-style-sliding-lbl">
-            <input type="radio" name="opt-button-style" id="opt-btn-style-sliding" value="sliding" onchange="saveButtonStyle('sliding')" style="accent-color:var(--accent, #0F7B6C);cursor:pointer;" />
-            <span><b>Kayan</b> — Üzerine gelince sola doğru 4K / 1080p / 720p / MP3 / GIF</span>
+      <!-- İndirme -->
+      <div class="cfg-sec" id="cfg-sec-download">
+        <h2 class="cfg-sec-title" id="dl-limits-title">İndirme</h2>
+
+        <div class="cfg-row" id="dl-limits-panel">
+          <div class="cfg-meta">
+            <div class="cfg-lbl" id="dl-conc-label">Aynı anda indirme</div>
+            <div class="cfg-desc" id="dl-conc-hint">Sıkıştırmalar tek tek çalışır</div>
+          </div>
+          <div class="cfg-seg">
+            <label class="cfg-seg-item active"><input type="radio" name="opt-max-concurrent" id="opt-mc-1" value="1" checked onchange="saveDownloadLimits(1)" /><span>1</span></label>
+            <label class="cfg-seg-item"><input type="radio" name="opt-max-concurrent" id="opt-mc-2" value="2" onchange="saveDownloadLimits(2)" /><span>2</span></label>
+            <label class="cfg-seg-item"><input type="radio" name="opt-max-concurrent" id="opt-mc-3" value="3" onchange="saveDownloadLimits(3)" /><span>3</span></label>
+            <label class="cfg-seg-item"><input type="radio" name="opt-max-concurrent" id="opt-mc-4" value="4" onchange="saveDownloadLimits(4)" /><span>4</span></label>
+            <label class="cfg-seg-item"><input type="radio" name="opt-max-concurrent" id="opt-mc-5" value="5" onchange="saveDownloadLimits(5)" /><span>5</span></label>
+          </div>
+        </div>
+
+        <div class="cfg-row">
+          <div class="cfg-meta">
+            <label class="cfg-lbl" for="opt-speed-limit" id="dl-speed-label">Toplam hız limiti</label>
+            <div class="cfg-desc" id="dl-speed-hint">0 sınırsız demek</div>
+          </div>
+          <label class="cfg-num-wrap">
+            <input type="number" class="cfg-num" id="opt-speed-limit" min="0" max="1000" step="0.5" value="0" onchange="saveDownloadLimits()" onkeydown="if(event.key==='Enter'){saveDownloadLimits();}" />
+            <span id="cfg-speed-unit">MB/sn</span>
           </label>
         </div>
-        <div id="btn-style-status" class="status">Seçim açık tarayıcı sekmelerine sayfa yenilemeden birkaç saniye içinde uygulanır. Dar alanlarda ve video üstü butonlarda otomatik Klasik stile dönülür.</div>
+
+        <div id="dl-limits-status" class="cfg-feedback"></div>
       </div>
 
-      <div class="panel">
-        <div class="row" style="justify-content:space-between;">
-          <h3>Görünüm</h3>
-          <button type="button" class="btn" onclick="resetThemeCfg()">Varsayılana dön</button>
+      <!-- Bildirimler -->
+      <div class="cfg-sec" id="cfg-sec-notif">
+        <h2 class="cfg-sec-title" id="notif-panel-title">Bildirimler</h2>
+
+        <div class="cfg-row" id="notif-settings-panel">
+          <div class="cfg-meta">
+            <label class="cfg-lbl" for="opt-notify-complete" id="opt-notify-complete-lbl">İndirme bitince bildir</label>
+          </div>
+          <input type="checkbox" class="cfg-chk" id="opt-notify-complete" checked onchange="saveNotificationSettings()" />
         </div>
-        <div>
-          <label class="fld">Hazır Temalar</label>
+
+        <div class="cfg-row">
+          <div class="cfg-meta">
+            <label class="cfg-lbl" for="opt-notify-error" id="opt-notify-error-lbl">Hata olunca bildir</label>
+          </div>
+          <input type="checkbox" class="cfg-chk" id="opt-notify-error" checked onchange="saveNotificationSettings()" />
+        </div>
+
+        <div class="cfg-row cfg-sub">
+          <div class="cfg-meta">
+            <label class="cfg-lbl" for="opt-notify-bg" id="opt-notify-bg-lbl">Yalnızca pencere arkadayken</label>
+            <div class="cfg-desc" id="opt-notify-bg-hint">Tepsideyken de gönder</div>
+          </div>
+          <input type="checkbox" class="cfg-chk" id="opt-notify-bg" checked onchange="saveNotificationSettings()" />
+        </div>
+
+        <div class="cfg-row">
+          <div class="cfg-meta">
+            <div class="cfg-lbl" id="cfg-notif-test-lbl">Deneme</div>
+            <div class="cfg-desc" id="notif-status">İptal edilen işler için hata bildirimi gönderilmez.</div>
+          </div>
+          <div class="cfg-actions">
+            <button type="button" id="notif-test-btn" class="btn" onclick="sendTestNotificationUI()">Test bildirimi gönder</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Görünüm -->
+      <div class="cfg-sec" id="cfg-sec-appearance">
+        <h2 class="cfg-sec-title" id="cfg-sec-appearance-title">Görünüm</h2>
+
+        <div class="cfg-row cfg-row-theme">
+          <div class="cfg-meta">
+            <div class="cfg-lbl" id="cfg-theme-lbl">Tema</div>
+          </div>
           <div id="theme-grid" class="theme-grid"></div>
         </div>
-        <div class="color-grid">
-          <div>
-            <label class="fld">Vurgu Rengi</label>
-            <div class="color-pick">
-              <input type="color" id="pick-accent" value="#0f7b6c" />
-              <span class="color-hex" id="hex-accent">#0F7B6C</span>
-            </div>
+
+        <div class="cfg-row">
+          <div class="cfg-meta">
+            <div class="cfg-lbl" id="cfg-custom-colors-lbl">Özel renkler</div>
           </div>
-          <div>
-            <label class="fld">Arka Plan Rengi</label>
-            <div class="color-pick">
-              <input type="color" id="pick-bg" value="#ffffff" />
-              <span class="color-hex" id="hex-bg">#FFFFFF</span>
+          <div class="cfg-colors-wrap">
+            <div class="cfg-color-list">
+              <label class="cfg-color-item"><span id="cfg-color-accent-lbl">Vurgu</span><input type="color" id="pick-accent" value="#0f7b6c" /><span class="cfg-hex-sr" id="hex-accent">#0F7B6C</span></label>
+              <label class="cfg-color-item"><span id="cfg-color-bg-lbl">Arka plan</span><input type="color" id="pick-bg" value="#ffffff" /><span class="cfg-hex-sr" id="hex-bg">#FFFFFF</span></label>
+              <label class="cfg-color-item"><span id="cfg-color-panel-lbl">Panel</span><input type="color" id="pick-panel" value="#ffffff" /><span class="cfg-hex-sr" id="hex-panel">#FFFFFF</span></label>
             </div>
-          </div>
-          <div>
-            <label class="fld">Panel Rengi</label>
-            <div class="color-pick">
-              <input type="color" id="pick-panel" value="#ffffff" />
-              <span class="color-hex" id="hex-panel">#FFFFFF</span>
-            </div>
+            <button type="button" class="btn" onclick="resetThemeCfg()">Varsayılana dön</button>
           </div>
         </div>
       </div>
 
-      <div class="panel">
-        <h3>Uygulama Güncellemesi</h3>
-        <div id="upd-status" class="status">Henüz kontrol edilmedi.</div>
-        <div id="upd-notes" class="notes-box hidden"></div>
-        <div id="upd-prog" class="hidden" style="display:flex;flex-direction:column;gap:6px;padding:10px;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface-alt);">
-          <div class="row" style="justify-content:space-between;">
+      <!-- Tarayıcı eklentisi -->
+      <div class="cfg-sec" id="cfg-sec-ext">
+        <h2 class="cfg-sec-title" id="cfg-sec-ext-title">Tarayıcı eklentisi</h2>
+
+        <div class="cfg-row cfg-row-ext">
+          <div class="cfg-meta">
+            <div class="cfg-lbl" id="cfg-btn-style-lbl">İndirme butonu stili</div>
+            <div class="cfg-desc" id="btn-style-status">Kayan: üzerine gelince 4K, 1080p, 720p, MP3 ve GIF açılır</div>
+          </div>
+          <div class="cfg-seg">
+            <label class="cfg-seg-item active" id="btn-style-classic-lbl">
+              <input type="radio" name="opt-button-style" id="opt-btn-style-classic" value="classic" checked onchange="saveButtonStyle('classic')" />
+              <span>Klasik</span>
+            </label>
+            <label class="cfg-seg-item" id="btn-style-sliding-lbl">
+              <input type="radio" name="opt-button-style" id="opt-btn-style-sliding" value="sliding" onchange="saveButtonStyle('sliding')" />
+              <span>Kayan</span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <!-- Klasörler -->
+      <div class="cfg-sec" id="cfg-sec-folders">
+        <div id="cfg-paths-panel">
+          <h2 class="cfg-sec-title" id="cfg-paths-title">Klasörler</h2>
+
+          <div class="cfg-row">
+            <div class="cfg-meta">
+              <label class="cfg-lbl" id="cfg-dl-lbl" for="cfg-dl-path">İndirme klasörü</label>
+            </div>
+            <div class="cfg-path-wrap">
+              <input id="cfg-dl-path" class="cfg-path" type="text" readonly value="Yükleniyor..." />
+              <div class="cfg-actions">
+                <button type="button" class="btn" id="cfg-dl-pick-btn" onclick="window.sipsakPickDlDir(false)">Seç</button>
+                <button type="button" class="btn" id="cfg-dl-open-btn" onclick="openDownloads()">Aç</button>
+                <button type="button" class="btn" id="cfg-dl-reset-btn" onclick="window.sipsakResetDlDir(false)">Varsayılan</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="cfg-row cfg-sub">
+            <div class="cfg-meta">
+              <label class="cfg-lbl" for="cfg-org-type" id="cfg-org-type-lbl">Türe göre alt klasörler</label>
+              <div class="cfg-desc" id="cfg-org-type-hint">Videolar, Müzik, GIF</div>
+            </div>
+            <input type="checkbox" class="cfg-chk" id="cfg-org-type" onchange="window.sipsakSetOrgByType(this.checked)" />
+          </div>
+
+          <div class="cfg-row">
+            <div class="cfg-meta">
+              <label class="cfg-lbl" id="cfg-ext-lbl" for="cfg-ext-path">Eklenti klasörü</label>
+            </div>
+            <div class="cfg-path-wrap">
+              <input id="cfg-ext-path" class="cfg-path" type="text" readonly value="Yükleniyor..." />
+              <div class="cfg-actions">
+                <button type="button" class="btn" id="cfg-ext-pick-btn" onclick="window.sipsakPickExtDir(false)">Seç</button>
+                <button type="button" class="btn" id="cfg-ext-copy-btn" onclick="window.sipsakCopyExtDir()">Kopyala</button>
+                <button type="button" class="btn" id="cfg-ext-open-btn" onclick="window.sipsakOpenExtDir()">Aç</button>
+                <button type="button" class="btn" id="cfg-ext-reset-btn" onclick="window.sipsakResetExtDir(false)">Varsayılan</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="cfg-ext-note" class="cfg-desc cfg-ext-note">Varsayılan olarak gizli <b>AppData</b> alanında tutulur; İndirilenler'i temizlemen eklentiyi bozmaz.</div>
+          <div id="cfg-ext-legacy-warn" class="cfg-warn hidden"></div>
+          <div id="cfg-paths-msg" class="cfg-feedback"></div>
+        </div>
+      </div>
+
+      <!-- Sistem -->
+      <div class="cfg-sec" id="cfg-sec-system">
+        <h2 class="cfg-sec-title" id="cfg-sec-system-title">Sistem</h2>
+
+        <div class="cfg-row">
+          <div class="cfg-meta">
+            <div class="cfg-lbl" id="cfg-ver-lbl">Sürüm</div>
+            <div id="upd-status" class="status">Henüz kontrol edilmedi.</div>
+          </div>
+          <div class="cfg-actions">
+            <button type="button" class="btn" id="check-upd-btn" onclick="checkUpdate(true)">Güncellemeleri kontrol et</button>
+            <button type="button" class="btn btn-primary hidden" id="do-upd-btn" onclick="restartAndUpdate()">Yeniden başlat ve güncelle</button>
+          </div>
+        </div>
+        <div id="upd-notes" class="cfg-notes hidden"></div>
+        <div id="upd-prog" class="cfg-prog hidden">
+          <div class="cfg-prog-top">
             <span id="upd-stage" style="font-weight:600;font-size:13px;">İndiriliyor...</span>
-            <span id="upd-pct" class="status">0%</span>
+            <span id="upd-pct" class="cfg-desc">0%</span>
           </div>
           <div class="q-track"><div id="upd-fill" class="q-fill"></div></div>
         </div>
-        <div class="row">
-          <button type="button" class="btn" id="check-upd-btn" onclick="checkUpdate(true)">Güncellemeleri Kontrol Et</button>
-          <button type="button" class="btn btn-primary hidden" id="do-upd-btn" onclick="restartAndUpdate()">Yeniden başlat ve güncelle</button>
-        </div>
-      </div>
 
-      <div class="panel" id="cfg-paths-panel">
-        <h3 id="cfg-paths-title">Klasörler</h3>
-
-        <div class="sp-group">
-          <label id="cfg-dl-lbl" class="fld" for="cfg-dl-path">İndirme Klasörü (Video, Müzik, GIF)</label>
-          <div class="sp-row">
-            <input id="cfg-dl-path" class="extw-path-input" type="text" readonly value="Yükleniyor..." />
-            <button type="button" class="btn" id="cfg-dl-pick-btn" onclick="window.sipsakPickDlDir(false)">Seç</button>
-            <button type="button" class="btn" id="cfg-dl-open-btn" onclick="openDownloads()">Klasörü Aç</button>
-            <button type="button" class="btn" id="cfg-dl-reset-btn" onclick="window.sipsakResetDlDir(false)">Varsayılan</button>
+        <div class="cfg-row">
+          <div class="cfg-meta">
+            <div class="cfg-lbl" id="cfg-tools-lbl">Yerel araçlar</div>
+            <div id="tool-status" class="status">Kontrol ediliyor...</div>
           </div>
-          <label class="sp-check">
-            <input type="checkbox" id="cfg-org-type" onchange="window.sipsakSetOrgByType(this.checked)" />
-            <span id="cfg-org-type-lbl">Türe göre alt klasörlere ayır (Videolar / Müzik / GIF)</span>
-          </label>
-        </div>
-
-        <div class="sp-group">
-          <label id="cfg-ext-lbl" class="fld" for="cfg-ext-path">Tarayıcı Eklentisi Klasörü</label>
-          <div class="sp-row">
-            <input id="cfg-ext-path" class="extw-path-input" type="text" readonly value="Yükleniyor..." />
-            <button type="button" class="btn" id="cfg-ext-pick-btn" onclick="window.sipsakPickExtDir(false)">Seç</button>
-            <button type="button" class="btn" id="cfg-ext-copy-btn" onclick="window.sipsakCopyExtDir()">Yolu Kopyala</button>
-            <button type="button" class="btn" id="cfg-ext-open-btn" onclick="window.sipsakOpenExtDir()">Klasörü Aç</button>
-            <button type="button" class="btn" id="cfg-ext-reset-btn" onclick="window.sipsakResetExtDir(false)">Varsayılan</button>
+          <div class="cfg-actions">
+            <button type="button" class="btn btn-primary" id="install-btn" onclick="installYtdlp()">Eksik araçları kur</button>
+            <button type="button" class="btn" id="update-btn" onclick="updateYtdlp()">yt-dlp güncelle</button>
+            <button type="button" class="btn" id="cfg-tools-refresh-btn" onclick="refreshTools()">Yenile</button>
           </div>
-          <div id="cfg-ext-note" class="status" style="margin:0;">Varsayılan olarak gizli <b>AppData</b> alanında tutulur; İndirilenler'i temizlemen eklentiyi bozmaz. Konumu değiştirirsen tarayıcıda eski eklentiyi kaldırıp yeni klasörden bir kez yeniden yükle.</div>
-          <div id="cfg-ext-legacy-warn" class="status sp-warn hidden"></div>
         </div>
-
-        <div id="cfg-paths-msg" class="status" style="margin:0;"></div>
-      </div>
-
-      <div class="panel">
-        <h3>Yerel Motor (yt-dlp + ffmpeg)</h3>
-        <div id="tool-status" class="status">Kontrol ediliyor...</div>
-        <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);cursor:pointer;">
-          <input type="checkbox" id="opt-deno" style="width:15px;height:15px;accent-color:var(--accent, #0F7B6C);" />
-          <span>Opsiyonel <b>deno.exe</b> de kur (~100 MB ek boyut; sadece bazı YouTube JS kısıtlarında gerekir)</span>
-        </label>
-        <div id="inst-prog" class="hidden" style="display:flex;flex-direction:column;gap:6px;padding:10px;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface-alt);">
-          <div class="row" style="justify-content:space-between;">
+        <div id="inst-prog" class="cfg-prog hidden">
+          <div class="cfg-prog-top">
             <span id="inst-stage" style="font-weight:600;font-size:13px;">Hazırlanıyor...</span>
-            <span id="inst-pct" class="status">0%</span>
+            <span id="inst-pct" class="cfg-desc">0%</span>
           </div>
           <div class="q-track"><div id="inst-fill" class="q-fill"></div></div>
         </div>
-        <div class="row">
-          <button type="button" class="btn btn-primary" id="install-btn" onclick="installYtdlp()">Eksik Araçları İndir / Kur</button>
-          <button type="button" class="btn" id="update-btn" onclick="updateYtdlp()">yt-dlp Güncelle</button>
-          <button type="button" class="btn" onclick="refreshTools()">Durumu Yenile</button>
-        </div>
-      </div>
 
-      <div class="panel">
-        <h3>Log Kayıtları</h3>
-        <div id="log-box" class="notes-box" style="max-height:180px;font-family:Consolas,monospace;">Yükleniyor...</div>
-        <div class="row">
-          <button type="button" class="btn" onclick="refreshLogs()">Yenile</button>
-          <button type="button" class="btn" onclick="openLogFile()">Dosyayı Aç</button>
-          <button type="button" class="btn" onclick="clearLogs()">Temizle</button>
+        <div class="cfg-row">
+          <div class="cfg-meta">
+            <label class="cfg-lbl" for="opt-deno" id="cfg-deno-lbl">deno.exe kur</label>
+            <div class="cfg-desc" id="cfg-deno-hint">Yaklaşık 100 MB; bazı YouTube videoları için</div>
+          </div>
+          <input type="checkbox" class="cfg-chk" id="opt-deno" />
         </div>
+
+        <div class="cfg-row">
+          <div class="cfg-meta">
+            <div class="cfg-lbl" id="cfg-log-lbl">Günlük</div>
+            <div class="cfg-desc" id="cfg-log-hint">Son 150 satır</div>
+          </div>
+          <div class="cfg-actions">
+            <button type="button" class="btn" id="cfg-log-toggle-btn" onclick="toggleLogBox()">Göster</button>
+            <button type="button" class="btn" onclick="openLogFile()">Dosyayı aç</button>
+            <button type="button" class="btn" onclick="clearLogs()">Temizle</button>
+          </div>
+        </div>
+        <pre id="log-box" class="cfg-log hidden">Yükleniyor...</pre>
       </div>
     </section>
+    <script id="cfg-v2-script">
+    (function () {
+      var sectionEl = document.getElementById('tab-settings');
+      var tabsEl = document.getElementById('cfg-tabs');
+      if (!sectionEl || !tabsEl) return;
+      var tabs = Array.prototype.slice.call(tabsEl.querySelectorAll('.cfg-tab'));
+      var secs = tabs.map(function (t) { return document.getElementById(t.dataset.sec); });
+      var boundScroller = null;
+      var clickLockUntil = 0;
+
+      function isEnNow() {
+        try {
+          if (typeof appIsEn === 'function') return appIsEn();
+          return window.__sipsakLang === 'en';
+        } catch (e) { return false; }
+      }
+
+      function getScrollParent(el) {
+        var p = el && el.parentElement;
+        while (p && p !== document.body && p !== document.documentElement) {
+          var oy = getComputedStyle(p).overflowY;
+          if (oy === 'auto' || oy === 'scroll' || oy === 'overlay') return p;
+          p = p.parentElement;
+        }
+        return window;
+      }
+
+      function setActiveTab(idx) {
+        tabs.forEach(function (t, i) { t.classList.toggle('is-active', i === idx); });
+      }
+
+      function syncStickyTop() {
+        var sc = getScrollParent(sectionEl);
+        if (sc && sc !== window) {
+          var pt = parseFloat(getComputedStyle(sc).paddingTop) || 0;
+          tabsEl.style.top = (-pt) + 'px';
+          if (pt > 0) tabsEl.style.paddingTop = '6px';
+        } else {
+          tabsEl.style.top = '0px';
+        }
+        return sc;
+      }
+
+      function syncSpy() {
+        if (!sectionEl.classList.contains('active')) return;
+        if (Date.now() < clickLockUntil) return;
+        var sc = boundScroller || getScrollParent(sectionEl);
+        var scTop = sc === window ? 0 : sc.getBoundingClientRect().top;
+        var tabsH = tabsEl.getBoundingClientRect().height || 40;
+        var activeIdx = 0;
+        for (var i = 0; i < secs.length; i++) {
+          if (!secs[i]) continue;
+          var relTop = secs[i].getBoundingClientRect().top - scTop;
+          if (relTop <= tabsH + 30) activeIdx = i;
+        }
+        setActiveTab(activeIdx);
+      }
+
+      function bindScroller() {
+        var sc = syncStickyTop();
+        if (sc === boundScroller) return;
+        if (boundScroller) boundScroller.removeEventListener('scroll', syncSpy);
+        boundScroller = sc;
+        boundScroller.addEventListener('scroll', syncSpy, { passive: true });
+      }
+
+      tabs.forEach(function (tab, i) {
+        tab.addEventListener('click', function () {
+          bindScroller();
+          setActiveTab(i);
+          clickLockUntil = Date.now() + 550;
+          var target = secs[i];
+          if (!target) return;
+          if (boundScroller === window) {
+            if (i === 0) {
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            } else {
+              var th = tabsEl.getBoundingClientRect().height || 40;
+              var y = window.scrollY + target.getBoundingClientRect().top - th - 10;
+              window.scrollTo({ top: Math.max(0, y), behavior: 'smooth' });
+            }
+          } else {
+            if (i === 0) {
+              boundScroller.scrollTo({ top: 0, behavior: 'smooth' });
+            } else {
+              var scTop = boundScroller.getBoundingClientRect().top;
+              var th2 = tabsEl.getBoundingClientRect().height || 40;
+              var y2 = boundScroller.scrollTop + (target.getBoundingClientRect().top - scTop) - th2 - 10;
+              boundScroller.scrollTo({ top: Math.max(0, y2), behavior: 'smooth' });
+            }
+          }
+        });
+      });
+
+      function syncCfgSegs() {
+        sectionEl.querySelectorAll('.cfg-seg-item').forEach(function (lbl) {
+          var inp = lbl.querySelector('input[type="radio"]');
+          if (inp) lbl.classList.toggle('active', inp.checked);
+        });
+      }
+
+      function syncCfgDeps() {
+        var elAuto = document.getElementById('opt-autostart');
+        var elMin = document.getElementById('opt-autostart-min');
+        if (elAuto && elMin) {
+          elMin.disabled = !elAuto.checked;
+          if (elMin.parentElement) elMin.parentElement.style.opacity = elAuto.checked ? '1' : '0.4';
+        }
+        var elC = document.getElementById('opt-notify-complete');
+        var elE = document.getElementById('opt-notify-error');
+        var elB = document.getElementById('opt-notify-bg');
+        if (elB && (elC || elE)) {
+          var on = (elC && elC.checked) || (elE && elE.checked);
+          elB.disabled = !on;
+          if (elB.parentElement) elB.parentElement.style.opacity = on ? '1' : '0.4';
+        }
+      }
+
+      function syncLogToggleBtn() {
+        var btn = document.getElementById('cfg-log-toggle-btn');
+        var box = document.getElementById('log-box');
+        if (!btn || !box) return;
+        var hidden = box.classList.contains('hidden');
+        var en = isEnNow();
+        btn.textContent = hidden ? (en ? 'Show' : 'Göster') : (en ? 'Hide' : 'Gizle');
+      }
+
+      function syncPathTitles() {
+        ['cfg-dl-path', 'cfg-ext-path'].forEach(function (id) {
+          var el = document.getElementById(id);
+          if (el && el.value) el.title = el.value;
+        });
+      }
+
+      window.cfgSyncAll = function () {
+        syncCfgSegs();
+        syncCfgDeps();
+        syncLogToggleBtn();
+        syncPathTitles();
+        bindScroller();
+        syncSpy();
+      };
+
+      window.toggleLogBox = function () {
+        var box = document.getElementById('log-box');
+        if (!box) return;
+        var opening = box.classList.contains('hidden');
+        box.classList.toggle('hidden', !opening);
+        syncLogToggleBtn();
+        if (opening && typeof window.refreshLogs === 'function') {
+          window.refreshLogs();
+        }
+      };
+
+      sectionEl.addEventListener('change', function (e) {
+        if (!e || !e.target) return;
+        if (e.target.type === 'radio') syncCfgSegs();
+        if (e.target.id === 'opt-autostart' || e.target.id === 'opt-notify-complete' || e.target.id === 'opt-notify-error') {
+          syncCfgDeps();
+        }
+      });
+
+      if (typeof MutationObserver !== 'undefined') {
+        new MutationObserver(function () {
+          if (sectionEl.classList.contains('active')) {
+            requestAnimationFrame(function () { window.cfgSyncAll(); });
+          }
+        }).observe(sectionEl, { attributes: true, attributeFilter: ['class'] });
+      }
+
+      window.addEventListener('resize', function () {
+        if (sectionEl.classList.contains('active')) {
+          syncStickyTop();
+          syncSpy();
+        }
+      });
+
+      function wrapAfter(fnName) {
+        var orig = window[fnName];
+        if (typeof orig !== 'function' || orig.__cfgWrapped) return;
+        var wrapped = function () {
+          var res = orig.apply(this, arguments);
+          try { syncCfgSegs(); syncCfgDeps(); } catch (e) {}
+          return res;
+        };
+        wrapped.__cfgWrapped = true;
+        window[fnName] = wrapped;
+      }
+
+      function init() {
+        wrapAfter('syncDownloadLimitsUI');
+        wrapAfter('syncButtonStyleUI');
+        wrapAfter('syncNotifSettingsUI');
+        wrapAfter('syncAutostartSubUI');
+        wrapAfter('appSetLanguage');
+        window.cfgSyncAll();
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', init);
+      } else {
+        setTimeout(init, 0);
+      }
+      window.addEventListener('load', function () {
+        wrapAfter('syncDownloadLimitsUI');
+        wrapAfter('syncButtonStyleUI');
+        wrapAfter('syncNotifSettingsUI');
+        wrapAfter('syncAutostartSubUI');
+        wrapAfter('appSetLanguage');
+        window.cfgSyncAll();
+      });
+    })();
+    </script>
   </main>
 </div>
 
@@ -1814,7 +2473,7 @@
   }
   .onb-stepper {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 8px;
     margin: 2px 0 12px;
   }
@@ -2221,8 +2880,8 @@ window.__lastUpdateStatus = null;
 window.__lastToolsRaw = '';
 
 const APP_THEME_NAMES = {
-  tr: { acik: 'Açık', koyu: 'Koyu', lacivert: 'Lacivert', siyah: 'Siyah', mavi: 'Mavi', mor: 'Mor', yesil: 'Yeşil', turuncu: 'Turuncu' },
-  en: { acik: 'Light', koyu: 'Dark', lacivert: 'Navy', siyah: 'Black', mavi: 'Blue', mor: 'Purple', yesil: 'Green', turuncu: 'Orange' }
+  tr: { acik: 'Açık', koyu: 'Koyu', lacivert: 'Lacivert', siyah: 'Siyah', mavi: 'Mavi', mor: 'Mor', yesil: 'Yeşil', turuncu: 'Turuncu', yilbasi: 'Yılbaşı' },
+  en: { acik: 'Light', koyu: 'Dark', lacivert: 'Navy', siyah: 'Black', mavi: 'Blue', mor: 'Purple', yesil: 'Green', turuncu: 'Orange', yilbasi: 'Holiday' }
 };
 
 const EXTW_BROWSERS_EN = {
@@ -2464,8 +3123,8 @@ function appTrStaticUI() {
   const extPs = document.querySelectorAll('#tab-ext .panel > p.status');
   if (extPs[0]) {
     extPs[0].innerHTML = en
-      ? '<b>Note:</b> Chrome and Edge security rules prevent desktop apps from silently installing extensions. Clicking the button saves the extension to <b>Downloads\\Sipsak-Eklenti</b>, copies its path, and opens the folder.'
-      : '<b>Not:</b> Chrome ve Edge güvenlik kuralları gereği masaüstü uygulamalarının eklentiyi sessizce otomatik yüklemesine izin vermez. Butona basınca eklenti <b>\u0130ndirilenler\\Sipsak-Eklenti</b> klasörüne kaydedilir, yolu panoya kopyalanır ve klasör açılır.';
+      ? '<b>Note:</b> Chrome and Edge security rules prevent desktop apps from silently installing extensions. Clicking the button saves the extension by default to the hidden <b>AppData\\Local\\VideoIndirici\\extension</b> folder (or the location selected in Settings), copies its path, and opens it.'
+      : '<b>Not:</b> Chrome ve Edge güvenlik kuralları gereği masaüstü uygulamalarının eklentiyi sessizce otomatik yüklemesine izin vermez. Butona basınca eklenti varsayılan olarak gizli <b>AppData\\Local\\VideoIndirici\\extension</b> klasörüne (veya Ayarlar\'da seçtiğin yere) kaydedilir, yolu panoya kopyalanır ve açılır.';
   }
   if (extPs[1]) {
     extPs[1].innerHTML = en
@@ -2475,71 +3134,111 @@ function appTrStaticUI() {
   appSetEl('#tab-ext button[onclick="openExtWizard(false)"]', en ? 'Open Setup Guide (Extension & Codecs)' : 'Kurulum Rehberini Aç (Eklenti & Kodek)');
   appSetEl('#tab-ext button[onclick="setupExt()"]', en ? 'Prepare Extension & Open Folder' : 'Eklentiyi Hazırla ve Klasörü Aç');
 
-  // Settings tab
+  // Settings tab (v2)
   appSetEl('#tab-settings h1.title', en ? 'Settings' : 'Ayarlar');
-  appSetEl('#tab-settings > p.subtitle', en
-    ? 'Language, themes, app updates, local tools, and logs.'
-    : 'Dil, görünüm temaları, uygulama güncellemeleri, yerel araç kurulumları ve log kayıtları.');
+  appSetEl('#cfg-tab-general', en ? 'General' : 'Genel');
+  appSetEl('#cfg-tab-download', en ? 'Downloads' : 'İndirme');
+  appSetEl('#cfg-tab-notif', en ? 'Notifications' : 'Bildirimler');
+  appSetEl('#cfg-tab-appearance', en ? 'Appearance' : 'Görünüm');
+  appSetEl('#cfg-tab-ext', en ? 'Extension' : 'Eklenti');
+  appSetEl('#cfg-tab-folders', en ? 'Folders' : 'Klasörler');
+  appSetEl('#cfg-tab-system', en ? 'System' : 'Sistem');
 
-  const panels = document.querySelectorAll('#tab-settings .panel');
-  panels.forEach((p) => {
-    const h3 = p.querySelector('h3');
-    if (!h3) return;
-    if (p.id === 'lang-settings-panel') {
-      h3.textContent = 'Dil / Language';
-    } else if (p.querySelector('#opt-close-to-tray')) {
-      h3.textContent = en ? 'Window, Startup & System Tray' : 'Pencere, Başlangıç ve Sistem Tepsisi';
-      const spans = p.querySelectorAll('label span');
-      if (spans[0]) spans[0].textContent = en ? 'Minimize to system tray on close (X)' : 'Kapatınca (X) sistem tepsisine küçült';
-      if (spans[1]) spans[1].textContent = en ? 'Launch automatically with Windows' : 'Windows açıldığında otomatik başlat';
-      if (spans[2]) spans[2].textContent = en ? 'Start hidden in system tray' : 'Otomatik başlangıçta sistem tepsisinde gizli aç';
-      appSetEl('button[onclick="hideToTray()"]', en ? 'Hide to Tray' : 'Tepsiye Gizle');
-      appSetEl('button[onclick="quitApp()"]', en ? 'Quit App' : 'Uygulamadan \u00c7ık');
-    } else if (p.querySelector('#opt-btn-style-classic')) {
-      h3.textContent = en ? 'Browser Extension Button Style' : 'Tarayıcı Eklentisi Buton Stili';
-      appSetEl('#btn-style-classic-lbl span', en
-        ? '<b>Classic</b> — Standard button with a detailed dropdown menu'
-        : '<b>Klasik</b> — Mevcut buton ve tıklayınca detaylı menü', true);
-      appSetEl('#btn-style-sliding-lbl span', en
-        ? '<b>Sliding</b> — Expands on hover to 4K / 1080p / 720p / MP3 / GIF'
-        : '<b>Kayan</b> — Üzerine gelince sola doğru 4K / 1080p / 720p / MP3 / GIF', true);
-      const bst = document.getElementById('btn-style-status');
-      if (bst && !bst.classList.contains('ok') && !bst.classList.contains('err')) {
-        bst.textContent = en
-          ? 'Applies to open browser tabs within a few seconds without refreshing. Narrow spaces and video overlays fall back to Classic.'
-          : 'Seçim açık tarayıcı sekmelerine sayfa yenilemeden birkaç saniye içinde uygulanır. Dar alanlarda ve video üstü butonlarda otomatik Klasik stile dönülür.';
-      }
-    } else if (p.querySelector('#theme-grid')) {
-      h3.textContent = en ? 'Appearance' : 'Görünüm';
-      appSetEl('button[onclick="resetThemeCfg()"]', en ? 'Reset to default' : 'Varsayılana dön');
-      const flds = p.querySelectorAll('label.fld');
-      if (flds[0]) flds[0].textContent = en ? 'Presets' : 'Hazır Temalar';
-      if (flds[1]) flds[1].textContent = en ? 'Accent Color' : 'Vurgu Rengi';
-      if (flds[2]) flds[2].textContent = en ? 'Background Color' : 'Arka Plan Rengi';
-      if (flds[3]) flds[3].textContent = en ? 'Panel Color' : 'Panel Rengi';
-    } else if (p.querySelector('#upd-status')) {
-      h3.textContent = en ? 'App Update' : 'Uygulama Güncellemesi';
-      const ust = document.getElementById('upd-status');
-      if (ust && !window.__lastUpdateStatus) {
-        ust.textContent = en ? 'Not checked yet.' : 'Henüz kontrol edilmedi.';
-      }
-      appSetEl('#check-upd-btn', en ? 'Check for Updates' : 'Güncellemeleri Kontrol Et');
-      appSetEl('#do-upd-btn', en ? 'Restart & update' : 'Yeniden başlat ve güncelle');
-    } else if (p.querySelector('#tool-status')) {
-      h3.textContent = en ? 'Local Engine (yt-dlp + ffmpeg)' : 'Yerel Motor (yt-dlp + ffmpeg)';
-      appSetEl('label input#opt-deno + span', en
-        ? 'Also install optional <b>deno.exe</b> (~100 MB extra; only needed for some YouTube JS restrictions)'
-        : 'Opsiyonel <b>deno.exe</b> de kur (~100 MB ek boyut; sadece bazı YouTube JS kısıtlarında gerekir)', true);
-      appSetEl('#install-btn', en ? 'Download / Install Missing Tools' : 'Eksik Araçları \u0130ndir / Kur');
-      appSetEl('#update-btn', en ? 'Update yt-dlp' : 'yt-dlp Güncelle');
-      appSetEl('button[onclick="refreshTools()"]', en ? 'Refresh Status' : 'Durumu Yenile');
-    } else if (p.querySelector('#log-box')) {
-      h3.textContent = en ? 'Logs' : 'Log Kayıtları';
-      appSetEl('button[onclick="refreshLogs()"]', en ? 'Refresh' : 'Yenile');
-      appSetEl('button[onclick="openLogFile()"]', en ? 'Open File' : 'Dosyayı Aç');
-      appSetEl('button[onclick="clearLogs()"]', en ? 'Clear' : 'Temizle');
-    }
-  });
+  // Genel
+  appSetEl('#lang-panel-title', en ? 'General' : 'Genel');
+  appSetEl('#cfg-lang-lbl', en ? 'Language' : 'Dil');
+  const langSt = document.getElementById('lang-status');
+  if (langSt && !langSt.classList.contains('ok') && !langSt.classList.contains('err')) {
+    langSt.textContent = en ? 'Tray menu updates too' : 'Tepsi menüsü de değişir';
+  }
+  appSetEl('#opt-lang-tr-lbl span', 'Türkçe');
+  appSetEl('#opt-lang-en-lbl span', 'English');
+  appSetEl('#cfg-tray-lbl', en ? 'Minimize to tray on close' : 'Kapatınca tepsiye küçült');
+  appSetEl('#cfg-autostart-lbl', en ? 'Start with Windows' : 'Windows açılınca başlat');
+  appSetEl('#cfg-autostart-min-lbl', en ? 'Start hidden in tray' : 'Tepside gizli aç');
+  appSetEl('#cfg-app-lbl', en ? 'App' : 'Uygulama');
+  appSetEl('button[onclick="hideToTray()"]', en ? 'Hide to tray' : 'Tepsiye gizle');
+  appSetEl('button[onclick="quitApp()"]', en ? 'Quit' : 'Çıkış');
+
+  // İndirme
+  appSetEl('#dl-limits-title', en ? 'Downloads' : 'İndirme');
+  appSetEl('#dl-conc-label', en ? 'Concurrent downloads' : 'Aynı anda indirme');
+  appSetEl('#dl-conc-hint', en ? 'Compressions run one at a time' : 'Sıkıştırmalar tek tek çalışır');
+  appSetEl('#dl-speed-label', en ? 'Total speed limit' : 'Toplam hız limiti');
+  appSetEl('#dl-speed-hint', en ? '0 means unlimited' : '0 sınırsız demek');
+  appSetEl('#cfg-speed-unit', en ? 'MB/s' : 'MB/sn');
+
+  // Bildirimler
+  appSetEl('#notif-panel-title', en ? 'Notifications' : 'Bildirimler');
+  appSetEl('#opt-notify-complete-lbl', en ? 'Notify when download completes' : 'İndirme bitince bildir');
+  appSetEl('#opt-notify-error-lbl', en ? 'Notify on error' : 'Hata olunca bildir');
+  appSetEl('#opt-notify-bg-lbl', en ? 'Only while window is in background' : 'Yalnızca pencere arkadayken');
+  appSetEl('#opt-notify-bg-hint', en ? 'Also sent while in the tray' : 'Tepsideyken de gönder');
+  appSetEl('#cfg-notif-test-lbl', en ? 'Test' : 'Deneme');
+  appSetEl('#notif-test-btn', en ? 'Send test notification' : 'Test bildirimi gönder');
+  const nst = document.getElementById('notif-status');
+  if (nst && !nst.classList.contains('ok') && !nst.classList.contains('err')) {
+    nst.textContent = en ? 'Cancelled jobs do not trigger error notifications.' : 'İptal edilen işler için hata bildirimi gönderilmez.';
+  }
+
+  // Görünüm
+  appSetEl('#cfg-sec-appearance-title', en ? 'Appearance' : 'Görünüm');
+  appSetEl('#cfg-theme-lbl', en ? 'Theme' : 'Tema');
+  appSetEl('#cfg-custom-colors-lbl', en ? 'Custom colors' : 'Özel renkler');
+  appSetEl('#cfg-color-accent-lbl', en ? 'Accent' : 'Vurgu');
+  appSetEl('#cfg-color-bg-lbl', en ? 'Background' : 'Arka plan');
+  appSetEl('#cfg-color-panel-lbl', 'Panel');
+  appSetEl('button[onclick="resetThemeCfg()"]', en ? 'Reset to default' : 'Varsayılana dön');
+
+  // Tarayıcı eklentisi
+  appSetEl('#cfg-sec-ext-title', en ? 'Browser extension' : 'Tarayıcı eklentisi');
+  appSetEl('#cfg-btn-style-lbl', en ? 'Download button style' : 'İndirme butonu stili');
+  appSetEl('#btn-style-classic-lbl span', en ? 'Classic' : 'Klasik');
+  appSetEl('#btn-style-sliding-lbl span', en ? 'Sliding' : 'Kayan');
+  const bst = document.getElementById('btn-style-status');
+  if (bst && !bst.classList.contains('ok') && !bst.classList.contains('err')) {
+    bst.textContent = en
+      ? 'Sliding: hover reveals 4K, 1080p, 720p, MP3, and GIF'
+      : 'Kayan: üzerine gelince 4K, 1080p, 720p, MP3 ve GIF açılır';
+  }
+
+  // Klasörler
+  appSetEl('#cfg-paths-title', en ? 'Folders' : 'Klasörler');
+  appSetEl('#cfg-dl-lbl', en ? 'Download folder' : 'İndirme klasörü');
+  appSetEl('#cfg-dl-pick-btn', en ? 'Choose' : 'Seç');
+  appSetEl('#cfg-dl-open-btn', en ? 'Open' : 'Aç');
+  appSetEl('#cfg-dl-reset-btn', en ? 'Default' : 'Varsayılan');
+  appSetEl('#cfg-org-type-lbl', en ? 'Subfolders by type' : 'Türe göre alt klasörler');
+  appSetEl('#cfg-org-type-hint', en ? 'Videos, Music, GIF' : 'Videolar, Müzik, GIF');
+  appSetEl('#cfg-ext-lbl', en ? 'Extension folder' : 'Eklenti klasörü');
+  appSetEl('#cfg-ext-pick-btn', en ? 'Choose' : 'Seç');
+  appSetEl('#cfg-ext-copy-btn', en ? 'Copy' : 'Kopyala');
+  appSetEl('#cfg-ext-open-btn', en ? 'Open' : 'Aç');
+  appSetEl('#cfg-ext-reset-btn', en ? 'Default' : 'Varsayılan');
+  appSetEl('#cfg-ext-note', en
+    ? 'Kept in hidden <b>AppData</b> by default so cleaning Downloads will not break the extension.'
+    : 'Varsayılan olarak gizli <b>AppData</b> alanında tutulur; İndirilenler\'i temizlemen eklentiyi bozmaz.', true);
+
+  // Sistem
+  appSetEl('#cfg-sec-system-title', en ? 'System' : 'Sistem');
+  appSetEl('#cfg-ver-lbl', en ? 'Version' : 'Sürüm');
+  const ust = document.getElementById('upd-status');
+  if (ust && !window.__lastUpdateStatus) {
+    ust.textContent = en ? 'Not checked yet.' : 'Henüz kontrol edilmedi.';
+  }
+  appSetEl('#check-upd-btn', en ? 'Check for updates' : 'Güncellemeleri kontrol et');
+  appSetEl('#do-upd-btn', en ? 'Restart & update' : 'Yeniden başlat ve güncelle');
+  appSetEl('#cfg-tools-lbl', en ? 'Local tools' : 'Yerel araçlar');
+  appSetEl('#install-btn', en ? 'Install missing tools' : 'Eksik araçları kur');
+  appSetEl('#update-btn', en ? 'Update yt-dlp' : 'yt-dlp güncelle');
+  appSetEl('#cfg-tools-refresh-btn', en ? 'Refresh' : 'Yenile');
+  appSetEl('#cfg-deno-lbl', en ? 'Install deno.exe' : 'deno.exe kur');
+  appSetEl('#cfg-deno-hint', en ? 'About 100 MB; for some YouTube videos' : 'Yaklaşık 100 MB; bazı YouTube videoları için');
+  appSetEl('#cfg-log-lbl', en ? 'Logs' : 'Günlük');
+  appSetEl('#cfg-log-hint', en ? 'Last 150 lines' : 'Son 150 satır');
+  appSetEl('button[onclick="openLogFile()"]', en ? 'Open file' : 'Dosyayı aç');
+  appSetEl('button[onclick="clearLogs()"]', en ? 'Clear' : 'Temizle');
+  if (typeof window.cfgSyncAll === 'function') window.cfgSyncAll();
 
   // Update theme preset chip labels
   const tNames = APP_THEME_NAMES[appLang()];
@@ -2644,11 +3343,11 @@ const ONB_I18N = {
     badgeQueue: 'Sırada',
     badgeLast: 'Son adım',
     titleExt: 'Şipşak Başlangıç Kurulumu',
-    subExt: 'Aşama 1/3: Tarayıcı eklentisini kur, ardından kodek ve oynatıcılarını kontrol edelim.',
+    subExt: 'Aşama 1/4: Tarayıcı eklentisini kur, ardından indirme klasörü, kodek ve oynatıcılarını kontrol edelim.',
     titleCodec: 'Kodek ve Oynatıcı Kontrolü',
-    subCodec: 'Aşama 2/3: \u0130ndirdiğin 4K ve yüksek kaliteli videoların görüntülü açılacağından emin olalım.',
+    subCodec: 'Aşama 3/4: \u0130ndirdiğin 4K ve yüksek kaliteli videoların görüntülü açılacağından emin olalım.',
     titleDone: 'Kurulum Özeti',
-    subDone: 'Aşama 3/3: Tüm adımlar gözden geçirildi.',
+    subDone: 'Aşama 4/4: Tüm adımlar gözden geçirildi.',
     dontShow: 'Bir daha otomatik gösterme',
     later: 'Şimdi Değil',
     skip: 'Atla \u2192',
@@ -2658,8 +3357,8 @@ const ONB_I18N = {
     nextReady: 'Devam Et \u2192',
     nextSkip: 'Şimdilik Devam Et \u2192',
     startBtn: 'Başla',
-    bannerExtDone: 'Tarayıcı eklentisi tamamlandı. Kodek ve oynatıcılar kontrol ediliyor.',
-    bannerExtSkip: 'Eklenti aşaması atlandı. Kodek ve oynatıcılar kontrol ediliyor.',
+    bannerExtDone: 'Tarayıcı eklentisi tamamlandı. Şimdi indirme klasörünü seçelim.',
+    bannerExtSkip: 'Eklenti aşaması atlandı. Şimdi indirme klasörünü seçelim.',
     bannerCodecDone: 'Kodek ve oynatıcı kontrolü tamamlandı.',
     bannerCodecSkip: 'Kodek kontrolü şimdilik atlandı.',
     scanTitle: 'Video kodekleri ve oynatıcılar taranıyor...',
@@ -2731,11 +3430,11 @@ const ONB_I18N = {
     badgeQueue: 'Pending',
     badgeLast: 'Final step',
     titleExt: 'Şipşak Initial Setup',
-    subExt: 'Step 1/3: Install the browser extension, then check video codecs and players.',
+    subExt: 'Step 1/4: Install the browser extension, then choose your download folder and check codecs and players.',
     titleCodec: 'Codec & Player Check',
-    subCodec: 'Step 2/3: Make sure 4K and high-quality videos play with video.',
+    subCodec: 'Step 3/4: Make sure 4K and high-quality videos play with video.',
     titleDone: 'Setup Summary',
-    subDone: 'Step 3/3: All steps have been reviewed.',
+    subDone: 'Step 4/4: All steps have been reviewed.',
     dontShow: "Don't show automatically again",
     later: 'Not Now',
     skip: 'Skip \u2192',
@@ -2939,8 +3638,9 @@ function onbRenderStepper() {
   const t = onbT();
   const stages = [
     { id: 'ext', num: '1', st: onbState.extStatus, idle: t.badgeQueue },
-    { id: 'codec', num: '2', st: onbState.codecStatus, idle: t.badgeQueue },
-    { id: 'done', num: '3', st: onbState.stage === 'done' ? 'done' : 'pending', idle: t.badgeLast }
+    { id: 'folder', num: '2', st: onbState.folderStatus || 'pending', idle: t.badgeQueue },
+    { id: 'codec', num: '3', st: onbState.codecStatus, idle: t.badgeQueue },
+    { id: 'done', num: '4', st: onbState.stage === 'done' ? 'done' : 'pending', idle: t.badgeLast }
   ];
   for (const s of stages) {
     const btn = document.getElementById('onb-st-' + s.id);
@@ -2969,11 +3669,11 @@ function onbGoStage(stage) {
   const card = document.querySelector('#extw-backdrop .extw-card');
   if (card) card.classList.toggle('onb-lang-mode', stage === 'lang');
 
-  for (const id of ['lang', 'ext', 'codec', 'done']) {
+  for (const id of ['lang', 'ext', 'folder', 'codec', 'done']) {
     const pane = document.getElementById('onb-pane-' + id);
     if (pane) pane.classList.toggle('onb-active', id === stage);
   }
-  for (const id of ['ext', 'codec', 'done']) {
+  for (const id of ['ext', 'folder', 'codec', 'done']) {
     const foot = document.getElementById('onb-foot-' + id);
     if (foot) foot.classList.toggle('onb-active', id === stage);
   }
@@ -2992,6 +3692,7 @@ function onbGoStage(stage) {
 
 function onbResetAndOpen() {
   onbState.extStatus = 'pending';
+  onbState.folderStatus = 'pending';
   onbState.codecStatus = 'pending';
   onbState.codecReport = null;
   onbState.codecLoading = false;
@@ -3005,7 +3706,7 @@ function onbCompleteExt(markDone) {
   const t = onbT();
   onbState.extStatus = markDone ? 'done' : 'skipped';
   onbShowBanner(markDone ? t.bannerExtDone : t.bannerExtSkip);
-  onbGoStage('codec');
+  onbGoStage('folder');
 }
 
 async function onbRunCodecCheck() {
@@ -3929,7 +4630,7 @@ function syncAutostartSubUI() {
   const elMin = document.getElementById('opt-autostart-min');
   if (!elAuto || !elMin) return;
   elMin.disabled = !elAuto.checked;
-  if (elMin.parentElement) elMin.parentElement.style.opacity = elAuto.checked ? '0.95' : '0.45';
+  if (elMin.parentElement) elMin.parentElement.style.opacity = elAuto.checked ? '1' : '0.4';
 }
 function syncButtonStyleUI(style) {
   const norm = style === 'sliding' ? 'sliding' : 'classic';
@@ -3978,13 +4679,14 @@ function syncNotifSettingsI18n() {
   const en = typeof appIsEn === 'function' && appIsEn();
   const setTxt = (id, txt) => { const el = document.getElementById(id); if (el) el.textContent = txt; };
   setTxt('notif-panel-title', en ? 'Notifications' : 'Bildirimler');
-  setTxt('opt-notify-complete-lbl', en ? 'Show Windows notification when download completes' : '\u0130ndirme tamamlan\u0131nca Windows bildirimi g\u00f6ster');
-  setTxt('opt-notify-error-lbl', en ? 'Show Windows notification when download fails' : '\u0130ndirme hata verince Windows bildirimi g\u00f6ster');
-  setTxt('opt-notify-bg-lbl', en ? 'Only notify while window is in background or tray' : 'Sadece pencere arka plandayken veya tepsideyken g\u00f6nder');
-  setTxt('notif-test-btn', en ? 'Send test notification' : 'Test bildirimi g\u00f6nder');
+  setTxt('opt-notify-complete-lbl', en ? 'Notify when download completes' : 'İndirme bitince bildir');
+  setTxt('opt-notify-error-lbl', en ? 'Notify on error' : 'Hata olunca bildir');
+  setTxt('opt-notify-bg-lbl', en ? 'Only while window is in background' : 'Yalnızca pencere arkadayken');
+  setTxt('opt-notify-bg-hint', en ? 'Also sent while in the tray' : 'Tepsideyken de gönder');
+  setTxt('notif-test-btn', en ? 'Send test notification' : 'Test bildirimi gönder');
   const st = document.getElementById('notif-status');
   if (st && !st.classList.contains('err') && !st.classList.contains('ok')) {
-    st.textContent = en ? 'Cancelled jobs do not trigger error notifications.' : '\u0130ptal edilen i\u015fler i\u00e7in hata bildirimi g\u00f6nderilmez.';
+    st.textContent = en ? 'Cancelled jobs do not trigger error notifications.' : 'İptal edilen işler için hata bildirimi gönderilmez.';
   }
 }
 
@@ -4001,6 +4703,7 @@ function syncNotifSettingsUI(onComplete, onError, onlyBg) {
   if (elB) {
     elB.checked = b;
     elB.disabled = !(c || e);
+    if (elB.parentElement) elB.parentElement.style.opacity = (c || e) ? '1' : '0.4';
   }
   syncNotifSettingsI18n();
 }
@@ -5385,8 +6088,8 @@ document.addEventListener('keydown', (e) => {
 (function () {
   const EASE_OUT = 'cubic-bezier(0.22, 1, 0.36, 1)';
   const EASE_IN  = 'cubic-bezier(0.4, 0, 1, 1)';
-  const STAGE_ORDER = { lang: 0, ext: 1, codec: 2, done: 3 };
-  const STAGE_PCT   = { lang: 0, ext: 33.33, codec: 66.67, done: 100 };
+  const STAGE_ORDER = { lang: 0, ext: 1, folder: 2, codec: 3, done: 4 };
+  const STAGE_PCT   = { lang: 0, ext: 25, folder: 50, codec: 75, done: 100 };
 
   function onbReduced() {
     return Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -5401,7 +6104,7 @@ document.addEventListener('keydown', (e) => {
     navSeq: 0,
     activeAnims: [],
     lastStage: (typeof onbState !== 'undefined' && onbState.stage) ? onbState.stage : 'lang',
-    doneFlags: { ext: false, codec: false, done: false },
+    doneFlags: { ext: false, folder: false, codec: false, done: false },
     lastBrowserRect: null,
     lastBrowserId: (typeof extwSelected !== 'undefined') ? extwSelected : 'chrome',
     urlTypeToken: 0,
@@ -5721,9 +6424,10 @@ document.addEventListener('keydown', (e) => {
       origRenderStepper.apply(this, arguments);
       const fill = ensureStepperTrack();
       if (fill && typeof onbState !== 'undefined') {
-        fill.style.width = (STAGE_PCT[onbState.stage] || 33.33) + '%';
+        const pct = Object.prototype.hasOwnProperty.call(STAGE_PCT, onbState.stage) ? STAGE_PCT[onbState.stage] : 25;
+        fill.style.width = pct + '%';
       }
-      const ids = ['ext', 'codec', 'done'];
+      const ids = ['ext', 'folder', 'codec', 'done'];
       for (const id of ids) {
         const btn = document.getElementById('onb-st-' + id);
         const num = document.getElementById('onb-st-num-' + id);
@@ -9196,6 +9900,9 @@ document.addEventListener('keydown', (e) => {
 
   window.sipsakFolderNext = function () {
     folderVisited = true;
+    try {
+      if (typeof onbState !== 'undefined' && onbState) onbState.folderStatus = 'done';
+    } catch (e) {}
     interceptExtNextUntil = 0;
     if (typeof window.onbGoStage === 'function') window.onbGoStage('codec');
   };
@@ -9204,6 +9911,7 @@ document.addEventListener('keydown', (e) => {
   if (typeof origGoStage === 'function') {
     window.onbGoStage = function (stage) {
       if (stage === 'folder') {
+        interceptExtNextUntil = 0;
         enterFolderStage();
         return;
       }
@@ -9291,488 +9999,6 @@ document.addEventListener('keydown', (e) => {
     white-space: nowrap;
   }
 </style>
-<script id="sipsak-smooth-bar-script">
-(function () {
-  return; // replaced by sipsak-smooth-bar-v2
-
-  var states = Object.create(null);
-  var applying = false;
-  var syncQueued = false;
-  var rafId = 0;
-  var lastFrameMs = 0;
-  var SMOOTH_RATE = 4.6;
-  var SMALL_DROP_CLAMP = 15;
-  var STALE_MS = 3000;
-
-  var DONE_CLASSES = ['done', 'complete', 'completed', 'finished', 'ok'];
-  var FAIL_CLASSES = ['error', 'err', 'failed', 'canceled', 'cancelled'];
-  var BTN_WORDS = /^(iptal|cancel|kaldır|remove|aç|open|tekrar|retry|sil|delete|duraklat|pause|devam|resume)$/i;
-
-  function prefersReduced() {
-    try {
-      return Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-    } catch (e) {
-      return false;
-    }
-  }
-
-  function hasAnyClass(el, list) {
-    if (!el || !el.classList) return false;
-    for (var i = 0; i < list.length; i++) {
-      if (el.classList.contains(list[i])) return true;
-    }
-    return false;
-  }
-
-  function parsePctFromText(src) {
-    if (!src) return null;
-    var m = src.match(/%\s*(\d{1,3}(?:[.,]\d+)?)/);
-    if (!m) m = src.match(/(\d{1,3}(?:[.,]\d+)?)\s*%/);
-    if (!m) return null;
-    var v = parseFloat(m[1].replace(',', '.'));
-    if (!isFinite(v) || v < 0 || v > 100) return null;
-    return v;
-  }
-
-  function formatPctInText(src, intPct) {
-    if (!src) return src;
-    var clamped = Math.max(0, Math.min(100, Math.round(intPct)));
-    if (/(%)\s*\d{1,3}(?:[.,]\d+)?/.test(src)) {
-      return src.replace(/(%)\s*\d{1,3}(?:[.,]\d+)?/, '$1' + clamped);
-    }
-    if (/\d{1,3}(?:[.,]\d+)?\s*(%)/.test(src)) {
-      return src.replace(/\d{1,3}(?:[.,]\d+)?\s*(%)/, clamped + '$1');
-    }
-    return src;
-  }
-
-  function readFillRaw(el) {
-    if (!el) return null;
-    if (el.tagName === 'PROGRESS') {
-      var mx = parseFloat(el.max);
-      var vl = parseFloat(el.value);
-      if (!isFinite(mx) || mx <= 0 || !isFinite(vl)) return null;
-      return Math.max(0, Math.min(100, (vl / mx) * 100));
-    }
-    var w = el.style && el.style.width ? String(el.style.width).trim() : '';
-    if (!w) return null;
-    var m = w.match(/^(\d+(?:\.\d+)?)%$/);
-    if (!m) return null;
-    var v = parseFloat(m[1]);
-    if (!isFinite(v) || v < 0 || v > 100) return null;
-    return v;
-  }
-
-  function writeFillWidth(el, pct) {
-    if (!el) return '';
-    var clamped = Math.max(0, Math.min(100, pct));
-    if (el.tagName === 'PROGRESS') {
-      var mx = parseFloat(el.max);
-      var outVal = (isFinite(mx) && mx > 0) ? (clamped / 100) * mx : clamped;
-      var sVal = outVal.toFixed(2);
-      if (String(el.value) !== sVal) el.value = parseFloat(sVal);
-      if (el.dataset) el.dataset.spApplied = sVal;
-      return sVal;
-    }
-    var wStr = clamped.toFixed(2) + '%';
-    if (el.style.transition !== 'none') {
-      el.style.setProperty('transition', 'none', 'important');
-    }
-    if (el.style.width !== wStr) {
-      el.style.width = wStr;
-    }
-    if (el.dataset) el.dataset.spApplied = wStr;
-    return wStr;
-  }
-
-  function findPctTextNode(row) {
-    var fallback = null;
-    var walker = document.createTreeWalker(row, NodeFilter.SHOW_TEXT, null);
-    var node;
-    while ((node = walker.nextNode())) {
-      var txt = node.nodeValue;
-      if (!txt || parsePctFromText(txt) === null) continue;
-      if (/i?B\/s|KB\/s|MB\/s|GB\/s|\d{1,2}:\d{2}/i.test(txt)) return node;
-      if (!fallback) fallback = node;
-    }
-    return fallback;
-  }
-
-  function findFillElement(row) {
-    var prog = row.querySelector('progress');
-    if (prog) return prog;
-    var known = row.querySelector('.q-fill, .q-bar-fill, .q-prog-fill, [class*="q-fill"], [class*="bar-fill"], [class*="prog-fill"]');
-    if (known && (readFillRaw(known) !== null || (known.dataset && known.dataset.spApplied))) {
-      return known;
-    }
-    var best = null;
-    var bestScore = -1;
-    var nodes = row.querySelectorAll('div, span, i, b');
-    for (var i = 0; i < nodes.length; i++) {
-      var el = nodes[i];
-      if (!el.style || !el.style.width || !/%$/.test(el.style.width.trim())) continue;
-      var pct = readFillRaw(el);
-      if (pct === null) continue;
-      var tag = el.tagName;
-      if (tag === 'BUTTON' || tag === 'INPUT' || tag === 'SELECT' || tag === 'IMG') continue;
-      var cls = (typeof el.className === 'string' ? el.className : '').toLowerCase();
-      var rect = el.getBoundingClientRect ? el.getBoundingClientRect() : { height: 0 };
-      var score = 1;
-      if (/fill|prog|bar/.test(cls)) score += 10;
-      if (rect.height > 0 && rect.height <= 18) score += 6;
-      else if (el.style.position === 'absolute') score += 5;
-      if (pct < 100) score += 2;
-      if (score > bestScore) {
-        bestScore = score;
-        best = el;
-      }
-    }
-    return best;
-  }
-
-  function deriveRowKey(row, pctNode, seenCounts) {
-    if (row.dataset && (row.dataset.id || row.dataset.jobId || row.dataset.key)) {
-      return 'id:' + (row.dataset.id || row.dataset.jobId || row.dataset.key);
-    }
-    if (row.id) return 'el:' + row.id;
-
-    var parts = [];
-    var walker = document.createTreeWalker(row, NodeFilter.SHOW_TEXT, null);
-    var n;
-    while ((n = walker.nextNode())) {
-      if (n === pctNode) continue;
-      var pTag = n.parentElement ? n.parentElement.tagName : '';
-      if (pTag === 'BUTTON') continue;
-      var t = (n.nodeValue || '').trim();
-      if (!t || BTN_WORDS.test(t) || parsePctFromText(t) !== null) continue;
-      parts.push(t);
-      if (parts.join(' ').length >= 100) break;
-    }
-    var base = parts.join(' ').replace(/\s+/g, ' ').slice(0, 100) || 'row';
-    var idx = seenCounts[base] || 0;
-    seenCounts[base] = idx + 1;
-    return base + '#' + idx;
-  }
-
-  function deriveStageSig(textVal) {
-    if (!textVal) return '';
-    return textVal
-      .replace(/%\s*\d{1,3}(?:[.,]\d+)?/g, '')
-      .replace(/\d{1,3}(?:[.,]\d+)?\s*%/g, '')
-      .replace(/\d+(?:[.,]\d+)?\s*[KMGT]?i?B\/s/gi, '')
-      .replace(/\d{1,2}:\d{2}(?::\d{2})?/g, '')
-      .replace(/[·|\-–—\s]+/g, ' ')
-      .trim()
-      .toLowerCase();
-  }
-
-  function collectQueueRows() {
-    var rows = Array.prototype.slice.call(document.querySelectorAll('.q-item'));
-    if (rows.length > 0) return rows;
-
-    var found = [];
-    var candidates = document.querySelectorAll('[style*="width:"]');
-    for (var i = 0; i < candidates.length; i++) {
-      var el = candidates[i];
-      if (el.closest && el.closest('#extw-backdrop')) continue;
-      if (el.id === 'liveProgFill') continue;
-      if (readFillRaw(el) === null) continue;
-      var p = el.parentElement;
-      for (var d = 0; d < 4 && p && p !== document.body; d++) {
-        var txt = p.textContent || '';
-        if (parsePctFromText(txt) !== null && (/i?B\/s|KB\/s|MB\/s|\d{1,2}:\d{2}/i.test(txt) || /iptal|cancel/i.test(txt))) {
-          if (found.indexOf(p) === -1) found.push(p);
-          break;
-        }
-        p = p.parentElement;
-      }
-    }
-    return found;
-  }
-
-  function ingestRaw(st, raw, stageSig, isDone) {
-    if (isDone) {
-      st.targetPct = 100;
-      st.dropStreak = 0;
-      st.lastRawPct = 100;
-      return;
-    }
-    if (raw === null || !isFinite(raw)) return;
-
-    var sigChanged = Boolean(stageSig && st.stageSig && stageSig !== st.stageSig);
-    if (stageSig) st.stageSig = stageSig;
-
-    if (raw >= st.targetPct) {
-      st.targetPct = raw;
-      st.dropStreak = 0;
-      st.lastRawPct = raw;
-      return;
-    }
-
-    var diff = st.targetPct - raw;
-    if (sigChanged) {
-      st.targetPct = raw;
-      st.displayPct = raw;
-      st.shownInt = Math.round(raw);
-      st.dropStreak = 0;
-      st.lastRawPct = raw;
-      return;
-    }
-
-    if (diff <= SMALL_DROP_CLAMP) {
-      st.dropStreak = 0;
-      st.lastRawPct = raw;
-      return;
-    }
-
-    if (st.lastRawPct === null || Math.abs(raw - st.lastRawPct) > 0.01) {
-      st.dropStreak = (st.dropStreak || 0) + 1;
-      st.lastRawPct = raw;
-    }
-    if (st.dropStreak >= 2) {
-      st.targetPct = raw;
-      st.displayPct = raw;
-      st.shownInt = Math.round(raw);
-      st.dropStreak = 0;
-    }
-  }
-
-  function applyStateVisuals(st) {
-    if (st.frozen) return;
-    if (st.fillEl && st.fillEl.isConnected) {
-      writeFillWidth(st.fillEl, st.displayPct);
-    }
-    if (st.textNode && st.textNode.isConnected) {
-      var curTxt = st.textNode.nodeValue || '';
-      var outTxt = formatPctInText(curTxt, st.shownInt);
-      if (outTxt !== curTxt) {
-        st.textNode.nodeValue = outTxt;
-      }
-      st.lastWrittenText = outTxt;
-      st.lastTextNode = st.textNode;
-    }
-  }
-
-  function ensureRaf() {
-    if (rafId) return;
-    lastFrameMs = 0;
-    rafId = requestAnimationFrame(stepRaf);
-  }
-
-  function stepRaf(nowMs) {
-    rafId = 0;
-    var dt = lastFrameMs ? Math.min(0.05, Math.max(0.001, (nowMs - lastFrameMs) / 1000)) : 0.016;
-    lastFrameMs = nowMs;
-
-    var reduce = prefersReduced();
-    var alpha = reduce ? 1 : (1 - Math.exp(-dt * SMOOTH_RATE));
-    var keepGoing = false;
-
-    applying = true;
-    try {
-      var keys = Object.keys(states);
-      for (var i = 0; i < keys.length; i++) {
-        var st = states[keys[i]];
-        if (!st || st.frozen) continue;
-        if ((!st.fillEl || !st.fillEl.isConnected) && (!st.textNode || !st.textNode.isConnected)) continue;
-
-        var gap = st.targetPct - st.displayPct;
-        if (Math.abs(gap) < 0.04 || reduce) {
-          st.displayPct = st.targetPct;
-        } else {
-          st.displayPct += gap * alpha;
-          if (Math.abs(st.targetPct - st.displayPct) < 0.04) {
-            st.displayPct = st.targetPct;
-          } else {
-            keepGoing = true;
-          }
-        }
-
-        if (st.targetPct >= 100 && st.displayPct >= 99.4) {
-          st.shownInt = 100;
-        } else {
-          var cand = Math.round(st.displayPct);
-          var cap = Math.round(st.targetPct);
-          if (cand > st.shownInt && cand <= cap) {
-            st.shownInt = cand;
-          }
-          if (st.shownInt > cap && Math.abs(st.targetPct - st.displayPct) < 0.05) {
-            st.shownInt = cap;
-          }
-        }
-
-        applyStateVisuals(st);
-      }
-    } finally {
-      applying = false;
-    }
-
-    if (keepGoing) {
-      rafId = requestAnimationFrame(stepRaf);
-    } else {
-      lastFrameMs = 0;
-    }
-  }
-
-  function processSingle(key, fillEl, pctNode, isDone, isFail, resetOnZero) {
-    var now = Date.now();
-    var rawFill = null;
-    if (fillEl) {
-      var currentStyle = fillEl.tagName === 'PROGRESS'
-        ? String(fillEl.value)
-        : (fillEl.style && fillEl.style.width ? String(fillEl.style.width).trim() : '');
-      var applied = fillEl.dataset ? fillEl.dataset.spApplied : '';
-      if (currentStyle && currentStyle !== applied) {
-        rawFill = readFillRaw(fillEl);
-      }
-    }
-
-    var rawText = null;
-    var stageSig = '';
-    var textVal = pctNode ? (pctNode.nodeValue || '') : '';
-    var st = states[key];
-    if (pctNode) {
-      var isNewText = !st || pctNode !== st.lastTextNode || textVal !== st.lastWrittenText;
-      if (isNewText) {
-        rawText = parsePctFromText(textVal);
-        stageSig = deriveStageSig(textVal);
-      }
-    }
-
-    if (resetOnZero && rawFill === 0) {
-      delete states[key];
-      if (fillEl && fillEl.dataset) delete fillEl.dataset.spApplied;
-      return;
-    }
-
-    if (!st) {
-      var initVal = rawFill !== null ? rawFill : (rawText !== null ? rawText : (isDone ? 100 : 0));
-      st = states[key] = {
-        targetPct: initVal,
-        displayPct: initVal,
-        shownInt: Math.round(initVal),
-        lastRawPct: initVal,
-        lastWrittenText: '',
-        lastTextNode: null,
-        dropStreak: 0,
-        lastSeenMs: now,
-        frozen: false,
-        stageSig: stageSig,
-        fillEl: null,
-        textNode: null
-      };
-    }
-
-    st.lastSeenMs = now;
-    st.fillEl = fillEl;
-    st.textNode = pctNode;
-    st.frozen = Boolean(isFail);
-    if (st.frozen) return;
-
-    if (isDone) {
-      ingestRaw(st, 100, stageSig, true);
-    } else if (rawFill !== null) {
-      ingestRaw(st, rawFill, stageSig, false);
-    } else if (rawText !== null) {
-      ingestRaw(st, rawText, stageSig, false);
-    }
-
-    applyStateVisuals(st);
-    if (Math.abs(st.targetPct - st.displayPct) >= 0.04) {
-      ensureRaf();
-    }
-  }
-
-  function syncFromDom() {
-    if (applying) return;
-    applying = true;
-    try {
-      var now = Date.now();
-      var rows = collectQueueRows();
-      var seenCounts = Object.create(null);
-      var managedFills = [];
-
-      for (var i = 0; i < rows.length; i++) {
-        var row = rows[i];
-        var pctNode = findPctTextNode(row);
-        var fillEl = findFillElement(row);
-        if (!pctNode && !fillEl) continue;
-        if (fillEl) managedFills.push(fillEl);
-
-        var isDone = hasAnyClass(row, DONE_CLASSES);
-        var isFail = hasAnyClass(row, FAIL_CLASSES);
-        var key = deriveRowKey(row, pctNode, seenCounts);
-        processSingle(key, fillEl, pctNode, isDone, isFail, false);
-      }
-
-      var liveEl = document.getElementById('liveProgFill');
-      if (liveEl && managedFills.indexOf(liveEl) === -1) {
-        var hidden = !liveEl.offsetParent && (!liveEl.style || liveEl.style.display === 'none');
-        if (hidden) {
-          delete states['__live_prog__'];
-        } else {
-          processSingle('__live_prog__', liveEl, null, false, false, true);
-        }
-      }
-
-      var allKeys = Object.keys(states);
-      for (var k = 0; k < allKeys.length; k++) {
-        if (now - states[allKeys[k]].lastSeenMs > STALE_MS) {
-          delete states[allKeys[k]];
-        }
-      }
-    } finally {
-      applying = false;
-    }
-  }
-
-  function scheduleSync() {
-    if (applying || syncQueued) return;
-    syncQueued = true;
-    var run = function () {
-      syncQueued = false;
-      syncFromDom();
-    };
-    if (typeof queueMicrotask === 'function') queueMicrotask(run);
-    else Promise.resolve().then(run);
-  }
-
-  if (typeof window.renderQueue === 'function' && !window.renderQueue.__spSmoothWrapped) {
-    var origRQ = window.renderQueue;
-    var wrappedRQ = function () {
-      var res = origRQ.apply(this, arguments);
-      syncFromDom();
-      if (res && typeof res.then === 'function') {
-        res.then(syncFromDom, syncFromDom);
-      }
-      return res;
-    };
-    wrappedRQ.__spSmoothWrapped = true;
-    window.renderQueue = wrappedRQ;
-  }
-
-  if (typeof MutationObserver === 'function' && document.body) {
-    var mo = new MutationObserver(function (mutations) {
-      if (applying) return;
-      for (var i = 0; i < mutations.length; i++) {
-        var t = mutations[i].target;
-        if (t && t.closest && t.closest('#extw-backdrop')) continue;
-        scheduleSync();
-        break;
-      }
-    });
-    mo.observe(document.body, {
-      childList: true,
-      subtree: true,
-      characterData: true,
-      attributes: true,
-      attributeFilter: ['style', 'class', 'value']
-    });
-  }
-
-  syncFromDom();
-})();
-</script>
 <script id="sipsak-smooth-bar-v2">
 (function () {
   if (window.__sipsakSmoothBarV2) return;
